@@ -2,6 +2,7 @@ import {
   CASUAL_COMFORT,
   CHAMBER_ORDER,
   DEFAULT_COMFORT,
+  DOCENT_LIMITS,
   DOOR_REACH,
   DOOR_SPACING,
   FROM_YOUR_PHONE,
@@ -40,6 +41,7 @@ import {
   createChamber,
   createConsole,
   createCrossing,
+  createDocent,
   createDoorRatings,
   createFigure,
   createFloorMarks,
@@ -111,7 +113,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-AJDUUTL3.js";
+} from "./shared-BNN5CZAL.js";
 import "./shared-BZT6TU4M.js";
 import {
   addDoorControls,
@@ -214,6 +216,7 @@ export {
   CHAMBER_ORDER,
   CUES,
   DEFAULT_COMFORT,
+  DOCENT_LIMITS,
   DOOR_REACH,
   DOOR_SPACING,
   DOUBLE_TAP,
@@ -282,6 +285,7 @@ export {
   createConsole,
   createControls,
   createCrossing,
+  createDocent,
   createDoorRatings,
   createDragLook,
   createFigure,
