@@ -1,14 +1,18 @@
 import {
+  askOwn,
+  askWell
+} from "./shared-IW6AXJ33.js";
+import {
+  resumeFullscreen
+} from "./shared-HAQNLFU3.js";
+import {
   arriveAs,
   arriveWith,
   arrivedSettings,
-  askOwn,
-  askWell,
   currentForm,
   currentSettings,
-  reportSettings,
-  resumeFullscreen
-} from "./shared-2KCGFQ3G.js";
+  reportSettings
+} from "./shared-63CXWW4C.js";
 
 // packages/sdk/src/index.ts
 import {

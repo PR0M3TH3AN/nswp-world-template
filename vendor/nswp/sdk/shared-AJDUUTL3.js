@@ -8,55 +8,87 @@ import {
   portal,
   room,
   setFilesAnywhere
-} from "./shared-AK36TUCU.js";
+} from "./shared-BZT6TU4M.js";
 import {
-  FEED_LIMITS,
+  guestHere,
+  offerSignIn,
+  signInFirst,
+  signInHere
+} from "./shared-JVRYLDWO.js";
+import {
+  askOwn,
+  askWell,
+  foundRelays,
+  learnFrom,
+  relayBackup,
+  relaysOf,
+  sendWell
+} from "./shared-IW6AXJ33.js";
+import {
+  LEVEL_WORDS,
+  MUSIC_DUCK,
+  MUSIC_RANGE,
+  STRIDE,
+  fileStore,
+  keepElsewhere,
+  keepsElsewhere,
+  levelStep,
+  musicFade,
+  musicToHear,
+  nextLevel,
+  saveFile,
+  setKeptElsewhere
+} from "./shared-Q5CD3HVD.js";
+import {
   ICONS,
   MARK,
   SHEET_LOOK,
+  paintMark
+} from "./shared-D547PUIP.js";
+import {
+  fullscreenAction,
+  holdFullscreen
+} from "./shared-HAQNLFU3.js";
+import {
+  RUN,
+  addDeskControls,
+  chatSwitch,
+  dotsBetween,
+  hasMouse,
+  mayAskHowTheyMove,
+  modelsSwitch,
+  onModelsChange,
+  picturesSwitch,
+  setAimScale,
+  showsModels,
+  watchFov
+} from "./shared-XVJ4ZVGV.js";
+import {
+  FEED_LIMITS,
   createHeldButton,
-  guestHere,
   loadPicture,
-  offerSignIn,
   onChatChange,
   onPicturesChange,
-  paintMark,
   rgb,
-  setShowsChat,
-  setShowsPictures,
   showsChat,
   showsPictures,
-  signInFirst,
-  signInHere,
   wrapWords
-} from "./shared-I4H52LXG.js";
+} from "./shared-N664KBQE.js";
 import {
   arrivedSettings,
   askClientForSignIn,
-  askOwn,
-  askWell,
-  clientPanelOpen,
   clientSignsInAt,
   copiedRefused,
   currentForm,
-  foundRelays,
-  fullscreenAction,
-  handUp,
-  holdFullscreen,
-  learnFrom,
   making,
   mayShareScreen,
   onClientScreen,
   onClientSignIn,
-  relayBackup,
-  relaysOf,
   reportSettings,
   savesWait,
   screenNotHere,
-  sendWell,
-  sent,
-  startingForm
-} from "./shared-2KCGFQ3G.js";
+  sent
+} from "./shared-63CXWW4C.js";
 import {
   LiveKeys,
   TextEntry,
@@ -1330,7 +1362,7 @@ function createProfiles(opts = {}) {
       return null;
     }
   })();
-  const watchers3 = /* @__PURE__ */ new Set();
+  const watchers2 = /* @__PURE__ */ new Set();
   let kept2 = null;
   const all = () => {
     if (kept2) return kept2;
@@ -1371,11 +1403,11 @@ function createProfiles(opts = {}) {
       }
       if (answered) for (const k of wanted) book[k] = { ...book[k] ?? { name: "", picture: "", about: "", at: 0 }, asked: now() };
       save();
-      for (const fn of watchers3) fn();
+      for (const fn of watchers2) fn();
     },
     onChange(fn) {
-      watchers3.add(fn);
-      return () => void watchers3.delete(fn);
+      watchers2.add(fn);
+      return () => void watchers2.delete(fn);
     }
   };
 }
@@ -1878,7 +1910,7 @@ function untilWords(until) {
 function createPaidGate(opts) {
   const now = opts.now ?? (() => Date.now());
   const sec = () => Math.floor(now() / 1e3);
-  const watchers3 = /* @__PURE__ */ new Set();
+  const watchers2 = /* @__PURE__ */ new Set();
   let state = opts.listings && opts.listings.length === 0 ? "free" : "checking";
   let reason = "";
   let listings = [];
@@ -1916,7 +1948,7 @@ function createPaidGate(opts) {
   let listRetries = 0;
   let listTimer;
   const changed = () => {
-    for (const fn of [...watchers3]) {
+    for (const fn of [...watchers2]) {
       try {
         fn();
       } catch {
@@ -2239,13 +2271,13 @@ function createPaidGate(opts) {
     get guests() {
       return byInvitation ? [...invited] : null;
     },
-    async changeList(change2, key) {
+    async changeList(change, key) {
       const signer = opts.signer();
       const me = signer?.state === "unlocked" ? signer.pubkey : null;
       if (disposed || !lists || !signer || !me || !isKeeper(me)) return { ok: false, said: "Only one of this world's keepers, signed in here, can change who comes in." };
       if (!isHex642(key)) return { ok: false, said: "That isn't someone's key." };
       if (isKeeper(key)) return { ok: false, said: "That's one of this world's keepers: always let in, and never kept out." };
-      const scope = scopeOfChange(change2);
+      const scope = scopeOfChange(change);
       if (scope === "user-allow" && !byInvitation) return { ok: false, said: "This world isn't by invitation, so there is no list of who is let in." };
       if (changing) return { ok: false, said: "One change at a time: the last is still with your sign-in address." };
       const subject = lists.subjects.find((s) => rootOf(s).includes(me));
@@ -2255,7 +2287,7 @@ function createPaidGate(opts) {
       if (!found) {
         const standing = scope === "user-deny" ? listState : inviteState;
         if (standing === "reading" || standing === "unanswered") return { ok: false, said: "The list couldn't be read just now, so it isn't changed: one started now could wipe a list a relay is holding. Try again in a moment." };
-        const what = `${change2} ${key}`;
+        const what = `${change} ${key}`;
         if (!starting || starting.what !== what || sec() - starting.at > 60) {
           starting = { what, at: sec() };
           return { ok: false, again: true, said: `No ${scope === "user-allow" ? "guest" : "block"} list for this world was found. Press again to start one, naming only them.` };
@@ -2265,9 +2297,9 @@ function createPaidGate(opts) {
       starting = null;
       changing = true;
       changed();
-      const signed = await signer.guests({ world: subject, list: found, change: change2, key, ...none ? { none: true } : {} }).catch(() => null);
+      const signed = await signer.guests({ world: subject, list: found, change, key, ...none ? { none: true } : {} }).catch(() => null);
       changing = false;
-      if (!signed || disposed || !isOwnerListAsked(signed, { list: found, subject, change: change2, key, pubkey: me })) {
+      if (!signed || disposed || !isOwnerListAsked(signed, { list: found, subject, change, key, pubkey: me })) {
         changed();
         return { ok: false, said: signed ? "Nothing changed: your sign-in window said no, or can't change this world's list yet." : refusedWords("Nothing changed: your sign-in window said no, or can't change this world's list yet.") };
       }
@@ -2275,7 +2307,7 @@ function createPaidGate(opts) {
       applyLists([signed]);
       void look();
       const sent2 = await sendWell(signed, { own: ownRelays, usual: opts.relays ?? DEFAULT_RELAYS2, ...opts.publish ? { publish: opts.publish } : {}, ...opts.query ? { query: opts.query } : {}, now }).catch(() => null);
-      const done = change2 === "allow" ? "Invited." : change2 === "unallow" ? "Taken off the list." : change2 === "block" ? "Kept out." : "No longer kept out.";
+      const done = change === "allow" ? "Invited." : change === "unallow" ? "Taken off the list." : change === "block" ? "Kept out." : "No longer kept out.";
       if (!sent2 || sent2.took === 0) return { ok: true, said: `${done} It holds here, but no relay took the list yet, so nobody else sees the change.` };
       return { ok: true, said: `${done} Anyone can read this list.` };
     },
@@ -2311,8 +2343,8 @@ function createPaidGate(opts) {
       await look();
     },
     onChange(fn) {
-      watchers3.add(fn);
-      return () => void watchers3.delete(fn);
+      watchers2.add(fn);
+      return () => void watchers2.delete(fn);
     },
     info() {
       return { state, open: state === "free" || state === "open" || state === "ending", reason, why: why(), offers: offerList(), unread: Object.fromEntries(unread), until: state === "open" && held ? held.expiresAt : null, endsAt: endsAt ? Math.round(endsAt / 1e3) : null, signedIn: signedIn(), buying, listings: [...listings], lists: listState, changing, ownerBlocked: ownerBlocked.length, namedOnly, takesGuests, guestItems, byInvitation, invites: inviteState, invited: invited.length };
@@ -2326,7 +2358,7 @@ function createPaidGate(opts) {
       clearTimeout(listTimer);
       clearInterval(lookTimer);
       unwatch?.();
-      watchers3.clear();
+      watchers2.clear();
     }
   };
 }
@@ -2360,7 +2392,7 @@ function addGateControls(controls, gate, opts = {}) {
       "buy"
     );
   };
-  const showing2 = () => (gate.state === "shut" || gate.state === "ending") && gate.reason !== "no-manifest" && gate.reason !== "not-own" && gate.reason !== "no-signer" && gate.reason !== "blocked" && gate.reason !== "not-invited";
+  const showing = () => (gate.state === "shut" || gate.state === "ending") && gate.reason !== "no-manifest" && gate.reason !== "not-own" && gate.reason !== "no-signer" && gate.reason !== "blocked" && gate.reason !== "not-invited";
   for (let i = 0; i < ACCESS_MOST; i++) {
     const offer = () => gate.offers[i];
     controls.add({
@@ -2377,14 +2409,14 @@ function addGateControls(controls, gate, opts = {}) {
         if (gate.byInvitation && !gate.signedIn) return "Sign in, to show you are invited";
         return gate.signedIn ? "Ask again what this costs" : "Sign in, to show what you hold";
       },
-      hidden: () => !showing2() || !offer() && (i > 0 || gate.offers.length > 0),
+      hidden: () => !showing() || !offer() && (i > 0 || gate.offers.length > 0),
       act: () => press2(offer()?.listing)
     });
   }
   const refresh = () => {
     const closed = gate.state === "shut" || gate.state === "ending";
     if (!closed) saidFor = "";
-    else if (saidFor !== gate.state && (gate.state === "ending" || gate.read || !showing2())) {
+    else if (saidFor !== gate.state && (gate.state === "ending" || gate.read || !showing())) {
       saidFor = gate.state;
       controls.say(gate.why);
     }
@@ -2417,7 +2449,7 @@ function addOwnersScreen(controls, gate, opts) {
   });
   const listed = () => [...gate.guests ?? [], ...gate.ownerBlocked];
   const isGuest = (key) => (gate.guests ?? []).includes(key);
-  const change2 = (key, what) => {
+  const change = (key, what) => {
     if (inHeadset()) return controls.say(stepOut);
     const name = nameOf(key);
     const asking = what === "allow" ? `let ${name} in` : what === "unallow" ? `take ${name} off the list` : what === "block" ? `block ${name}` : `unblock ${name}`;
@@ -2442,7 +2474,7 @@ function addOwnersScreen(controls, gate, opts) {
         hidden: () => !gate.keeper || !gate.byInvitation,
         label: () => isGuest(key) ? `${nameOf(key)}: invited. Take them off the list` : `Let ${nameOf(key)} in`,
         short: () => isGuest(key) ? "Take off" : "Let in",
-        act: () => change2(key, isGuest(key) ? "unallow" : "allow")
+        act: () => change(key, isGuest(key) ? "unallow" : "allow")
       },
       {
         id: `guests-block-${key}`,
@@ -2452,7 +2484,7 @@ function addOwnersScreen(controls, gate, opts) {
         hidden: () => !gate.keeper,
         label: () => gate.ownerBlocked.includes(key) ? `${nameOf(key)}: kept out. Unblock them` : `Block ${nameOf(key)}`,
         short: () => gate.ownerBlocked.includes(key) ? "Unblock" : "Block",
-        act: () => change2(key, gate.ownerBlocked.includes(key) ? "unblock" : "block")
+        act: () => change(key, gate.ownerBlocked.includes(key) ? "unblock" : "block")
       }
     );
   };
@@ -2527,9 +2559,9 @@ function createPeople(opts) {
       return null;
     }
   })();
-  const watchers3 = /* @__PURE__ */ new Set();
+  const watchers2 = /* @__PURE__ */ new Set();
   const changed = () => {
-    for (const fn of watchers3) fn();
+    for (const fn of watchers2) fn();
   };
   const keyFor = (who) => `nswp:follows:${who}`;
   const readKept = (who) => {
@@ -2540,7 +2572,7 @@ function createPeople(opts) {
       return null;
     }
   };
-  const keep3 = (list) => {
+  const keep2 = (list) => {
     try {
       const text = JSON.stringify(list);
       if (text.length <= KEPT_MOST) store?.setItem(keyFor(list.pubkey), text);
@@ -2557,7 +2589,7 @@ function createPeople(opts) {
     const onNewer = (later) => {
       const newer = newestFollows(later.events.filter((e) => verifyEvent2(e)), who);
       if (!newer || !known || known.who !== who || known.list && newer.created_at <= known.list.created_at) return;
-      keep3(newer);
+      keep2(newer);
       known = { ...known, list: newer, answered: true };
       changed();
     };
@@ -2567,12 +2599,12 @@ function createPeople(opts) {
     const found = newestFollows((got?.events ?? []).filter((e) => verifyEvent2(e)), who);
     const list = found && kept2 ? kept2.created_at > found.created_at ? kept2 : found : found ?? kept2;
     if (kept2 && list === kept2 && answered && (!found || found.id !== kept2.id)) void sendWell(kept2, { own, usual: usual(), publish, query, now }).catch(() => null);
-    if (list && list !== kept2) keep3(list);
+    if (list && list !== kept2) keep2(list);
     if (hand.pubkey() !== who) return;
     known = { who, list, answered, own, at: now() };
     changed();
   };
-  const load2 = async (fresh = false) => {
+  const load = async (fresh = false) => {
     const who = hand.pubkey();
     if (!who) {
       if (known) {
@@ -2589,13 +2621,13 @@ function createPeople(opts) {
     await looking;
     return known && known.who === who ? followsIn(known.list) : null;
   };
-  const change2 = async (pubkey, adding, name) => {
+  const change = async (pubkey, adding, name) => {
     const who = hand.pubkey();
     const them = name || "them";
     if (!who) return { ok: false, why: "signed-out", said: "Sign in to follow people." };
     if (!isHex643(pubkey) || pubkey === who) return { ok: false, why: "refused", said: "That isn't someone who can be followed." };
     if (!hand.ready()) return { ok: false, why: "not-allowed", said: "This place hasn't been let change who you follow." };
-    await load2(true);
+    await load(true);
     const at = known && known.who === who ? known : null;
     if (!at) return { ok: false, why: "unreachable", said: "Your follow list couldn't be looked for. Nothing was changed." };
     const list = at.list;
@@ -2613,7 +2645,7 @@ function createPeople(opts) {
     const asked = adding ? { add: pubkey } : { remove: pubkey };
     const signed = await hand.change(list, asked).catch(() => null);
     if (!signed || !isFollowAsked(signed, { list, ...asked, pubkey: who })) return { ok: false, why: "refused", said: signed ? "It couldn't be signed. Who you follow is as it was." : refusedWords("It couldn't be signed. Who you follow is as it was.") };
-    keep3(signed);
+    keep2(signed);
     known = { who, list: signed, answered: true, own: known?.own ?? [], at: now() };
     changed();
     const sent2 = await sendWell(signed, { own: await ownRelays(who), usual: usual(), publish, query, now }).catch(() => null);
@@ -2625,12 +2657,12 @@ function createPeople(opts) {
     isFollowing(pubkey) {
       return known && known.who === hand.pubkey() && (known.list || known.answered) ? followsIn(known.list).includes(pubkey) : null;
     },
-    load: load2,
-    follow: (pubkey, name = "") => change2(pubkey, true, name),
-    unfollow: (pubkey, name = "") => change2(pubkey, false, name),
+    load,
+    follow: (pubkey, name = "") => change(pubkey, true, name),
+    unfollow: (pubkey, name = "") => change(pubkey, false, name),
     onChange(fn) {
-      watchers3.add(fn);
-      return () => void watchers3.delete(fn);
+      watchers2.add(fn);
+      return () => void watchers2.delete(fn);
     }
   };
 }
@@ -2682,7 +2714,7 @@ function createSaves(opts = {}) {
     const opened = await s.open(newest);
     return opened && opened.slot === slot ? { data: opened.data, at: opened.at } : null;
   };
-  const load2 = async (slotIn) => {
+  const load = async (slotIn) => {
     const slot = cleanSlot(slotIn ?? SAVE_SLOT);
     if (!slot) return null;
     const s = signer();
@@ -2718,7 +2750,7 @@ function createSaves(opts = {}) {
     if (await toAccount(data, slot, who).catch(() => false)) return { kept: "account", said: "Saved to your account." };
     return here ? { kept: "device", said: "Saved on this device. It didn't reach your account this time." } : { kept: "nowhere", said: "That wasn't saved." };
   };
-  return { load: load2, save, clear: (slot) => save("", slot) };
+  return { load, save, clear: (slot) => save("", slot) };
 }
 
 // packages/sdk/src/signer.ts
@@ -2806,7 +2838,7 @@ function createWorldSigner(opts) {
   const real = opts.at ? namedAddresses(opts.at) : signerAt(opts.under) ?? signerAddresses(opts.airlock);
   if (!real || typeof document === "undefined") return NONE;
   const test = new URLSearchParams(opts.search ?? location.search).get("signer") === "test";
-  const watchers3 = /* @__PURE__ */ new Set();
+  const watchers2 = /* @__PURE__ */ new Set();
   const pending = /* @__PURE__ */ new Map();
   const kept2 = /* @__PURE__ */ new Map();
   const askAbout = (request, read) => new Promise((done) => {
@@ -2882,7 +2914,7 @@ function createWorldSigner(opts) {
   const firstAnswer = /* @__PURE__ */ new Set();
   let n = 0;
   const changed = () => {
-    for (const fn of watchers3) fn();
+    for (const fn of watchers2) fn();
   };
   const tell = (message) => frame?.contentWindow?.postMessage(signerMessage(message), origin);
   const showPage = () => {
@@ -3016,10 +3048,10 @@ function createWorldSigner(opts) {
       frame.style.cssText = "position:fixed;left:-10px;top:-10px;width:1px;height:1px;border:0;visibility:hidden;pointer-events:none";
       addEventListener("message", onMessage);
       frame.addEventListener("load", () => {
-        for (const after2 of [0, 400, 1200, 3e3]) {
+        for (const after of [0, 400, 1200, 3e3]) {
           setTimeout(() => {
             if (!answered && !disposed) tell({ t: "state", id: `s${++n}` });
-          }, after2);
+          }, after);
         }
       });
       frame.src = signerUrl;
@@ -3310,9 +3342,9 @@ function createWorldSigner(opts) {
       tell({ t: "want", id: `w${++n}`, more: wanted });
       return true;
     },
-    follow(list, change2) {
-      const add = "add" in change2 ? change2.add : void 0;
-      const remove = "remove" in change2 ? change2.remove : void 0;
+    follow(list, change) {
+      const add = "add" in change ? change.add : void 0;
+      const remove = "remove" in change ? change.remove : void 0;
       if (state !== "unlocked" || !frame || !more.includes("follows") || !isHex644(add ?? remove)) return Promise.resolve(null);
       return askAbout({ t: "follow", id: `w${++n}`, list, ...add ? { add } : { remove } }, (reply) => reply.t === "signed" && isFollowAsked2(reply.event, { list, ...add ? { add } : { remove }, pubkey }) ? reply.event : null);
     },
@@ -3345,8 +3377,8 @@ function createWorldSigner(opts) {
       return askAbout({ t: "achieve", id: `a${++n}`, world, achievement, title }, (reply) => reply.t === "signed" && isAchievementAsked(reply.event, { pubkey, world, id: achievement, title, origin: location.origin }) ? reply.event : null);
     },
     onChange(fn) {
-      watchers3.add(fn);
-      return () => void watchers3.delete(fn);
+      watchers2.add(fn);
+      return () => void watchers2.delete(fn);
     },
     whenAnswered(ms) {
       if (answered || disposed) return Promise.resolve();
@@ -3593,7 +3625,7 @@ function worldPeople() {
     hand: {
       pubkey: () => signer()?.state === "unlocked" ? signer().pubkey : null,
       ready: () => !!signer()?.more.includes("follows"),
-      change: (list, change2) => signer()?.follow(list, change2) ?? Promise.resolve(null)
+      change: (list, change) => signer()?.follow(list, change) ?? Promise.resolve(null)
     }
   });
 }
@@ -4055,9 +4087,9 @@ function createSheetMenu(controls, opts) {
         const y = (1 - onSheet.uv.y) * L.height;
         lastPoint = { x, y };
         if (aimed?.startsWith("sheet:")) {
-          const keep3 = boxAt(L, aimed.slice(6), d.rowsScroll);
+          const keep2 = boxAt(L, aimed.slice(6), d.rowsScroll);
           const clear = FORWARD.clear / perPx();
-          if (keep3 && x >= keep3.x - clear && x <= keep3.x + keep3.w + clear && y >= keep3.y - clear && y <= keep3.y + keep3.h + clear) return aimed;
+          if (keep2 && x >= keep2.x - clear && x <= keep2.x + keep2.w + clear && y >= keep2.y - clear && y <= keep2.y + keep2.h + clear) return aimed;
         }
         const id = d.sheetAt(x, y);
         return id ? `sheet:${id}` : "pane";
@@ -4594,119 +4626,6 @@ function offerHeadset(title, enter, stay, opts = {}) {
   };
 }
 
-// packages/sdk/src/desk.ts
-import { FOV_RANGE, LOOK_RANGE } from "@nswp/core";
-var DESK_PREFS_KEY = "nswp:desk";
-var LOOK_STEPS = [
-  { value: 0.5, word: "slow" },
-  { value: 0.75, word: "gentle" },
-  { value: 1, word: "normal" },
-  { value: 1.5, word: "quick" },
-  { value: 2, word: "fast" },
-  { value: 3, word: "fastest" }
-];
-var FOV_STEPS = [null, 60, 70, 80, 90, 100, 110];
-var clampLook = (v) => typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(LOOK_RANGE[1], Math.max(LOOK_RANGE[0], v)) * 100) / 100 : 1;
-var clampFov = (v) => typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(FOV_RANGE[1], Math.max(FOV_RANGE[0], v))) : null;
-var prefs = null;
-var watchers = /* @__PURE__ */ new Set();
-var keep = (p) => {
-  try {
-    localStorage.setItem(DESK_PREFS_KEY, JSON.stringify(p));
-  } catch {
-  }
-};
-function load() {
-  if (prefs) return prefs;
-  let kept2 = {};
-  try {
-    kept2 = JSON.parse(localStorage.getItem(DESK_PREFS_KEY) ?? "{}") ?? {};
-  } catch {
-  }
-  const came = arrivedSettings();
-  prefs = { look: clampLook(came.look ?? kept2.look), fov: came.fov !== void 0 ? clampFov(came.fov) : clampFov(kept2.fov) };
-  if (came.look !== void 0 || came.fov !== void 0) keep(prefs);
-  reportSettings(
-    "desk",
-    () => ({ look: load().look, ...load().fov === null ? {} : { fov: load().fov } }),
-    // Their client's menu changed one (settings.ts, `changeSettings`).
-    (now) => {
-      if (now.look !== void 0) setLookScale(now.look);
-      if (now.fov !== void 0) setVisitorFov(now.fov);
-    }
-  );
-  return prefs;
-}
-var change = (next) => {
-  prefs = next;
-  keep(next);
-  for (const w of watchers) w();
-};
-var lookScale = () => load().look;
-var aimScaleNow = 1;
-var aimScale = () => aimScaleNow;
-var setAimScale = (k) => void (aimScaleNow = Number.isFinite(k) ? Math.min(1, Math.max(0.3, k)) : 1);
-var setLookScale = (v) => change({ ...load(), look: clampLook(v) });
-var visitorFov = () => currentForm() === "desk" ? load().fov : null;
-var setVisitorFov = (v) => change({ ...load(), fov: v === null ? null : clampFov(v) });
-function onDeskChange(cb) {
-  watchers.add(cb);
-  return () => void watchers.delete(cb);
-}
-var after = (steps, at) => steps[(at + 1) % steps.length];
-function addDeskControls(controls, o) {
-  const lookAt = () => {
-    const now = lookScale();
-    let best = 0;
-    LOOK_STEPS.forEach((s, i) => {
-      if (Math.abs(s.value - now) < Math.abs(LOOK_STEPS[best].value - now)) best = i;
-    });
-    return best;
-  };
-  controls.add(
-    {
-      id: "look-speed",
-      section: "moving",
-      icon: "turn",
-      hidden: o.presenting,
-      label: () => `Look speed: ${LOOK_STEPS[lookAt()].word}`,
-      short: "Look speed",
-      act: () => {
-        setLookScale(after(LOOK_STEPS, lookAt()).value);
-        controls.say(`Look speed: ${LOOK_STEPS[lookAt()].word}. It is the same in every world.`);
-      }
-    },
-    {
-      id: "fov",
-      section: "view",
-      icon: "size",
-      // A touch screen's view is fitted to its window by the world, and a headset has its own.
-      hidden: () => o.presenting() || currentForm() !== "desk",
-      label: () => load().fov === null ? "Field of view: this world's own" : `Field of view: ${load().fov}\xB0`,
-      short: "View width",
-      act: () => {
-        const at = FOV_STEPS.indexOf(load().fov);
-        setVisitorFov(after(FOV_STEPS, at === -1 ? 0 : at));
-        controls.say(load().fov === null ? "Field of view: each world's own." : `Field of view: ${load().fov}\xB0, in every world.`);
-      }
-    }
-  );
-  onDeskChange(() => controls.setTarget(""));
-}
-function watchFov(camera, o = {}) {
-  const first = camera.fov;
-  const apply = () => {
-    if (o.presenting?.()) return;
-    const fov = visitorFov() ?? o.own?.() ?? first;
-    if (camera.fov === fov) return;
-    camera.fov = fov;
-    camera.updateProjectionMatrix();
-  };
-  onDeskChange(apply);
-  apply();
-  return apply;
-}
-
 // packages/sdk/src/fresh.ts
 function reloadAfresh() {
   let gone = false;
@@ -4837,36 +4756,6 @@ function freshAction(controls, opts = {}) {
 
 // packages/sdk/src/ui/vr-wallet.ts
 import { qrModules } from "@nswp/core";
-
-// packages/sdk/src/save-file.ts
-function download(blob, name) {
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = name;
-  link.rel = "noopener";
-  document.body.append(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 3e4);
-}
-function saveFile(blob, name) {
-  if (handUp(blob)) return true;
-  download(blob, name);
-  return false;
-}
-var keptAt = null;
-function setKeptElsewhere(to) {
-  keptAt = to;
-}
-function keepsElsewhere() {
-  return keptAt?.here() === true;
-}
-function keepElsewhere(blob, name) {
-  return keepsElsewhere() ? keptAt.keep(blob, name).catch(() => false) : Promise.resolve(false);
-}
-
-// packages/sdk/src/ui/vr-wallet.ts
 var VR_WALLET_TAB = "bl-wallet";
 var VR_FILES_TAB = "bl-files";
 var VR_RECEIVE = { everyMs: 3e3, forMs: 10 * 6e4 };
@@ -4920,7 +4809,7 @@ var mintHost = (mint) => {
 function vrWalletActions(controls) {
   const signer = worldSigner();
   const changed = () => controls.signal("signer");
-  const load2 = async () => {
+  const load = async () => {
     if (vrWalletNow.loading || !vrHas("wallet")) return;
     vrWalletNow.loading = true;
     changed();
@@ -4957,7 +4846,7 @@ function vrWalletActions(controls) {
   let had = false;
   signer.onChange(() => {
     const has = vrHas("wallet");
-    if (has && !had) void load2();
+    if (has && !had) void load();
     if (!has) {
       vrWalletNow.wallet = null;
       if (vrWalletNow.receiving) stopReceiving();
@@ -4997,7 +4886,7 @@ function vrWalletActions(controls) {
         const paid = await signer.walletSend(String(typed)).catch(() => null);
         if (paid) {
           controls.say("Paid.");
-          void load2();
+          void load();
         }
       }
     },
@@ -5026,7 +4915,7 @@ function vrWalletActions(controls) {
       label: "Read it again",
       short: "Refresh",
       hidden: home,
-      act: () => load2()
+      act: () => load()
     },
     {
       id: "wallet-copy-invoice",
@@ -5096,7 +4985,7 @@ function vrFilesActions(controls) {
     });
     changed();
   };
-  const load2 = async () => {
+  const load = async () => {
     if (vrFilesNow.loading || !vrHas("files")) return;
     vrFilesNow.loading = true;
     changed();
@@ -5122,7 +5011,7 @@ function vrFilesActions(controls) {
   let had = false;
   signer.onChange(() => {
     const has = vrHas("files");
-    if (has && !had) void load2();
+    if (has && !had) void load();
     if (!has) {
       vrFilesNow.files = null;
       vrFilesNow.open = null;
@@ -5134,7 +5023,7 @@ function vrFilesActions(controls) {
     here: () => vrHas("files"),
     keep: async (blob, name) => {
       const saved = await signer.fileSave({ name, type: blob.type, bytes: new Uint8Array(await blob.arrayBuffer()), private: true }).catch(() => null);
-      if (saved) void load2();
+      if (saved) void load();
       return !!saved;
     }
   });
@@ -5157,7 +5046,7 @@ function vrFilesActions(controls) {
       label: "Read them again",
       short: "Refresh",
       hidden: () => !vrHas("files") || !!vrFilesNow.open,
-      act: () => load2()
+      act: () => load()
     }
   ];
 }
@@ -5793,334 +5682,6 @@ function storeBlocked(list, storage = local()) {
   }
 }
 
-// packages/sdk/src/sound-store.ts
-var CUES = [
-  "step",
-  // a footstep, walking
-  "land",
-  // arriving at the end of a jump: a step in a headset, or one taken at once
-  "bump",
-  // walking into something that can't be walked through
-  "grab",
-  "drop",
-  "hover",
-  "press",
-  "menuOpen",
-  "menuClose",
-  "cross",
-  // leaving through a door
-  "arrive",
-  // coming out of one
-  "join",
-  // someone is in the room who wasn't: the visitor, or another person
-  "leave",
-  "micOn",
-  "micOff",
-  "notice",
-  // the kit has something to say
-  "chat",
-  // someone in the room wrote something: heard from where they stand
-  "error"
-];
-var tone = (from, to, at, dur, gain, wave = "sine") => ({
-  kind: "tone",
-  wave,
-  from,
-  ...to === void 0 ? {} : { to },
-  at,
-  dur,
-  gain
-});
-var noise = (band, at, dur, gain) => ({ kind: "noise", band, at, dur, gain });
-var RECIPES = {
-  step: [noise(850, 0, 0.06, 0.2), tone(120, 70, 0, 0.07, 0.16)],
-  land: [tone(190, 62, 0, 0.16, 0.3), noise(480, 0, 0.11, 0.2)],
-  bump: [tone(96, 58, 0, 0.12, 0.28, "triangle"), noise(260, 0, 0.05, 0.14)],
-  grab: [tone(520, 780, 0, 0.07, 0.16, "triangle")],
-  drop: [tone(700, 420, 0, 0.08, 0.16, "triangle")],
-  hover: [tone(1400, void 0, 0, 0.025, 0.05)],
-  press: [tone(880, 1320, 0, 0.05, 0.15, "triangle")],
-  menuOpen: [tone(660, void 0, 0, 0.05, 0.12), tone(990, void 0, 0.05, 0.07, 0.12)],
-  menuClose: [tone(990, void 0, 0, 0.05, 0.12), tone(660, void 0, 0.05, 0.07, 0.12)],
-  cross: [tone(196, 784, 0, 0.5, 0.22), noise(1400, 0.05, 0.45, 0.07), tone(392, 1568, 0.1, 0.4, 0.08)],
-  arrive: [tone(784, 392, 0, 0.42, 0.2), tone(1176, 588, 0.04, 0.38, 0.08), noise(900, 0, 0.2, 0.05)],
-  join: [tone(523.25, void 0, 0, 0.09, 0.14), tone(783.99, void 0, 0.09, 0.14, 0.14)],
-  leave: [tone(783.99, void 0, 0, 0.09, 0.12), tone(523.25, void 0, 0.09, 0.14, 0.12)],
-  micOn: [tone(600, 900, 0, 0.08, 0.14)],
-  micOff: [tone(900, 600, 0, 0.08, 0.14)],
-  notice: [tone(1046.5, void 0, 0, 0.08, 0.09), tone(1318.5, void 0, 0.08, 0.12, 0.08)],
-  // Two soft syllables, low and falling at the end, with a breath in front: somebody said something. It is two
-  // octaves under the kit's own notice, which is high, clean and rises, so the two are never taken for each other.
-  chat: [noise(1900, 0, 0.03, 0.06), tone(360, 440, 5e-3, 0.07, 0.15, "triangle"), tone(330, 262, 0.1, 0.11, 0.13, "triangle")],
-  error: [tone(220, void 0, 0, 0.11, 0.13, "square"), tone(185, void 0, 0.14, 0.14, 0.13, "square")]
-};
-function cueRecipe(cue) {
-  return RECIPES[cue];
-}
-var SOUND_LIMITS = {
-  /** A world's own cue: a file this size at most, this long at most. Longer ones aren't sounds for something that happened. */
-  cueBytes: 512 * 1024,
-  cueSeconds: 3,
-  /** Kinds of file a world may name. */
-  extensions: ["ogg", "oga", "opus", "mp3", "m4a", "aac", "wav", "webm", "flac"],
-  /** Files for one cue: one is chosen each time, so a sound heard often isn't the same sound every time. */
-  variants: 6,
-  /** Pieces of music for one place: they play in turn. */
-  tracks: 8,
-  /** The visitor's own songs: this many, each this size at most. */
-  songs: 60,
-  songBytes: 40 * 1024 * 1024,
-  titleChars: 80
-};
-function ownSound(address, base) {
-  if (typeof address !== "string" || address.length > 2e3) return null;
-  let u;
-  let b;
-  try {
-    b = new URL(base);
-    u = new URL(address, b);
-  } catch {
-    return null;
-  }
-  if (u.origin !== b.origin || u.protocol !== "https:" && u.protocol !== "http:") return null;
-  const ext = u.pathname.split(".").pop()?.toLowerCase() ?? "";
-  if (!SOUND_LIMITS.extensions.includes(ext)) return null;
-  u.hash = "";
-  return u.href;
-}
-function ownSounds(value, base, limit) {
-  const out = [];
-  for (const v of Array.isArray(value) ? value : [value]) {
-    const address = ownSound(v, base);
-    if (address && !out.includes(address)) out.push(address);
-    if (out.length >= limit) break;
-  }
-  return out;
-}
-function cleanTheme(input, base) {
-  const out = { cues: {} };
-  if (!input || typeof input !== "object") return out;
-  const { cues, music, hum } = input;
-  if (cues && typeof cues === "object") {
-    for (const cue of CUES) {
-      const v = cues[cue];
-      if (v === null) out.cues[cue] = null;
-      else if (v !== void 0) {
-        const files2 = ownSounds(v, base, SOUND_LIMITS.variants);
-        if (files2.length) out.cues[cue] = files2;
-      }
-    }
-  }
-  if (music === null) out.music = null;
-  else if (music !== void 0) {
-    const tracks = ownSounds(music, base, SOUND_LIMITS.tracks);
-    if (tracks.length) out.music = tracks;
-  }
-  if (hum === null) out.hum = null;
-  else if (hum !== void 0) {
-    const address = ownSound(hum, base);
-    if (address) out.hum = address;
-  }
-  return out;
-}
-function cleanKit(input, folder, playsOgg) {
-  const out = { cues: {} };
-  if (!input || typeof input !== "object") return out;
-  const pick = (entry) => {
-    if (!entry || typeof entry !== "object") return entry;
-    const { ogg, mp3 } = entry;
-    return playsOgg ? ogg ?? mp3 : mp3 ?? ogg;
-  };
-  const many = (value, limit) => ownSounds((Array.isArray(value) ? value : [value]).map(pick), folder, limit);
-  const { cues, music, hum } = input;
-  if (cues && typeof cues === "object") {
-    for (const cue of CUES) {
-      const files2 = many(cues[cue], SOUND_LIMITS.variants);
-      if (files2.length) out.cues[cue] = files2;
-    }
-  }
-  const tracks = many(music, SOUND_LIMITS.tracks);
-  if (tracks.length) out.music = tracks;
-  const h = ownSound(pick(hum), folder);
-  if (h) out.hum = h;
-  return out;
-}
-function pieceName(address) {
-  let name = address;
-  try {
-    name = decodeURIComponent(new URL(address, "https://x.invalid/").pathname.split("/").pop() ?? "");
-  } catch {
-    name = address.split(/[/?#]/).filter(Boolean).pop() ?? "";
-  }
-  name = name.replace(/\.[a-z0-9]{2,5}$/i, "").replace(/[\u0000-\u001f]/g, "").trim();
-  return name.slice(0, 60) || "a piece with no name";
-}
-var STEP_LEVEL = 0.45;
-var JUMP_STEPS = { louder: 1.35, gap: 0.09 };
-var STRIDE = 0.75;
-var HEARD = { near: 2, far: 25, floor: 0.14, fall: 6 };
-function heardFrom(place) {
-  const d = Number.isFinite(place.distance) ? Math.max(0, place.distance) : HEARD.far;
-  const beyond = Math.max(0, d - HEARD.near);
-  const gain = Math.max(HEARD.floor, 1 / (1 + (beyond / HEARD.fall) ** 2));
-  const along = Math.min(1, beyond / (HEARD.far - HEARD.near));
-  const cutoff = Math.round(7e3 * (1100 / 7e3) ** along);
-  const side = Number.isFinite(place.pan) ? Math.max(-1, Math.min(1, place.pan)) : 0;
-  return { gain: Math.round(gain * 1e3) / 1e3, cutoff, pan: Math.round(side * 0.8 * 100) / 100, rate: 1 };
-}
-function stepShape(foot, random = Math.random) {
-  const right = Math.abs(Math.trunc(foot)) % 2 === 1;
-  const side = right ? 1 : -1;
-  return {
-    // Between a little over half and all of the step's level: a light tread now and then.
-    gain: STEP_LEVEL * (0.6 + 0.4 * random()),
-    // One foot falls a touch lower than the other, and each step is up to a semitone and a half either way.
-    rate: (1 + side * 0.025) * Math.pow(2, (random() * 2 - 1) * (1.5 / 12)),
-    cutoff: 1600 + random() * 3400,
-    pan: side * (0.08 + random() * 0.1)
-  };
-}
-function nextVariant(count2, last, random = Math.random) {
-  if (count2 <= 1) return 0;
-  if (last < 0 || last >= count2) return Math.min(count2 - 1, Math.floor(random() * count2));
-  const i = Math.floor(random() * (count2 - 1));
-  return i >= last ? i + 1 : i;
-}
-var DEFAULT_LEVELS = { off: false, effects: 0.7, music: 0.45, voices: 1, hearShared: false, shared: 0.7, hum: true };
-var LEVEL_STEPS = [0, 0.35, 0.7, 1];
-var LEVEL_WORDS = ["off", "low", "medium", "high"];
-var unit = (v, fallback) => typeof v === "number" && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : fallback;
-function cleanLevels(input) {
-  const i = input && typeof input === "object" ? input : {};
-  return {
-    off: i.off === true,
-    effects: unit(i.effects, DEFAULT_LEVELS.effects),
-    music: unit(i.music, DEFAULT_LEVELS.music),
-    voices: unit(i.voices, DEFAULT_LEVELS.voices),
-    hearShared: i.hearShared === true,
-    shared: unit(i.shared, DEFAULT_LEVELS.shared),
-    hum: i.hum !== false
-  };
-}
-function levelStep(v) {
-  let best = 0;
-  LEVEL_STEPS.forEach((s, i) => {
-    if (Math.abs(s - v) < Math.abs(LEVEL_STEPS[best] - v)) best = i;
-  });
-  return best;
-}
-function nextLevel(v) {
-  return LEVEL_STEPS[(levelStep(v) + 1) % LEVEL_STEPS.length];
-}
-var MUSIC_RANGE = 12;
-var MUSIC_SOURCES = 2;
-var MUSIC_DUCK = 0.35;
-function musicToHear(sharing, hear) {
-  if (!hear) return [];
-  return sharing.filter((s) => !s.refused && Number.isFinite(s.metres) && s.metres <= MUSIC_RANGE).sort((a, b) => a.metres - b.metres || a.pubkey.localeCompare(b.pubkey)).slice(0, MUSIC_SOURCES).map((s) => s.pubkey);
-}
-function musicFade(metres) {
-  if (!(metres >= 0)) return 0;
-  const near = 2;
-  if (metres <= near) return 1;
-  if (metres >= MUSIC_RANGE) return 0;
-  const t = (metres - near) / (MUSIC_RANGE - near);
-  return (1 - t) * (1 - t);
-}
-function seeded(seed) {
-  let h = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    h ^= seed.charCodeAt(i);
-    h = Math.imul(h, 16777619);
-  }
-  let a = h >>> 0;
-  return () => {
-    a = a + 1831565813 >>> 0;
-    let t = a;
-    t = Math.imul(t ^ t >>> 15, t | 1);
-    t ^= t + Math.imul(t ^ t >>> 7, t | 61);
-    return ((t ^ t >>> 14) >>> 0) / 4294967296;
-  };
-}
-var ROOTS = [98, 110, 116.54, 130.81, 146.83, 155.56];
-var SCALES = [
-  [1, 9 / 8, 5 / 4, 3 / 2, 5 / 3],
-  // major pentatonic: open, bright
-  [1, 6 / 5, 4 / 3, 3 / 2, 9 / 5],
-  // minor pentatonic: darker
-  [1, 9 / 8, 4 / 3, 3 / 2, 16 / 9],
-  // suspended: unresolved, still
-  [1, 5 / 4, 3 / 2, 15 / 8, 9 / 4]
-  // major seventh: warm
-];
-function ambiencePlan(seed) {
-  const r = seeded(`ambience:${seed}`);
-  const root = ROOTS[Math.floor(r() * ROOTS.length)];
-  const scale = SCALES[Math.floor(r() * SCALES.length)];
-  const fifth = scale.includes(3 / 2) ? 3 / 2 : scale[3];
-  const drones = [1, fifth, 2, scale[2] * 2].map((m) => ({ hz: root * m, detune: (r() - 0.5) * 14, swell: 11 + r() * 18 }));
-  const least = 3.5 + r() * 3;
-  return { root, scale, drones, colour: 500 + r() * 900, gap: [least, least + 3 + r() * 4] };
-}
-function songTitle(fileName) {
-  const raw = typeof fileName === "string" ? fileName : "";
-  const cleaned = raw.split(/[\\/]/).pop().replace(/\.[a-z0-9]{1,5}$/i, "").normalize("NFC").replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/g, " ").replace(/[_\s]+/g, " ").trim();
-  return [...cleaned].slice(0, SOUND_LIMITS.titleChars).join("").trim() || "A song";
-}
-function cleanSongs(input) {
-  if (!Array.isArray(input)) return [];
-  const out = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const s of input) {
-    if (!s || typeof s !== "object") continue;
-    const { id, title, size, at } = s;
-    if (typeof id !== "string" || !/^[a-z0-9-]{4,40}$/.test(id) || seen.has(id)) continue;
-    seen.add(id);
-    out.push({ id, title: songTitle(title), size: typeof size === "number" && size > 0 ? Math.floor(size) : 0, at: typeof at === "number" && at > 0 ? Math.floor(at) : 0 });
-    if (out.length >= SOUND_LIMITS.songs) break;
-  }
-  return out;
-}
-var JUKE_REPEATS = ["off", "all", "one"];
-var DEFAULT_HOW = { shuffle: false, repeat: "all", bar: false };
-var SKIP_SECONDS = 15;
-var RESTART_AFTER = 3;
-function cleanHow(input) {
-  const h = input && typeof input === "object" ? input : {};
-  return { shuffle: h.shuffle === true, repeat: JUKE_REPEATS.includes(h.repeat) ? h.repeat : DEFAULT_HOW.repeat, bar: h.bar === true };
-}
-function songClock(seconds) {
-  const s = Number.isFinite(seconds) && seconds > 0 ? Math.floor(seconds) : 0;
-  const two = (n) => String(n).padStart(2, "0");
-  const [h, m, sec] = [Math.floor(s / 3600), Math.floor(s % 3600 / 60), s % 60];
-  return h ? `${h}:${two(m)}:${two(sec)}` : `${m}:${two(sec)}`;
-}
-function shuffledSongs(ids, first, random = Math.random) {
-  const rest = ids.filter((id) => id !== first);
-  for (let i = rest.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1));
-    [rest[i], rest[j]] = [rest[j], rest[i]];
-  }
-  return first !== null && ids.includes(first) ? [first, ...rest] : rest;
-}
-function songBeside(order, current, step, round) {
-  if (order.length === 0) return null;
-  const at = current === null ? -1 : order.indexOf(current);
-  if (at === -1) return order[0];
-  const to = at + step;
-  if (to >= 0 && to < order.length) return order[to];
-  return round ? order[(to + order.length) % order.length] : null;
-}
-function songRefusal(file, have) {
-  const ext = (file.name ?? "").split(".").pop()?.toLowerCase() ?? "";
-  const isSound = (file.type ?? "").startsWith("audio/") || SOUND_LIMITS.extensions.includes(ext);
-  if (!isSound) return "That isn't a sound file.";
-  if (!file.size) return "That file is empty.";
-  if (file.size > SOUND_LIMITS.songBytes) return `That file is over ${Math.round(SOUND_LIMITS.songBytes / 1024 / 1024)} MB, which is more than is kept here.`;
-  if (have >= SOUND_LIMITS.songs) return `${SOUND_LIMITS.songs} songs are kept here at most. Take one out first.`;
-  return null;
-}
-
 // packages/sdk/src/items.ts
 import { tintSlot } from "@nswp/core";
 import * as THREE9 from "three";
@@ -6134,9 +5695,9 @@ var ITEM_BUDGET = {
   sound: 15e4
 };
 var ITEMS_KEY = "nswp:items";
-var watchers2 = /* @__PURE__ */ new Set();
+var watchers = /* @__PURE__ */ new Set();
 var shown = null;
-var keep2 = (on) => {
+var keep = (on) => {
   try {
     if (on) globalThis.localStorage?.removeItem(ITEMS_KEY);
     else globalThis.localStorage?.setItem(ITEMS_KEY, "off");
@@ -6152,19 +5713,19 @@ function showsItems() {
   } catch {
   }
   shown = came ?? kept2 !== "off";
-  if (came !== void 0) keep2(shown);
+  if (came !== void 0) keep(shown);
   reportSettings("items", () => ({ items: showsItems() }), (now) => void (now.items !== void 0 && now.items !== shown && setShowsItems(now.items)));
   return shown;
 }
 function setShowsItems(on) {
   showsItems();
   shown = on;
-  keep2(on);
-  for (const fn of watchers2) fn();
+  keep(on);
+  for (const fn of watchers) fn();
 }
 function onItemsChange(fn) {
-  watchers2.add(fn);
-  return () => void watchers2.delete(fn);
+  watchers.add(fn);
+  return () => void watchers.delete(fn);
 }
 var AGAIN_MS = 4e3;
 function createItemStore(opts = {}) {
@@ -6175,7 +5736,7 @@ function createItemStore(opts = {}) {
   const refused = /* @__PURE__ */ new Set();
   const described = /* @__PURE__ */ new Map();
   const settled = /* @__PURE__ */ new Map();
-  const files2 = /* @__PURE__ */ new Map();
+  const files = /* @__PURE__ */ new Map();
   const models = /* @__PURE__ */ new Map();
   const forgetSoon = (kept2, key, asked) => {
     setTimeout(() => {
@@ -6183,22 +5744,22 @@ function createItemStore(opts = {}) {
     }, AGAIN_MS);
   };
   const file = (named, most) => {
-    let got = files2.get(named.sha256);
+    let got = files.get(named.sha256);
     if (!got) {
       const asking = fetchByHashSaying(named.sha256, named.url, { most, viewer: viewer(), hosts: hosts2, ...opts.fetchBytes ? { fetchBytes: opts.fetchBytes } : {} }).then(({ bytes, wrong }) => {
         if (bytes) refused.delete(named.sha256);
         else if (keptElsewhere(named.url)) refused.add(named.sha256);
-        else if (!wrong) forgetSoon(files2, named.sha256, asking);
+        else if (!wrong) forgetSoon(files, named.sha256, asking);
         return bytes;
-      }).catch(() => (forgetSoon(files2, named.sha256, asking), null));
+      }).catch(() => (forgetSoon(files, named.sha256, asking), null));
       got = asking;
-      files2.set(named.sha256, got);
+      files.set(named.sha256, got);
     }
     return got;
   };
   onFileHostsChange(() => {
     for (const sha of refused) {
-      files2.delete(sha);
+      files.delete(sha);
       models.delete(sha);
     }
     refused.clear();
@@ -6335,7 +5896,7 @@ function createItems(opts = {}) {
     holder.add(box);
     return holder;
   };
-  const load2 = (named) => {
+  const load = (named) => {
     const key = `${named.model.sha256}:${named.size.join(",")}`;
     let got = made2.get(key);
     if (!got) {
@@ -6371,7 +5932,7 @@ function createItems(opts = {}) {
     ...store,
     async model(item, tints) {
       if (!showsItems()) return marker(item);
-      const got = await load2(item);
+      const got = await load(item);
       return got ? tinted(got.clone(true), item, tints) : marker(item);
     },
     marker,
@@ -6380,7 +5941,7 @@ function createItems(opts = {}) {
       const send = item.sends.find((x) => x.name === name);
       if (!send) return marker({ size: [0.03, 0.03, 0.1] });
       if (!showsItems()) return marker(send);
-      const got = await load2(send);
+      const got = await load(send);
       return got ? tinted(got.clone(true), item, tints) : marker(send);
     }
   };
@@ -7392,43 +6953,6 @@ import { AVATAR_KIND, decodeNaddr, DEFAULT_RELAYS as DEFAULT_RELAYS6, glbJson, L
 import * as THREE11 from "three";
 import { GLTFLoader as GLTFLoader2 } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-
-// packages/sdk/src/models-switch.ts
-var MODELS_KEY = "nswp:models";
-var showing = null;
-var modelWatchers = /* @__PURE__ */ new Set();
-var keepModels = (on) => {
-  try {
-    if (on) globalThis.localStorage?.removeItem(MODELS_KEY);
-    else globalThis.localStorage?.setItem(MODELS_KEY, "off");
-  } catch {
-  }
-};
-function showsModels() {
-  if (showing !== null) return showing;
-  const came = arrivedSettings().models;
-  let kept2 = null;
-  try {
-    kept2 = globalThis.localStorage?.getItem(MODELS_KEY) ?? null;
-  } catch {
-  }
-  showing = came ?? kept2 !== "off";
-  if (came !== void 0) keepModels(showing);
-  reportSettings("models", () => ({ models: showsModels() }), (now) => void (now.models !== void 0 && now.models !== showing && setShowsModels(now.models)));
-  return showing;
-}
-function setShowsModels(on) {
-  showsModels();
-  showing = on;
-  keepModels(on);
-  for (const fn of modelWatchers) fn();
-}
-function onModelsChange(fn) {
-  modelWatchers.add(fn);
-  return () => void modelWatchers.delete(fn);
-}
-
-// packages/sdk/src/look-models.ts
 function lookBudget(world) {
   const mb = world?.maxFileSizeMb;
   const tris = world?.maxTriangles;
@@ -7442,14 +6966,14 @@ var AGAIN_MS2 = 4e3;
 function createLookModels(opts = {}) {
   const viewer = opts.viewer ?? (() => arrival.identity()?.pubkey ?? null);
   const hosts2 = { ...opts.relays ? { relays: opts.relays } : {}, ...opts.query ? { query: opts.query } : {}, ...opts.now ? { now: opts.now } : {} };
-  const files2 = /* @__PURE__ */ new Map();
+  const files = /* @__PURE__ */ new Map();
   const scenes = /* @__PURE__ */ new Map();
   const refusals = /* @__PURE__ */ new Map();
   onFileHostsChange(() => {
     for (const [sha, why] of refusals)
       if (why === "elsewhere") {
         refusals.delete(sha);
-        for (const key of [...files2.keys()]) if (key.startsWith(sha)) files2.delete(key);
+        for (const key of [...files.keys()]) if (key.startsWith(sha)) files.delete(key);
         for (const key of [...scenes.keys()]) if (key.startsWith(sha)) scenes.delete(key);
       }
   });
@@ -7459,14 +6983,14 @@ function createLookModels(opts = {}) {
   }, AGAIN_MS2);
   const bytes = (model, budget = LOOK_BUDGET) => {
     const key = keyOf(model, budget);
-    let got = files2.get(key);
+    let got = files.get(key);
     if (!got) {
       const asking = fetchByHashSaying(model.sha256, model.url, { most: budget.bytes, viewer: viewer(), hosts: hosts2, ...opts.fetchBytes ? { fetchBytes: opts.fetchBytes } : {} }).then(({ bytes: b, wrong }) => {
         if (!b) {
           if (keptElsewhere(model.url)) refusals.set(model.sha256, "elsewhere");
           else {
             refusals.set(model.sha256, wrong ? "refused" : "missing");
-            if (!wrong) forgetSoon(files2, key, asking);
+            if (!wrong) forgetSoon(files, key, asking);
           }
           return null;
         }
@@ -7479,7 +7003,7 @@ function createLookModels(opts = {}) {
         return { bytes: b, count: read.count };
       });
       got = asking;
-      files2.set(key, got);
+      files.set(key, got);
     }
     return got;
   };
@@ -8757,541 +8281,6 @@ function createPresence(d) {
 import * as THREE13 from "three";
 import { cleanLightningAddress, DEFAULT_RELAYS as DEFAULT_RELAYS8, guestName, DELETION_KIND, encodeNpub as encodeNpub3, shortNpub as shortNpub6, verifyEvent as verifyEvent7 } from "@nswp/core";
 
-// packages/sdk/src/ask-once.ts
-function mayAskHowTheyMove() {
-  try {
-    if (new URLSearchParams(globalThis.location?.search ?? "").get("ask") === "moving") return true;
-    return !globalThis.navigator?.webdriver;
-  } catch {
-    return false;
-  }
-}
-
-// packages/sdk/src/stroll.ts
-var WALK_SPEED = 2.4;
-var RUN = 1.75;
-var KEY_TURN = 1.9;
-var TOP_SPEED = WALK_SPEED * RUN;
-var DOUBLE_TAP = 400;
-var TAP_REACH = 6;
-var PATH_MOST = 12;
-var FACE_RATE = 2.8;
-var DRAG_LOOK = 5e-3;
-var TILT_LIMIT = 60 * Math.PI / 180;
-var LEVEL_RATE = 1.6;
-function dragTurn(yaw, pitch, dx, dy, speed = DRAG_LOOK) {
-  const clean = (v) => Number.isFinite(v) ? v : 0;
-  return { yaw: yaw + clean(dx) * speed, pitch: Math.min(TILT_LIMIT, Math.max(-TILT_LIMIT, clean(pitch) + clean(dy) * speed)) };
-}
-function levelled(pitch, dt, rate = LEVEL_RATE) {
-  const step = Math.max(0, dt) * rate;
-  return Math.abs(pitch) <= step ? 0 : pitch - Math.sign(pitch) * step;
-}
-function createDragLook(o) {
-  let pitch = 0;
-  let active = true;
-  return {
-    drag(dx, dy) {
-      if (!active) return;
-      const next = dragTurn(o.rig.rotation.y, pitch, dx, dy, DRAG_LOOK * (o.scale?.() ?? 1));
-      o.rig.rotation.y = next.yaw;
-      pitch = next.pitch;
-      o.camera.rotation.x = pitch;
-    },
-    update(dt, s) {
-      if (!s.active) {
-        if (active && pitch !== 0) o.camera.rotation.x = 0;
-        active = false;
-        pitch = 0;
-        return;
-      }
-      active = true;
-      if (s.walking && pitch !== 0) {
-        pitch = levelled(pitch, dt);
-        o.camera.rotation.x = pitch;
-      }
-    },
-    level() {
-      pitch = 0;
-      o.camera.rotation.x = 0;
-    },
-    get pitch() {
-      return pitch;
-    }
-  };
-}
-function reachOf(fromX, fromZ, toX, toZ, reach = TAP_REACH) {
-  const dx = toX - fromX;
-  const dz = toZ - fromZ;
-  const far = Math.hypot(dx, dz);
-  if (!Number.isFinite(far) || far <= reach || far === 0) return [toX, toZ];
-  return [fromX + dx / far * reach, fromZ + dz / far * reach];
-}
-function dotsBetween(fromX, fromZ, toX, toZ, opts = {}) {
-  const gap = opts.gap ?? 0.4;
-  const clear = opts.clear ?? 0.45;
-  const short = opts.short ?? 0.3;
-  const most = opts.most ?? 40;
-  const dx = toX - fromX;
-  const dz = toZ - fromZ;
-  const far = Math.hypot(dx, dz);
-  const out = [];
-  if (!Number.isFinite(far) || far <= clear + short || !(gap > 0)) return out;
-  for (let d = far - short; d >= clear && out.length < most; d -= gap) out.push([fromX + dx / far * d, fromZ + dz / far * d]);
-  return out;
-}
-function createStepPace(o = {}) {
-  const speed = o.speed && o.speed > 0 ? o.speed : TOP_SPEED;
-  const now = o.now ?? (() => performance.now());
-  let readyAt = -Infinity;
-  return {
-    take(metres) {
-      const t = now();
-      if (t < readyAt) return false;
-      const far = Number.isFinite(metres) ? Math.max(0, metres) : 0;
-      readyAt = t + far / speed * 1e3;
-      return true;
-    },
-    get ready() {
-      return now() >= readyAt;
-    },
-    get wait() {
-      return Math.max(0, (readyAt - now()) / 1e3);
-    }
-  };
-}
-function createStroll(o) {
-  const speed = o.speed ?? WALK_SPEED;
-  const reach = o.reach ?? TAP_REACH;
-  const now = o.now ?? (() => performance.now());
-  let path = [];
-  let running = false;
-  let asked = -Infinity;
-  let heading = null;
-  const aim = (fx, fz, tx, tz) => {
-    const dx = tx - fx;
-    const dz = tz - fz;
-    if (Math.hypot(dx, dz) > 0.3) heading = Math.atan2(-dx, -dz);
-  };
-  const halt = () => {
-    path = [];
-    running = false;
-    heading = null;
-  };
-  return {
-    to(x, z, run) {
-      const t = now();
-      const again = t - asked <= DOUBLE_TAP;
-      asked = t;
-      const wasRunning = path.length > 0 && running;
-      if (!Number.isFinite(x) || !Number.isFinite(z)) return halt();
-      path = [[x, z]];
-      running = run === true || again || wasRunning;
-      aim(...o.where(), x, z);
-    },
-    tap(x, z) {
-      const t = now();
-      const again = t - asked <= DOUBLE_TAP;
-      asked = t;
-      if (!Number.isFinite(x) || !Number.isFinite(z)) return;
-      const [hx, hz] = o.where();
-      if (again || path.length === 0) {
-        const wasRunning = path.length > 0 && running;
-        path = [reachOf(hx, hz, x, z, reach)];
-        running = again || wasRunning;
-        aim(hx, hz, path[0][0], path[0][1]);
-        return;
-      }
-      const end = path[path.length - 1];
-      const next = reachOf(end[0], end[1], x, z, reach);
-      if (path.length < PATH_MOST && Math.hypot(next[0] - end[0], next[1] - end[1]) > 0.3) path.push(next);
-    },
-    reach(x, z) {
-      const from = path.length ? path[path.length - 1] : o.where();
-      return reachOf(from[0], from[1], x, z, reach);
-    },
-    stop: halt,
-    update(dt) {
-      const next = path[0];
-      if (!next) return;
-      const [x, z] = o.where();
-      const dx = next[0] - x;
-      const dz = next[1] - z;
-      const far = Math.hypot(dx, dz);
-      aim(x, z, next[0], next[1]);
-      const step = Math.min(far, speed * (running ? RUN : 1) * Math.min(Math.max(dt, 0), 0.1));
-      const arrived = () => {
-        path.shift();
-        if (path.length === 0) halt();
-      };
-      if (far < 0.02 || step <= 0) {
-        if (far < 0.02) arrived();
-        return;
-      }
-      const sx = dx / far * step;
-      const sz = dz / far * step;
-      if (!o.canStand(x + sx, z + sz)) {
-        halt();
-        o.onBlocked?.();
-        return;
-      }
-      o.move(sx, sz);
-      if (far - step < 0.02) arrived();
-    },
-    face(yaw, dt) {
-      if (heading === null || !(dt > 0)) return yaw;
-      const turn2 = ((heading - yaw + Math.PI) % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI) - Math.PI;
-      const most = FACE_RATE * Math.min(dt, 0.1);
-      return yaw + Math.max(-most, Math.min(most, turn2 * Math.min(1, dt * 7)));
-    },
-    get going() {
-      return path.length > 0;
-    },
-    get running() {
-      return running;
-    },
-    get target() {
-      return path.length ? path[path.length - 1] : null;
-    },
-    get path() {
-      return path;
-    },
-    get heading() {
-      return heading;
-    }
-  };
-}
-
-// packages/sdk/src/fps.ts
-var LOOK_SPEED = 22e-4;
-var PITCH_LIMIT = 85 * Math.PI / 180;
-var SPRINT = RUN;
-function lookAfter(yaw, pitch, dx, dy, speed = LOOK_SPEED) {
-  const clean = (n) => Number.isFinite(n) ? n : 0;
-  return { yaw: yaw - clean(dx) * speed, pitch: Math.min(PITCH_LIMIT, Math.max(-PITCH_LIMIT, pitch - clean(dy) * speed)) };
-}
-function strideOf(held, yaw, speed, dt, sprint = SPRINT) {
-  const f = (held.forward ? 1 : 0) - (held.back ? 1 : 0);
-  const s = (held.right ? 1 : 0) - (held.left ? 1 : 0);
-  if (!f && !s) return [0, 0];
-  const pace = speed * (held.sprint ? sprint : 1) * Math.max(0, dt) / Math.hypot(f, s);
-  const sin = Math.sin(yaw);
-  const cos = Math.cos(yaw);
-  return [(s * cos - f * sin) * pace, (-s * sin - f * cos) * pace];
-}
-function heldKey(code) {
-  switch (code) {
-    case "KeyW":
-    case "ArrowUp":
-      return "forward";
-    case "KeyS":
-    case "ArrowDown":
-      return "back";
-    case "KeyA":
-    case "ArrowLeft":
-      return "left";
-    case "KeyD":
-    case "ArrowRight":
-      return "right";
-    case "ShiftLeft":
-    case "ShiftRight":
-      return "sprint";
-    default:
-      return null;
-  }
-}
-var DESK_KEY = "nswp:fps";
-var DESK_WORDS = {
-  intense: "Desk controls: intense",
-  casual: "Desk controls: casual",
-  nowIntense: "Intense: the mouse looks round. W, A, S, D walk, Shift runs, Space jumps, F uses what is in front of you, and Escape brings up this menu.",
-  nowCasual: "Casual: click where you want to stand, twice to run there, and drag to look round. W, A, S, D walk, Shift runs and Space jumps."
-};
-var hasMouse = () => startingForm() === "desk";
-function startsIntense(arrived, key = DESK_KEY) {
-  if (!hasMouse()) return false;
-  const prefers = arrivedSettings().intense;
-  if (typeof prefers === "boolean") return prefers;
-  try {
-    return arrived || localStorage.getItem(key) === "1";
-  } catch {
-    return arrived;
-  }
-}
-function keepIntense(on, key = DESK_KEY) {
-  try {
-    localStorage.setItem(key, on ? "1" : "0");
-  } catch {
-  }
-}
-function keptIntense(key = DESK_KEY) {
-  try {
-    return localStorage.getItem(key) !== null;
-  } catch {
-    return false;
-  }
-}
-var DESK_QUESTION = {
-  casual: "Casual: click to walk, drag to look",
-  intense: "Intense: the mouse looks, keys walk"
-};
-function createFps(o) {
-  const key = o.keep ?? DESK_KEY;
-  const mouse = hasMouse();
-  let enabled = startsIntense(o.arrived === true, key);
-  let answered = typeof arrivedSettings().intense === "boolean" || o.arrived === true || keptIntense(key);
-  if (mouse) {
-    if (typeof arrivedSettings().intense === "boolean" || o.arrived) keepIntense(enabled, key);
-    reportSettings("moving", () => answered ? { intense: enabled } : {}, (now) => void (typeof now.intense === "boolean" && setEnabled(now.intense)));
-  }
-  const held = {};
-  let pitch = 0;
-  let weLetGo = false;
-  let closedAt = -1;
-  let shown2 = false;
-  const looking = () => document.pointerLockElement === o.dom;
-  let lockedBefore = typeof document !== "undefined" && looking();
-  const active = () => enabled && !o.presenting();
-  const dot = document.createElement("div");
-  dot.setAttribute("aria-hidden", "true");
-  dot.style.cssText = "position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:#fff;opacity:.75;box-shadow:0 0 0 1px rgba(0,0,0,.55);pointer-events:none;z-index:5;display:none";
-  document.body.append(dot);
-  const panelUp = () => clientPanelOpen();
-  const look = () => {
-    if (!active() || o.hud?.open || looking() || panelUp()) return;
-    try {
-      const asked = o.dom.requestPointerLock();
-      asked?.catch?.(() => {
-      });
-    } catch {
-    }
-  };
-  const letGo = () => {
-    if (!looking()) return;
-    weLetGo = true;
-    document.exitPointerLock();
-  };
-  const free = (e) => !looking() && !o.hud?.open && !panelUp() && e.target === o.dom && e.buttons === 0;
-  const onMove = (e) => {
-    if (!active() || panelUp() || !(looking() || free(e))) return;
-    const next = lookAfter(o.rig.rotation.y, pitch, e.movementX, e.movementY, LOOK_SPEED * lookScale() * aimScale());
-    o.rig.rotation.y = next.yaw;
-    pitch = next.pitch;
-    o.camera.rotation.x = pitch;
-  };
-  const onDown = (e) => {
-    if (!active() || e.button !== 0 || panelUp()) return;
-    if (looking()) o.onUse();
-    else look();
-  };
-  const onLock = () => {
-    const now = looking();
-    if (now === lockedBefore) return;
-    lockedBefore = now;
-    if (now) {
-      if (panelUp() || o.hud?.open) letGo();
-      return;
-    }
-    for (const k of Object.keys(held)) held[k] = false;
-    if (active() && !weLetGo && o.hud && !o.hud.open) o.hud.setOpen(true);
-    weLetGo = false;
-  };
-  const typing = (e) => {
-    const t = e.target;
-    return !!t && (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
-  };
-  const onKey = (e) => {
-    if (!active() || typing(e)) return;
-    if (e.code === "Escape") {
-      if (e.defaultPrevented) {
-        if (looking()) letGo();
-        return;
-      }
-      if (looking()) {
-        letGo();
-        o.hud?.setOpen(true);
-      } else if (o.hud && !o.hud.open && performance.now() - closedAt > 80) o.hud.setOpen(true);
-      return;
-    }
-    if (o.hud?.open || panelUp()) return;
-    if (!looking() && !e.repeat) look();
-    const which = heldKey(e.code);
-    if (which) {
-      held[which] = true;
-      if (e.code.startsWith("Arrow")) e.preventDefault();
-      return;
-    }
-    if (e.code === "KeyF" && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) o.onUse();
-  };
-  const onKeyUp = (e) => {
-    const which = heldKey(e.code);
-    if (which) held[which] = false;
-  };
-  const onBlur = () => {
-    for (const k of Object.keys(held)) held[k] = false;
-  };
-  o.dom.addEventListener("mousedown", onDown);
-  document.addEventListener("mousemove", onMove);
-  document.addEventListener("pointerlockchange", onLock);
-  addEventListener("keydown", onKey);
-  addEventListener("keyup", onKeyUp);
-  addEventListener("blur", onBlur);
-  const stopPanel = onClientSignIn((up) => {
-    if (!up) return;
-    for (const k of Object.keys(held)) held[k] = false;
-    letGo();
-  });
-  const stopSignals = o.controls.onSignal((name) => {
-    if (name === "menuOpen") letGo();
-    if (name === "menuClose") {
-      closedAt = performance.now();
-      setTimeout(look, 0);
-    }
-  });
-  const setEnabled = (on) => {
-    const next = on && mouse;
-    if (mouse) {
-      answered = true;
-      keepIntense(next, key);
-    }
-    if (next === enabled) return;
-    enabled = next;
-    if (!enabled) {
-      letGo();
-      pitch = 0;
-      o.camera.rotation.x = 0;
-      onBlur();
-      dot.style.display = "none";
-      o.dom.style.cursor = "";
-    }
-  };
-  o.controls.add({
-    id: "fps",
-    section: "moving",
-    icon: "step",
-    on: () => enabled,
-    // No mouse, no mouse look. And not in a headset, where it has no meaning.
-    hidden: () => !mouse || o.presenting(),
-    label: () => enabled ? DESK_WORDS.intense : DESK_WORDS.casual,
-    act: () => {
-      setEnabled(!enabled);
-      o.controls.say(enabled ? DESK_WORDS.nowIntense : DESK_WORDS.nowCasual);
-    }
-  });
-  let asking = false;
-  const answer = (intense) => {
-    asking = false;
-    setEnabled(intense);
-    o.controls.say(intense ? DESK_WORDS.nowIntense : DESK_WORDS.nowCasual);
-  };
-  o.controls.addSection({ id: "how-you-move-desk", label: "How you move", icon: "step", note: () => asking ? "You can change this whenever you like, in Moving." : "" });
-  o.controls.add(
-    { id: "desk-casual", section: "how-you-move-desk", icon: "step", hidden: () => !asking || o.presenting(), label: DESK_QUESTION.casual, act: () => answer(false) },
-    { id: "desk-intense", section: "how-you-move-desk", icon: "look", hidden: () => !asking || o.presenting(), label: DESK_QUESTION.intense, act: () => answer(true) }
-  );
-  const stopAskingDesk = o.controls.onSignal((name) => {
-    if (name === "menuClose" && asking) answer(false);
-  });
-  let askTimer = 0;
-  if (mouse && !answered && mayAskHowTheyMove()) {
-    askTimer = window.setTimeout(() => {
-      if (answered || o.presenting() || o.mayAsk?.() === false) return;
-      asking = true;
-      o.controls.signal("show:how-you-move-desk");
-    }, 1200);
-  }
-  const at = o.camera.position.clone();
-  return {
-    get enabled() {
-      return enabled;
-    },
-    setEnabled,
-    get looking() {
-      return looking();
-    },
-    update(dt) {
-      if (!active()) {
-        if (looking()) letGo();
-        if (shown2) {
-          shown2 = false;
-          dot.style.display = "none";
-          o.dom.style.cursor = "";
-        }
-        return false;
-      }
-      const aiming = !o.hud?.open;
-      if (aiming !== shown2) {
-        shown2 = aiming;
-        dot.style.display = aiming ? "block" : "none";
-      }
-      o.dom.style.cursor = aiming ? "none" : "";
-      if (o.hud?.open) return true;
-      const [dx, dz] = strideOf(held, o.rig.rotation.y, o.speed ?? 2.4, dt);
-      if (!dx && !dz) return true;
-      o.camera.getWorldPosition(at);
-      if (o.canStand(at.x + dx, at.z + dz)) {
-        o.rig.position.x += dx;
-        o.rig.position.z += dz;
-      } else if (o.canStand(at.x + dx, at.z)) o.rig.position.x += dx;
-      else if (o.canStand(at.x, at.z + dz)) o.rig.position.z += dz;
-      else o.onBlocked?.();
-      return true;
-    },
-    dispose() {
-      clearTimeout(askTimer);
-      stopAskingDesk();
-      letGo();
-      dot.remove();
-      stopSignals();
-      stopPanel();
-      o.controls.remove("fps");
-      o.dom.removeEventListener("mousedown", onDown);
-      document.removeEventListener("mousemove", onMove);
-      document.removeEventListener("pointerlockchange", onLock);
-      removeEventListener("keydown", onKey);
-      removeEventListener("keyup", onKeyUp);
-      removeEventListener("blur", onBlur);
-    }
-  };
-}
-
-// packages/sdk/src/visitor-switches.ts
-var picturesSwitch = (controls) => ({
-  id: "people-pictures",
-  section: "people",
-  icon: "selfie",
-  on: () => showsPictures(),
-  label: () => showsPictures() ? "Profile pictures: on" : "Profile pictures: off",
-  short: "Pictures",
-  act: () => {
-    setShowsPictures(!showsPictures());
-    controls.say(showsPictures() ? "People's own pictures are shown over their names. Each is fetched from wherever its owner keeps it, which tells that place your address." : "No pictures are fetched or shown, here or in the next world.");
-  }
-});
-var modelsSwitch = (controls) => ({
-  id: "people-models",
-  section: "people",
-  icon: "people",
-  on: () => showsModels(),
-  label: () => showsModels() ? "Show people's own models: on" : "Show people's own models: off",
-  short: "Models",
-  act: () => {
-    setShowsModels(!showsModels());
-    controls.say(showsModels() ? "People who wear a model of their own are drawn as it here, and in the next world that draws them." : "Everyone is drawn as their simple look, here and in the next world.");
-  }
-});
-var chatSwitch = (tell) => ({
-  id: "room-chat-show",
-  section: "room",
-  icon: "chat",
-  label: () => showsChat() ? "Written chat: on" : "Written chat: off",
-  on: () => showsChat(),
-  act: () => {
-    setShowsChat(!showsChat());
-    tell(showsChat() ? "What people write in a room is shown to you, and you can write. It goes only to the people in the room, and is kept nowhere." : "Nothing anyone writes is shown to you, here or in the next world, and nobody is told.");
-  }
-});
-
 // packages/sdk/src/messages.ts
 import { DEFAULT_RELAYS as DEFAULT_RELAYS7, isHex64 as isHex645, looksLikeWrap as looksLikeWrap2, MESSAGE_RELAYS_KIND, publishEvent as publishEvent4, queryRelays as queryRelays6, readMessageRelays, readRelayList, RELAY_LIST_KIND, WRAP_KIND, wrapSeal, writtenWith } from "@nswp/core";
 var MOST2 = 300;
@@ -9310,10 +8299,10 @@ function createMessages(opts) {
       return null;
     }
   })();
-  const watchers3 = /* @__PURE__ */ new Set();
+  const watchers2 = /* @__PURE__ */ new Set();
   const newcomers = /* @__PURE__ */ new Set();
   const changed = () => {
-    for (const fn of watchers3) fn();
+    for (const fn of watchers2) fn();
   };
   let who = null;
   let state = "off";
@@ -9398,7 +8387,7 @@ function createMessages(opts) {
     looked = now();
     changed();
   };
-  const load2 = async (fresh = false) => {
+  const load = async (fresh = false) => {
     const me = hand.ready() ? hand.pubkey() : null;
     if (me !== who || !me && state !== "off") {
       reset(me);
@@ -9421,7 +8410,7 @@ function createMessages(opts) {
     state: () => hand.ready() && hand.pubkey() === who && who ? state : "off",
     inbox: () => [...inbox],
     offered,
-    load: load2,
+    load,
     async setUp() {
       const me = hand.pubkey();
       if (!me || !hand.ready()) return { ok: false, said: "Sign in first." };
@@ -9433,7 +8422,7 @@ function createMessages(opts) {
       inbox = relays;
       state = "ready";
       changed();
-      void load2(true);
+      void load(true);
       return { ok: true, said: `Private messages now reach you at ${relays.map((r) => r.replace(/^wss:\/\//, "")).join(", ")}.` };
     },
     conversations() {
@@ -9487,8 +8476,8 @@ function createMessages(opts) {
       return n;
     },
     onChange(fn) {
-      watchers3.add(fn);
-      return () => void watchers3.delete(fn);
+      watchers2.add(fn);
+      return () => void watchers2.delete(fn);
     },
     onNew(fn) {
       newcomers.add(fn);
@@ -10595,7 +9584,7 @@ function saveComfort(comfort) {
   } catch {
   }
 }
-var WALK_SPEED2 = 1.8;
+var WALK_SPEED = 1.8;
 var RUN_FACTOR = RUN;
 var TURN_SPEED = 110;
 var BACK_STEP = 1;
@@ -10650,7 +9639,7 @@ var Locomotion = class {
         if (strafe !== 0 || y !== 0) {
           pushed = true;
           if (p.pad.press) this.running = true;
-          const pace = WALK_SPEED2 * (this.running ? RUN_FACTOR : 1) * dt / Math.max(1, Math.hypot(strafe, y));
+          const pace = WALK_SPEED * (this.running ? RUN_FACTOR : 1) * dt / Math.max(1, Math.hypot(strafe, y));
           intent.walk[0] += strafe * pace;
           intent.walk[1] += y * pace;
           sliding = true;
@@ -10816,9 +9805,9 @@ function keepComfort(o) {
     if (Object.keys(patch).length) setComfort(patch, true);
   });
   const stops = [];
-  const setComfort = (patch, keep3 = false) => {
+  const setComfort = (patch, keep2 = false) => {
     comfort = { ...comfort, ...cleanComfort(patch) };
-    if (keep3) {
+    if (keep2) {
       saveComfort(comfort);
       answered = true;
     }
@@ -10835,7 +9824,7 @@ function keepComfort(o) {
     const hidden = () => !headset;
     const note = () => comfort.move === "steps" ? "With a controller: push a stick forward, point at the floor and let go to step there. Flick the other stick to turn. Squeeze the grip to pick things up. Pointing and selecting does everything too." : "With a controller: one stick walks, the other turns. If it makes you feel unwell, go back to stepping: it is the comfortable way.";
     controls.addSection({ id: "moving", label: "Moving", icon: "step", note });
-    const change2 = (patch) => {
+    const change = (patch) => {
       setComfort(patch, true);
       controls.addSection({ id: "moving", label: "Moving", icon: "step", note });
     };
@@ -10852,13 +9841,13 @@ function keepComfort(o) {
         short: "Style",
         act: () => {
           const intense = !isIntense(comfort);
-          change2(intense ? INTENSE_COMFORT : CASUAL_COMFORT);
+          change(intense ? INTENSE_COMFORT : CASUAL_COMFORT);
           controls.say(
             intense ? "Intense: one stick walks, the other turns, smoothly, with the whole view. If it makes you feel unwell, go back to casual." : "Casual: point at the floor to step there, and turn a notch at a time. The comfortable way."
           );
         }
       },
-      { id: "move-mode", section: "moving", icon: "step", hidden, on: () => comfort.move === "smooth", label: () => comfort.move === "steps" ? "Moving in steps. Walk smoothly instead" : "Walking smoothly. Move in steps instead", short: "Walk", act: () => change2({ move: comfort.move === "steps" ? "smooth" : "steps" }) },
+      { id: "move-mode", section: "moving", icon: "step", hidden, on: () => comfort.move === "smooth", label: () => comfort.move === "steps" ? "Moving in steps. Walk smoothly instead" : "Walking smoothly. Move in steps instead", short: "Walk", act: () => change({ move: comfort.move === "steps" ? "smooth" : "steps" }) },
       {
         id: "turn-mode",
         section: "moving",
@@ -10868,9 +9857,9 @@ function keepComfort(o) {
         label: () => comfort.turn === "smooth" ? "Turning smoothly. Turn in steps instead" : `Turning ${comfort.turnStep}\xB0 at a time. Change`,
         short: "Turn",
         // In steps of 30, then 45, then 90, then smoothly, and round again.
-        act: () => change2(comfort.turn === "smooth" ? { turn: "steps", turnStep: 30 } : comfort.turnStep === 30 ? { turnStep: 45 } : comfort.turnStep === 45 ? { turnStep: 90 } : { turn: "smooth" })
+        act: () => change(comfort.turn === "smooth" ? { turn: "steps", turnStep: 30 } : comfort.turnStep === 30 ? { turnStep: 45 } : comfort.turnStep === 45 ? { turnStep: 90 } : { turn: "smooth" })
       },
-      { id: "move-hand", section: "moving", icon: "motion", hidden, label: () => `The ${comfort.moveHand} stick moves you. Swap hands`, short: "Hands", act: () => change2({ moveHand: comfort.moveHand === "left" ? "right" : "left" }) },
+      { id: "move-hand", section: "moving", icon: "motion", hidden, label: () => `The ${comfort.moveHand} stick moves you. Swap hands`, short: "Hands", act: () => change({ moveHand: comfort.moveHand === "left" ? "right" : "left" }) },
       {
         id: "move-narrow",
         section: "moving",
@@ -10879,7 +9868,7 @@ function keepComfort(o) {
         on: () => comfort.narrow,
         label: () => comfort.narrow ? "The view narrows while you move. Turn that off" : "Narrow the view while you move",
         short: "Narrow",
-        act: () => change2({ narrow: !comfort.narrow })
+        act: () => change({ narrow: !comfort.narrow })
       },
       {
         // A jump the kit makes (a step, being stepped aside) fades to black and back: casual's default, intense's not.
@@ -10890,7 +9879,7 @@ function keepComfort(o) {
         on: () => comfort.fade,
         label: () => comfort.fade ? "The view fades when you step. Turn that off" : "Fade the view when you step",
         short: "Fade",
-        act: () => change2({ fade: !comfort.fade })
+        act: () => change({ fade: !comfort.fade })
       }
     );
     let asking = false;
@@ -11750,31 +10739,6 @@ function createKeyboard(o) {
 
 // packages/sdk/src/library.ts
 import * as THREE17 from "three";
-
-// packages/sdk/src/file-store.ts
-var DB = "nswp-panels";
-function files() {
-  return new Promise((resolve, reject) => {
-    const open = indexedDB.open(DB, 1);
-    open.onupgradeneeded = () => open.result.createObjectStore("files");
-    open.onsuccess = () => resolve(open.result);
-    open.onerror = () => reject(open.error);
-  });
-}
-async function fileStore(mode, run) {
-  try {
-    const db = await files();
-    return await new Promise((resolve, reject) => {
-      const request = run(db.transaction("files", mode).objectStore("files"));
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-  } catch {
-    return void 0;
-  }
-}
-
-// packages/sdk/src/library.ts
 async function thumbnail(file, kind) {
   const draw2 = (source, w, h) => {
     if (!w || !h) return "";
@@ -12944,9 +11908,9 @@ function createScores(opts) {
       return null;
     }
   })();
-  const watchers3 = /* @__PURE__ */ new Set();
+  const watchers2 = /* @__PURE__ */ new Set();
   const changed = () => {
-    for (const fn of watchers3) fn();
+    for (const fn of watchers2) fn();
   };
   const keyFor = (who) => `nswp:scores:${world}:${who ?? "guest"}`;
   const read = (who) => {
@@ -13042,8 +12006,8 @@ function createScores(opts) {
       return b ? scoreWords(b, score) : String(score);
     },
     onChange(fn) {
-      watchers3.add(fn);
-      return () => void watchers3.delete(fn);
+      watchers2.add(fn);
+      return () => void watchers2.delete(fn);
     }
   };
 }
@@ -13155,9 +12119,9 @@ function createBag(opts) {
       return null;
     }
   })();
-  const watchers3 = /* @__PURE__ */ new Set();
+  const watchers2 = /* @__PURE__ */ new Set();
   const changed = () => {
-    for (const fn of watchers3) fn();
+    for (const fn of watchers2) fn();
   };
   const keyFor = (who) => `nswp:bag:${who}`;
   const readKept = (who) => {
@@ -13168,7 +12132,7 @@ function createBag(opts) {
       return null;
     }
   };
-  const keep3 = (bag) => {
+  const keep2 = (bag) => {
     try {
       store?.setItem(keyFor(bag.pubkey), JSON.stringify(bag));
     } catch {
@@ -13198,7 +12162,7 @@ function createBag(opts) {
     const onNewer = (later) => {
       const newer = newestBag(later.events.filter((e) => verifyEvent8(e)), who);
       if (!newer || !known || known.who !== who || known.bag && newer.created_at <= known.bag.created_at) return;
-      keep3(newer);
+      keep2(newer);
       known = { ...known, bag: newer, answered: true };
       changed();
     };
@@ -13214,13 +12178,13 @@ function createBag(opts) {
     const bag = found && kept2 ? kept2.created_at > found.created_at ? kept2 : found : found ?? kept2;
     if (kept2 && bag === kept2 && (unsent(who) === kept2.id || answered && (!found || found.id !== kept2.id)))
       void sendWell(kept2, { own, usual: usual(), publish, query, now }).then((sent2) => markSent(kept2, sent2.took)).catch(() => null);
-    if (bag && bag !== kept2) keep3(bag);
+    if (bag && bag !== kept2) keep2(bag);
     if (opts.me() !== who) return;
     known = { who, bag, answered, own, at: now(), none: !bag && got?.state === "none" };
     changed();
   };
   const inBag = (at) => at.bag || at.answered ? bagIn(at.bag) : null;
-  const load2 = async (fresh = false) => {
+  const load = async (fresh = false) => {
     const who = opts.me();
     if (!who) {
       if (known) {
@@ -13237,7 +12201,7 @@ function createBag(opts) {
     await looking;
     return known && known.who === who ? inBag(known) : null;
   };
-  const change2 = async (itemIn2, adding, title) => {
+  const change = async (itemIn2, adding, title) => {
     const who = opts.me();
     const it = title || "It";
     const item = itemCoordinate3(itemIn2);
@@ -13245,7 +12209,7 @@ function createBag(opts) {
     if (!opts.hand) return { ok: false, why: "read-only", said: "Your bag is changed at your home, not from here." };
     if (!item) return { ok: false, why: "refused", said: "That isn't an item." };
     if (!opts.hand.ready()) return { ok: false, why: "not-allowed", said: "This place hasn't been let change your bag." };
-    await load2(true);
+    await load(true);
     const at = known && known.who === who ? known : null;
     if (!at) return { ok: false, why: "unreachable", said: "Your bag couldn't be looked for. Nothing was changed." };
     if (!at.bag) {
@@ -13263,7 +12227,7 @@ function createBag(opts) {
     const signed = made2 ? await opts.hand.sign(made2).catch(() => null) : null;
     const same = signed && verifyEvent8(signed) && signed.pubkey === who && signed.kind === BAG_KIND && JSON.stringify(signed.tags.filter((t) => !SITE_MARKS.includes(t[0] ?? ""))) === JSON.stringify(made2.tags);
     if (!signed || !same) return { ok: false, why: "refused", said: signed ? "It couldn't be signed. Your bag is as it was." : refusedWords("It couldn't be signed. Your bag is as it was.") };
-    keep3(signed);
+    keep2(signed);
     known = { who, bag: signed, answered: true, own: at.own, at: now() };
     changed();
     const sent2 = await sendWell(signed, { own: at.own, usual: usual(), publish, query, now }).catch(() => null);
@@ -13281,7 +12245,7 @@ function createBag(opts) {
     if (!opts.hand.ready()) return { ok: false, why: "not-allowed", said: "This place hasn't been let change your bag." };
     const items = [...new Set(itemsIn.map((i) => itemCoordinate3(i)).filter(Boolean))].slice(0, BAG_LIMITS.items);
     if (!items.length) return { ok: false, why: "refused", said: "There was nothing to put in your bag." };
-    await load2(true);
+    await load(true);
     const at = known && known.who === who ? known : null;
     if (!at) return { ok: false, why: "unreachable", said: "Your bag couldn't be looked for, so none was started." };
     if (at.bag) return { ok: false, why: "already", said: "You have a bag already. Nothing was put in it." };
@@ -13293,7 +12257,7 @@ function createBag(opts) {
     const signed = await opts.hand.sign(made2).catch(() => null);
     const same = signed && verifyEvent8(signed) && signed.pubkey === who && signed.kind === BAG_KIND && JSON.stringify(signed.tags.filter((t) => !SITE_MARKS.includes(t[0] ?? ""))) === JSON.stringify(made2.tags);
     if (!signed || !same) return { ok: false, why: "refused", said: signed ? "It couldn't be signed. No bag was started." : refusedWords("It couldn't be signed. No bag was started.") };
-    keep3(signed);
+    keep2(signed);
     known = { who, bag: signed, answered: true, own: at.own, at: now() };
     changed();
     const sent2 = await sendWell(signed, { own: at.own, usual: usual(), publish, query, now }).catch(() => null);
@@ -13315,13 +12279,13 @@ function createBag(opts) {
   const writeTints = async (item) => {
     const who = opts.me();
     if (!who || !opts.hand?.ready()) return;
-    await load2(true);
+    await load(true);
     const at = known && known.who === who ? known : null;
     const made2 = at?.bag ? tintBag(at.bag, { item, tints: keptTints()[item] ?? {}, now: now() / 1e3 }) : null;
     const signed = made2 ? await opts.hand.sign(made2).catch(() => null) : null;
     const same = signed && verifyEvent8(signed) && signed.pubkey === who && signed.kind === BAG_KIND && JSON.stringify(signed.tags.filter((t) => !SITE_MARKS.includes(t[0] ?? ""))) === JSON.stringify(made2.tags);
     if (!signed || !same) return;
-    keep3(signed);
+    keep2(signed);
     known = { who, bag: signed, answered: true, own: at?.own ?? [], at: now() };
     changed();
     const sent2 = await sendWell(signed, { own: at?.own ?? [], usual: usual(), publish, query, now }).catch(() => null);
@@ -13349,10 +12313,10 @@ function createBag(opts) {
     },
     items: () => known && known.who === opts.me() ? inBag(known) : null,
     looking: () => progress,
-    load: load2,
+    load,
     canChange: () => !!opts.hand,
-    add: (item, title = "") => change2(item, true, title),
-    remove: (item, title = "") => change2(item, false, title),
+    add: (item, title = "") => change(item, true, title),
+    remove: (item, title = "") => change(item, false, title),
     start(items) {
       const before = starting;
       const run = (async () => {
@@ -13366,8 +12330,8 @@ function createBag(opts) {
       return run;
     },
     onChange(fn) {
-      watchers3.add(fn);
-      return () => void watchers3.delete(fn);
+      watchers2.add(fn);
+      return () => void watchers2.delete(fn);
     }
   };
 }
@@ -13420,7 +12384,7 @@ function addBagControls(controls, opts) {
     return described && previews && showsItems() ? previews.still(described, bag.tints(item)) : null;
   };
   const titleOf = (item) => items.known(item)?.title ?? item.split(":")[2] ?? "an item";
-  const change2 = (item, adding) => {
+  const change = (item, adding) => {
     const now = async () => {
       const done = await (adding ? bag.add(item, titleOf(item)) : bag.remove(item, titleOf(item)));
       say(done.said);
@@ -13446,7 +12410,7 @@ function addBagControls(controls, opts) {
     const described = await items.describe(item);
     if (!described) return say("No description of that item could be found, so it wasn't put in your bag.");
     chosen = item;
-    change2(item, true);
+    change(item, true);
   };
   let cardActs = [];
   let putAway = false;
@@ -13652,10 +12616,10 @@ function addBagControls(controls, opts) {
           }
         });
       }
-      if (bag.canChange()) add({ id: "bag-remove", icon: "close", label: `Take ${titleOf(item)} out of my bag`, act: () => change2(item, false) });
+      if (bag.canChange()) add({ id: "bag-remove", icon: "close", label: `Take ${titleOf(item)} out of my bag`, act: () => change(item, false) });
     } else if (chosen && offers().includes(chosen)) {
       const item = chosen;
-      add({ id: "bag-take", icon: "save", tone: "primary", label: `Put ${titleOf(item)} in my bag`, act: () => change2(item, true) });
+      add({ id: "bag-take", icon: "save", tone: "primary", label: `Put ${titleOf(item)} in my bag`, act: () => change(item, true) });
     }
     cardActs = shown2.slice(firstOfTheirs);
     if (holding && holding !== chosen) add(away());
@@ -13778,7 +12742,7 @@ import * as THREE20 from "three";
 var KEPT = 36;
 function createItemPreviews(o) {
   const size = o.size ?? 256;
-  const watchers3 = /* @__PURE__ */ new Set();
+  const watchers2 = /* @__PURE__ */ new Set();
   const ready = /* @__PURE__ */ new Map();
   let stage;
   const keyOf = (item, tints) => `${item.id}|${item.model.sha256}|${JSON.stringify(tints ?? {})}`;
@@ -13854,7 +12818,7 @@ function createItemPreviews(o) {
         const ball = box.getBoundingSphere(new THREE20.Sphere());
         if (!Number.isFinite(ball.radius) || ball.radius <= 0) return void ready.delete(key);
         ready.set(key, { object, middle: ball.center.clone(), radius: ball.radius, still: null, live: null });
-        for (const fn of watchers3) fn();
+        for (const fn of watchers2) fn();
       },
       () => void again(key)
     );
@@ -13869,7 +12833,7 @@ function createItemPreviews(o) {
     setTimeout(() => {
       if (ready.get(key) !== null) return;
       ready.delete(key);
-      for (const fn of watchers3) fn();
+      for (const fn of watchers2) fn();
     }, AGAIN_MS3 * n);
   }
   return {
@@ -13885,7 +12849,7 @@ function createItemPreviews(o) {
       return made2.live = draw2(made2, angle, made2.live);
     },
     onChange(fn) {
-      watchers3.add(fn);
+      watchers2.add(fn);
     }
   };
 }
@@ -13973,13 +12937,13 @@ function createThumbPresses(o) {
   };
   press2(first, () => o.use());
   press2(second, () => o.second());
-  let showing2 = { side: "" };
+  let showing = { side: "" };
   let attached = false;
   return {
     show(does, side, theme) {
       if (!does || !does.use && !does.second) {
         host.style.display = "none";
-        showing2 = { side: "" };
+        showing = { side: "" };
         return;
       }
       if (!attached) {
@@ -13999,7 +12963,7 @@ function createThumbPresses(o) {
       second.setAttribute("aria-label", does.second);
       sightEl.hidden = !does.use;
       host.style.display = "block";
-      showing2 = { side };
+      showing = { side };
     },
     info() {
       if (host.style.display === "none") return { sight: false, side: "", buttons: [] };
@@ -14007,7 +12971,7 @@ function createThumbPresses(o) {
         const r = b.getBoundingClientRect();
         return { label: b.textContent ?? "", x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) };
       };
-      return { sight: !sightEl.hidden, side: showing2.side, buttons: [first, second].filter((b) => !b.hidden).map(box) };
+      return { sight: !sightEl.hidden, side: showing.side, buttons: [first, second].filter((b) => !b.hidden).map(box) };
     },
     dispose() {
       host.remove();
@@ -14125,7 +13089,7 @@ function createDoorRatings(opts) {
   const now = opts.now ?? (() => Date.now());
   const query = opts.query ?? queryRelays9;
   const doors = new Map(opts.doors.map((d) => [worldCoordinate2(d.world), d.url]).filter(([world]) => world));
-  const watchers3 = /* @__PURE__ */ new Set();
+  const watchers2 = /* @__PURE__ */ new Set();
   let events = [];
   let asked = 0;
   let askedFor = null;
@@ -14145,7 +13109,7 @@ function createDoorRatings(opts) {
           events = [];
           askedFor = null;
           asked = 0;
-          for (const fn of watchers3) fn();
+          for (const fn of watchers2) fn();
         }
         return;
       }
@@ -14156,7 +13120,7 @@ function createDoorRatings(opts) {
       if (opts.me() !== me) return;
       const byId = new Map((got?.events ?? []).filter((e) => e.kind === RATING_KIND).map((e) => [e.id, e]));
       events = [...byId.values()];
-      for (const fn of watchers3) fn();
+      for (const fn of watchers2) fn();
     },
     tally,
     mark: (world) => tallyMark(tally(world)),
@@ -14170,8 +13134,8 @@ function createDoorRatings(opts) {
       return `Rated ${stars}, by ${t.mine ? `you and ${them}` : them}`;
     },
     onChange(fn) {
-      watchers3.add(fn);
-      return () => void watchers3.delete(fn);
+      watchers2.add(fn);
+      return () => void watchers2.delete(fn);
     }
   };
 }
@@ -14188,9 +13152,9 @@ function someOf(names, most = 3) {
   return rest > 0 ? `${shown2} and ${rest} more` : shown2;
 }
 function worldPersonLines(o) {
-  const watchers3 = /* @__PURE__ */ new Set();
+  const watchers2 = /* @__PURE__ */ new Set();
   const changed = () => {
-    for (const fn of watchers3) fn();
+    for (const fn of watchers2) fn();
   };
   let asked = 0;
   const read = () => {
@@ -14216,8 +13180,8 @@ function worldPersonLines(o) {
       return out;
     },
     onChange(fn) {
-      watchers3.add(fn);
-      return () => void watchers3.delete(fn);
+      watchers2.add(fn);
+      return () => void watchers2.delete(fn);
     }
   };
 }
@@ -14240,10 +13204,10 @@ function createAchievements(opts) {
       return null;
     }
   })();
-  const watchers3 = /* @__PURE__ */ new Set();
+  const watchers2 = /* @__PURE__ */ new Set();
   const earners = /* @__PURE__ */ new Set();
   const changed = () => {
-    for (const fn of watchers3) fn();
+    for (const fn of watchers2) fn();
   };
   const keyFor = (who) => `nswp:achievements:${world}:${who ?? "guest"}`;
   const held = /* @__PURE__ */ new Map();
@@ -14334,8 +13298,8 @@ function createAchievements(opts) {
       return list.filter((a) => theirs.has(a.id));
     },
     onChange(fn) {
-      watchers3.add(fn);
-      return () => void watchers3.delete(fn);
+      watchers2.add(fn);
+      return () => void watchers2.delete(fn);
     },
     onEarn(fn) {
       earners.add(fn);
@@ -14425,894 +13389,6 @@ function addAchievementControls(controls, opts) {
     controls.signal("achievement");
   });
   refresh();
-  return { refresh };
-}
-
-// packages/sdk/src/sound.ts
-var FOREIGN_SOUND = { seconds: 4, peak: 0.7, fades: 25, gone: 45 };
-var GAP2 = { step: 0.14, hover: 0.08, bump: 0.5, land: 0.2, notice: 0.25, chat: 0.3 };
-var JUMP = 1.2;
-function createSounds(o = {}) {
-  const ctx = o.context ?? new AudioContext();
-  const base = o.base ?? location.href;
-  const theme = cleanTheme(o.theme, base);
-  const levelsKey = o.keep?.levels ?? "nswp:sound";
-  const songsKey = o.keep?.songs ?? "nswp:jukebox";
-  const howKey = o.keep?.how ?? "nswp:jukebox:how";
-  const read = (key) => {
-    try {
-      return JSON.parse(localStorage.getItem(key) ?? "null");
-    } catch {
-      return null;
-    }
-  };
-  const write = (key, value) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(value));
-    } catch {
-    }
-  };
-  const came = arrivedSettings().sound;
-  let levels = cleanLevels({ ...read(levelsKey), ...came });
-  let songs = cleanSongs(read(songsKey));
-  let how = cleanHow(read(howKey));
-  let disposed = false;
-  if (came) write(levelsKey, levels);
-  const stopReporting = reportSettings(
-    "sound",
-    () => ({ sound: { off: levels.off, effects: levels.effects, music: levels.music, voices: levels.voices, hum: levels.hum } }),
-    // Their client's menu changed a volume (settings.ts, `changeSettings`): as their own hand on it here would.
-    (now) => {
-      if (!now.sound || disposed) return;
-      levels = cleanLevels({ ...levels, ...now.sound });
-      write(levelsKey, levels);
-      apply();
-      changed();
-    }
-  );
-  const master = ctx.createGain();
-  const limiter = ctx.createDynamicsCompressor();
-  limiter.threshold.value = -14;
-  limiter.knee.value = 10;
-  limiter.ratio.value = 12;
-  limiter.attack.value = 3e-3;
-  limiter.release.value = 0.25;
-  const meter = ctx.createAnalyser();
-  meter.fftSize = 1024;
-  master.connect(limiter);
-  limiter.connect(meter);
-  limiter.connect(ctx.destination);
-  const effects = ctx.createGain();
-  const placeMusic = ctx.createGain();
-  const ownMusic = ctx.createGain();
-  for (const g of [effects, placeMusic, ownMusic]) g.connect(master);
-  const humGain = ctx.createGain();
-  humGain.connect(placeMusic);
-  const listeners = /* @__PURE__ */ new Set();
-  const changed = () => {
-    for (const fn of listeners) {
-      try {
-        fn(levels);
-      } catch (err) {
-        console.error("nswp-sdk sound listener failed", err);
-      }
-    }
-  };
-  let elsewhere = false;
-  const juke = { audio: null, url: "", current: null, playing: false, tap: null };
-  const apply = () => {
-    const t = ctx.currentTime;
-    master.gain.setTargetAtTime(levels.off ? 0 : 1, t, 0.05);
-    effects.gain.setTargetAtTime(levels.effects, t, 0.05);
-    placeMusic.gain.setTargetAtTime(levels.music * (juke.playing || elsewhere ? 0.1 : 1), t, 0.4);
-    ownMusic.gain.setTargetAtTime(levels.music, t, 0.05);
-    humGain.gain.setTargetAtTime(levels.hum ? 1 : 0, t, 0.3);
-  };
-  apply();
-  let noiseBuffer = null;
-  const noise2 = () => {
-    if (noiseBuffer) return noiseBuffer;
-    noiseBuffer = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
-    const data = noiseBuffer.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    return noiseBuffer;
-  };
-  const playPart = (p, when, to = effects, rate = 1) => {
-    const start = when + p.at;
-    const gain = ctx.createGain();
-    gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(p.gain, start + Math.min(6e-3, p.dur / 3));
-    gain.gain.exponentialRampToValueAtTime(8e-4, start + p.dur);
-    gain.connect(to);
-    if (p.kind === "tone") {
-      const osc = ctx.createOscillator();
-      osc.type = p.wave;
-      osc.frequency.setValueAtTime(p.from * rate, start);
-      if (p.to !== void 0) osc.frequency.exponentialRampToValueAtTime(p.to * rate, start + p.dur);
-      osc.connect(gain);
-      osc.start(start);
-      osc.stop(start + p.dur + 0.02);
-    } else {
-      const src = ctx.createBufferSource();
-      src.buffer = noise2();
-      const band = ctx.createBiquadFilter();
-      band.type = "bandpass";
-      band.frequency.value = p.band * rate;
-      band.Q.value = 1.1;
-      src.connect(band);
-      band.connect(gain);
-      src.start(start, Math.random() * 0.5);
-      src.stop(start + p.dur + 0.02);
-    }
-  };
-  const CUE_LOUDNESS = 0.14;
-  const loudnessOf = (buffer) => {
-    let sum = 0;
-    let n = 0;
-    for (let c = 0; c < buffer.numberOfChannels; c++) {
-      const data = buffer.getChannelData(c);
-      for (let i = 0; i < data.length; i += 4) {
-        sum += data[i] * data[i];
-        n++;
-      }
-    }
-    return n ? Math.sqrt(sum / n) : 0;
-  };
-  const loadCue = async (address) => {
-    try {
-      const res = await fetch(address);
-      if (!res.ok) return null;
-      const bytes = await res.arrayBuffer();
-      if (bytes.byteLength > SOUND_LIMITS.cueBytes) return null;
-      const buffer = await ctx.decodeAudioData(bytes);
-      if (buffer.duration > SOUND_LIMITS.cueSeconds || disposed) return null;
-      const loud = loudnessOf(buffer);
-      return { buffer, gain: loud > CUE_LOUDNESS ? CUE_LOUDNESS / loud : 1 };
-    } catch {
-      return null;
-    }
-  };
-  const own = /* @__PURE__ */ new Map();
-  const fromKit = /* @__PURE__ */ new Map();
-  const loadInto = (into, files2) => {
-    for (const [cue, addresses] of Object.entries(files2)) {
-      for (const address of addresses ?? []) {
-        void loadCue(address).then((loaded) => {
-          if (loaded) into.set(cue, [...into.get(cue) ?? [], loaded]);
-        });
-      }
-    }
-  };
-  let kit = { cues: {} };
-  const kitReady = o.kit ? (async () => {
-    try {
-      const folder = new URL(o.kit.endsWith("/") ? o.kit : `${o.kit}/`, base).href;
-      const res = await fetch(new URL("sounds.json", folder).href);
-      if (!res.ok) return;
-      const playsOgg = new Audio().canPlayType('audio/ogg; codecs="opus"') !== "";
-      kit = cleanKit(await res.json(), folder, playsOgg);
-    } catch {
-    }
-  })() : Promise.resolve();
-  let cuesAsked = false;
-  const loadCues = () => {
-    if (cuesAsked || disposed) return;
-    cuesAsked = true;
-    loadInto(own, theme.cues);
-    void kitReady.then(() => {
-      const rest = Object.fromEntries(Object.entries(kit.cues).filter(([cue]) => theme.cues[cue] === void 0));
-      loadInto(fromKit, rest);
-    });
-  };
-  const last = /* @__PURE__ */ new Map();
-  const lastVariant = /* @__PURE__ */ new Map();
-  let foot = 0;
-  const shaped = (shape) => {
-    const soft = ctx.createBiquadFilter();
-    soft.type = "lowpass";
-    soft.frequency.value = shape.cutoff;
-    soft.Q.value = 0.5;
-    const level = ctx.createGain();
-    level.gain.value = shape.gain;
-    soft.connect(level);
-    if (typeof ctx.createStereoPanner === "function") {
-      const side = ctx.createStereoPanner();
-      side.pan.value = shape.pan;
-      level.connect(side);
-      side.connect(effects);
-    } else level.connect(effects);
-    return soft;
-  };
-  let foreignPlayed = 0;
-  const play = (cue, from) => {
-    if (disposed || levels.off || levels.effects <= 0 || ctx.state !== "running") return;
-    if (theme.cues[cue] === null) return;
-    const now = ctx.currentTime;
-    if (now - (last.get(cue) ?? -1) < (GAP2[cue] ?? 0.03)) return;
-    last.set(cue, now);
-    sound(cue, now, from);
-  };
-  const sound = (cue, at, from, louder = 1) => {
-    const now = at;
-    const stepped = cue === "step" ? stepShape(foot++) : null;
-    const shape = stepped ? { ...stepped, gain: stepped.gain * louder } : from ? heardFrom(from) : null;
-    const out = shape ? shaped(shape) : effects;
-    const files2 = own.get(cue) ?? fromKit.get(cue);
-    if (files2?.length) {
-      const which = nextVariant(files2.length, lastVariant.get(cue) ?? -1);
-      lastVariant.set(cue, which);
-      const src = ctx.createBufferSource();
-      src.buffer = files2[which].buffer;
-      if (shape) src.playbackRate.value = shape.rate;
-      const level = ctx.createGain();
-      level.gain.value = files2[which].gain;
-      src.connect(level);
-      level.connect(out);
-      src.start(now);
-      return;
-    }
-    for (const part of cueRecipe(cue)) playPart(part, now + 5e-3, out, shape?.rate ?? 1);
-  };
-  const jumped = () => {
-    if (disposed || levels.off || levels.effects <= 0 || ctx.state !== "running") return;
-    if (theme.cues.step === null) return;
-    const now = ctx.currentTime;
-    sound("step", now, void 0, JUMP_STEPS.louder);
-    sound("step", now + JUMP_STEPS.gap, void 0, JUMP_STEPS.louder);
-    last.set("step", now + JUMP_STEPS.gap);
-  };
-  let walked = 0;
-  const moved = (metres) => {
-    if (!(metres > 5e-4)) return;
-    if (metres > JUMP) {
-      walked = 0;
-      return play("land");
-    }
-    walked += metres;
-    if (walked >= STRIDE) {
-      walked = 0;
-      play("step");
-    }
-  };
-  const loopPlayer = (tracks, into, opts = {}) => {
-    const fade = opts.fade ?? 2;
-    const out = ctx.createGain();
-    out.gain.value = opts.gain ?? 1;
-    out.connect(into);
-    const deck = () => {
-      const audio = new Audio();
-      audio.preload = "auto";
-      const gain = ctx.createGain();
-      gain.gain.value = 0;
-      ctx.createMediaElementSource(audio).connect(gain);
-      gain.connect(out);
-      return { audio, gain };
-    };
-    const decks = [deck(), deck()];
-    let active = 0;
-    let index = 0;
-    let heard = 0;
-    let turning = false;
-    let stopped = false;
-    const curve = (rising) => Float32Array.from({ length: 32 }, (_, k) => (rising ? Math.sin : Math.cos)(k / 31 * Math.PI / 2));
-    const turn2 = () => {
-      if (turning || stopped) return;
-      turning = true;
-      const from = decks[active];
-      const to = decks[1 - active];
-      index = (index + 1) % tracks.length;
-      to.audio.src = tracks[index];
-      to.audio.currentTime = 0;
-      void to.audio.play().then(
-        () => {
-          const t = ctx.currentTime + 0.02;
-          from.gain.gain.cancelScheduledValues(t);
-          to.gain.gain.cancelScheduledValues(t);
-          from.gain.gain.setValueCurveAtTime(curve(false), t, fade);
-          to.gain.gain.setValueCurveAtTime(curve(true), t, fade);
-          active = 1 - active;
-          heard = index;
-          opts.onTurn?.();
-          setTimeout(() => {
-            from.audio.pause();
-            turning = false;
-          }, (fade + 0.1) * 1e3);
-        },
-        () => {
-          turning = false;
-        }
-      );
-    };
-    for (const d of decks) {
-      d.audio.addEventListener("timeupdate", () => {
-        if (d !== decks[active] || !Number.isFinite(d.audio.duration)) return;
-        if (d.audio.duration - d.audio.currentTime <= fade + 0.35) turn2();
-      });
-      d.audio.addEventListener("ended", () => {
-        if (d === decks[active]) turn2();
-      });
-      d.audio.addEventListener("error", () => {
-        if (stopped || d !== decks[active] || turning) return;
-        stopped = true;
-        opts.onFail?.();
-      });
-    }
-    const first = decks[0];
-    first.audio.src = tracks[0];
-    void first.audio.play().then(
-      () => first.gain.gain.setTargetAtTime(1, ctx.currentTime, 0.8),
-      () => {
-      }
-    );
-    return {
-      stop() {
-        stopped = true;
-        for (const d of decks) {
-          d.audio.pause();
-          d.audio.removeAttribute("src");
-        }
-        out.disconnect();
-      },
-      /** How many times one piece has handed on to the next. For tests. */
-      get index() {
-        return index;
-      },
-      /** Where the piece that is heard now is kept. */
-      get now() {
-        return tracks[heard];
-      },
-      get count() {
-        return tracks.length;
-      },
-      /** Hand on to the next piece now. */
-      next() {
-        if (tracks.length < 2 || turning || stopped) return false;
-        turn2();
-        return true;
-      }
-    };
-  };
-  let kind = theme.music === null ? "none" : theme.music ? "world" : "made";
-  let stopMusic = null;
-  let pieces = null;
-  let stopHum = null;
-  let humAddress = null;
-  let musicAsked = false;
-  const startMusic = () => {
-    if (musicAsked || disposed) return;
-    musicAsked = true;
-    loadCues();
-    void kitReady.then(() => {
-      if (disposed) return;
-      humAddress = theme.hum === null ? null : theme.hum ?? kit.hum ?? null;
-      if (humAddress) stopHum = loopPlayer([humAddress], humGain, { gain: 0.55 }).stop;
-      const tracks = theme.music === null ? null : theme.music ?? kit.music ?? null;
-      if (theme.music === void 0 && kit.music) kind = "kit";
-      changed();
-      if (theme.music === null) return;
-      if (tracks) {
-        const player2 = loopPlayer(tracks, placeMusic, {
-          gain: 0.6,
-          onTurn: () => changed(),
-          onFail: () => {
-            stopMusic?.();
-            pieces = null;
-            kind = "made";
-            stopMusic = madeMusic();
-            changed();
-          }
-        });
-        pieces = player2;
-        stopMusic = player2.stop;
-        changed();
-        return;
-      }
-      stopMusic = madeMusic();
-    });
-  };
-  const madeMusic = () => {
-    const plan = ambiencePlan(o.seed ?? location.host);
-    const bed = ctx.createGain();
-    bed.gain.value = 0.12;
-    const colour = ctx.createBiquadFilter();
-    colour.type = "lowpass";
-    colour.frequency.value = plan.colour;
-    colour.connect(bed);
-    bed.connect(placeMusic);
-    const running = [];
-    plan.drones.forEach((d, i) => {
-      const osc = ctx.createOscillator();
-      osc.type = i < 2 ? "sine" : "triangle";
-      osc.frequency.value = d.hz;
-      osc.detune.value = d.detune;
-      const swell = ctx.createGain();
-      swell.gain.value = i < 2 ? 0.3 : 0.14;
-      const lfo = ctx.createOscillator();
-      lfo.frequency.value = 1 / d.swell;
-      const depth = ctx.createGain();
-      depth.gain.value = swell.gain.value * 0.8;
-      lfo.connect(depth);
-      depth.connect(swell.gain);
-      osc.connect(swell);
-      swell.connect(colour);
-      osc.start();
-      lfo.start();
-      running.push(osc, lfo);
-    });
-    const random = seeded(`notes:${o.seed ?? location.host}`);
-    let timer;
-    const note = () => {
-      if (disposed) return;
-      if (ctx.state === "running" && !levels.off && levels.music > 0) {
-        const hz = plan.root * plan.scale[Math.floor(random() * plan.scale.length)] * (random() < 0.5 ? 2 : 4);
-        const t = ctx.currentTime + 0.05;
-        const osc = ctx.createOscillator();
-        osc.type = "sine";
-        osc.frequency.value = hz;
-        const g = ctx.createGain();
-        g.gain.setValueAtTime(0, t);
-        g.gain.linearRampToValueAtTime(0.11, t + 0.5);
-        g.gain.exponentialRampToValueAtTime(8e-4, t + 4.5);
-        osc.connect(g);
-        g.connect(bed);
-        osc.start(t);
-        osc.stop(t + 4.6);
-      }
-      timer = setTimeout(note, (plan.gap[0] + random() * (plan.gap[1] - plan.gap[0])) * 1e3);
-    };
-    timer = setTimeout(note, 1500);
-    return () => {
-      clearTimeout(timer);
-      for (const n of running) {
-        try {
-          n.stop();
-        } catch {
-        }
-      }
-      bed.disconnect();
-    };
-  };
-  const wake = () => {
-    void ctx.resume().then(startMusic, () => {
-    });
-    if (ctx.state === "running") startMusic();
-  };
-  const onTouch = () => wake();
-  addEventListener("pointerdown", onTouch, true);
-  addEventListener("keydown", onTouch, true);
-  if (ctx.state === "running") startMusic();
-  const keepSongs = () => write(songsKey, songs);
-  const stopOwn = () => {
-    juke.audio?.pause();
-    juke.playing = false;
-    apply();
-    changed();
-  };
-  const player = () => {
-    if (!juke.audio || !juke.tap) {
-      juke.audio = new Audio();
-      const source = ctx.createMediaElementSource(juke.audio);
-      source.connect(ownMusic);
-      juke.tap = ctx.createMediaStreamDestination();
-      source.connect(juke.tap);
-      juke.audio.addEventListener("ended", () => {
-        if (how.repeat === "one") return void jukebox.play(juke.current?.id);
-        const after2 = songBeside(order(), juke.current?.id ?? null, 1, how.repeat === "all");
-        if (after2) return void jukebox.play(after2);
-        juke.audio.currentTime = 0;
-        stopOwn();
-      });
-      juke.audio.addEventListener("durationchange", () => changed());
-    }
-    return { audio: juke.audio, tap: juke.tap };
-  };
-  let chance = [];
-  const order = () => {
-    const ids = songs.map((s) => s.id);
-    if (!how.shuffle) return ids;
-    if (chance.length !== ids.length || ids.some((id) => !chance.includes(id))) chance = shuffledSongs(ids, juke.current?.id ?? null);
-    return chance;
-  };
-  const jukebox = {
-    list: () => [...songs],
-    async add(file) {
-      const refusal = songRefusal({ type: file.type, size: file.size, ...file.name ? { name: file.name } : {} }, songs.length);
-      if (refusal) return refusal;
-      const id = `song-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
-      const kept2 = await fileStore("readwrite", (s) => s.put(file, `song:${id}`));
-      if (kept2 === void 0) return "This browser couldn't keep that file.";
-      songs = cleanSongs([...songs, { id, title: songTitle(file.name ?? ""), size: file.size, at: Math.floor(Date.now() / 1e3) }]);
-      keepSongs();
-      changed();
-      return null;
-    },
-    async remove(id) {
-      if (juke.current?.id === id) {
-        stopOwn();
-        juke.current = null;
-      }
-      songs = songs.filter((s) => s.id !== id);
-      keepSongs();
-      await fileStore("readwrite", (s) => s.delete(`song:${id}`));
-      changed();
-    },
-    async play(id) {
-      const song = id ? songs.find((s) => s.id === id) : juke.current ?? songs[0];
-      if (!song || disposed) return false;
-      player();
-      if (juke.current?.id !== song.id || !juke.url) {
-        const file = await fileStore("readonly", (s) => s.get(`song:${song.id}`));
-        if (!file) return false;
-        if (juke.url) URL.revokeObjectURL(juke.url);
-        juke.url = URL.createObjectURL(file);
-        juke.audio.src = juke.url;
-        juke.current = song;
-      }
-      try {
-        await ctx.resume();
-        await juke.audio.play();
-      } catch {
-        juke.playing = false;
-        apply();
-        changed();
-        return false;
-      }
-      juke.playing = true;
-      apply();
-      changed();
-      return true;
-    },
-    pause: stopOwn,
-    // Asked for by a press, both go round: the last song's "next" is the first, whatever happens at a song's own end.
-    async next() {
-      const to = songBeside(order(), juke.current?.id ?? null, 1, true);
-      return to ? jukebox.play(to) : false;
-    },
-    async previous() {
-      if (juke.current && (juke.audio?.currentTime ?? 0) >= RESTART_AFTER) {
-        jukebox.seek(0);
-        return juke.playing ? true : jukebox.play();
-      }
-      const to = songBeside(order(), juke.current?.id ?? null, -1, true);
-      return to ? jukebox.play(to) : false;
-    },
-    seek(seconds) {
-      if (!juke.audio || !juke.current || !Number.isFinite(seconds)) return;
-      const most = Number.isFinite(juke.audio.duration) ? juke.audio.duration : seconds;
-      juke.audio.currentTime = Math.max(0, Math.min(seconds, most));
-      changed();
-    },
-    get playing() {
-      return juke.playing;
-    },
-    get current() {
-      return juke.current;
-    },
-    get position() {
-      return juke.current ? juke.audio?.currentTime ?? 0 : 0;
-    },
-    get duration() {
-      const d = juke.current ? juke.audio?.duration ?? 0 : 0;
-      return Number.isFinite(d) && d > 0 ? d : 0;
-    },
-    get how() {
-      return how;
-    },
-    setHow(patch) {
-      const was = how.shuffle;
-      how = cleanHow({ ...how, ...patch });
-      if (how.shuffle && !was) chance = [];
-      write(howKey, how);
-      changed();
-    },
-    output: () => player().tap.stream.getAudioTracks()[0]
-  };
-  const samples = new Float32Array(meter.fftSize);
-  return {
-    play,
-    moved,
-    bump: () => play("bump"),
-    jumped,
-    get levels() {
-      return levels;
-    },
-    setLevels(patch) {
-      levels = cleanLevels({ ...levels, ...patch });
-      write(levelsKey, levels);
-      apply();
-      changed();
-    },
-    jukebox,
-    onChange(fn) {
-      listeners.add(fn);
-      fn(levels);
-      return () => listeners.delete(fn);
-    },
-    get music() {
-      return kind;
-    },
-    get piece() {
-      return pieces ? { name: pieceName(pieces.now), of: pieces.count } : null;
-    },
-    nextPiece() {
-      return pieces?.next() ?? false;
-    },
-    stepBack(on) {
-      if (on === elsewhere) return;
-      elsewhere = on;
-      apply();
-    },
-    get steppedBack() {
-      return elsewhere;
-    },
-    get hasHum() {
-      return !!humAddress;
-    },
-    async decode(bytes) {
-      try {
-        const buffer = await ctx.decodeAudioData(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
-        if (!(buffer.duration > 0) || buffer.duration > FOREIGN_SOUND.seconds) return null;
-        let peak = 0;
-        for (let c = 0; c < buffer.numberOfChannels; c++) for (const x of buffer.getChannelData(c)) peak = Math.max(peak, Math.abs(x));
-        return { buffer, gain: peak > 0 ? Math.min(1, FOREIGN_SOUND.peak / peak) : 1 };
-      } catch {
-        return null;
-      }
-    },
-    playForeign(sound2, from) {
-      if (disposed || levels.off || levels.effects <= 0 || ctx.state !== "running") return;
-      const far = from && Number.isFinite(from.distance) ? Math.max(0, from.distance) : 0;
-      const reach = far <= FOREIGN_SOUND.fades ? 1 : Math.max(0, 1 - (far - FOREIGN_SOUND.fades) / (FOREIGN_SOUND.gone - FOREIGN_SOUND.fades));
-      if (reach <= 0) return;
-      const src = ctx.createBufferSource();
-      src.buffer = sound2.buffer;
-      const level = ctx.createGain();
-      level.gain.value = sound2.gain * reach;
-      src.connect(level);
-      level.connect(from ? shaped(heardFrom(from)) : effects);
-      src.start();
-      foreignPlayed++;
-    },
-    get foreignPlayed() {
-      return foreignPlayed;
-    },
-    loudness() {
-      meter.getFloatTimeDomainData(samples);
-      return Math.sqrt(samples.reduce((s, x) => s + x * x, 0) / samples.length);
-    },
-    dispose() {
-      stopReporting();
-      disposed = true;
-      removeEventListener("pointerdown", onTouch, true);
-      removeEventListener("keydown", onTouch, true);
-      stopMusic?.();
-      stopHum?.();
-      juke.audio?.pause();
-      if (juke.url) URL.revokeObjectURL(juke.url);
-      master.disconnect();
-    }
-  };
-}
-function addSoundControls(controls, sounds, opts = {}) {
-  const word = (v) => LEVEL_WORDS[levelStep(v)];
-  let listed = [];
-  const picker = document.createElement("input");
-  picker.type = "file";
-  picker.accept = "audio/*";
-  picker.multiple = true;
-  picker.hidden = true;
-  document.body.append(picker);
-  picker.addEventListener("change", async () => {
-    let added = 0;
-    let refused = "";
-    for (const file of [...picker.files ?? []]) {
-      const no = await sounds.jukebox.add(file);
-      if (no) refused = no;
-      else added++;
-    }
-    picker.value = "";
-    controls.say(added ? `${added === 1 ? "1 song" : `${added} songs`} added. Only you hear your music.${refused ? ` ${refused}` : ""}` : refused || "Nothing was added.");
-    refresh();
-  });
-  const juke = sounds.jukebox;
-  const clock = () => juke.duration ? `${songClock(juke.position)} of ${songClock(juke.duration)}` : songClock(juke.position);
-  const REPEAT_WORDS = { off: "Repeat: off", all: "Repeat: all your songs", one: "Repeat: this song" };
-  const playRow = () => ({
-    id: "juke-play",
-    section: "sound",
-    icon: () => juke.playing ? "pause" : "play",
-    on: () => juke.playing,
-    hidden: () => juke.list().length === 0,
-    hotbar: juke.how.bar && juke.list().length > 0,
-    label: () => juke.playing ? "Pause your music" : "Play your music",
-    short: () => juke.current?.title ?? "Your music",
-    act: async () => {
-      if (juke.playing) return juke.pause();
-      if (!await juke.play()) controls.say("Your music couldn't be played.");
-    }
-  });
-  let barWas = juke.how.bar && juke.list().length > 0;
-  const refresh = () => {
-    const bar = juke.how.bar && juke.list().length > 0;
-    if (bar !== barWas) {
-      barWas = bar;
-      controls.add(playRow());
-    }
-    for (const id of listed) controls.remove(id);
-    const songs = sounds.jukebox.list();
-    listed = songs.map((s) => `song-${s.id}`);
-    controls.addSection({
-      id: "sound",
-      label: "Sound",
-      icon: "sound",
-      note: () => `${sounds.levels.off ? "All sound is off. " : ""}${sounds.music === "none" ? "This place has no music of its own." : sounds.music === "world" ? "This place plays its own music." : sounds.music === "kit" ? "This place plays the music every world starts with." : "This place's music is made by your browser, from its name."} Your own music is kept in this browser, for this site, and only you hear it.`
-    });
-    songs.forEach(
-      (s, i) => controls.add({
-        id: listed[i],
-        section: "sound",
-        icon: "note",
-        on: () => sounds.jukebox.playing && sounds.jukebox.current?.id === s.id,
-        label: () => sounds.jukebox.playing && sounds.jukebox.current?.id === s.id ? `Playing: ${s.title}` : s.title,
-        act: async () => {
-          if (sounds.jukebox.playing && sounds.jukebox.current?.id === s.id) sounds.jukebox.pause();
-          else if (!await sounds.jukebox.play(s.id)) controls.say(`${s.title} couldn't be played.`);
-        }
-      })
-    );
-  };
-  const level = (id, name, key) => ({
-    id,
-    section: "sound",
-    label: () => `${name}: ${word(sounds.levels[key])}`,
-    on: () => sounds.levels[key] > 0,
-    act: () => sounds.setLevels({ [key]: nextLevel(sounds.levels[key]) })
-  });
-  controls.addSection({ id: "sound", label: "Sound", icon: "sound" });
-  controls.add(
-    {
-      id: "sound-all",
-      section: "sound",
-      icon: () => sounds.levels.off ? "soundOff" : "sound",
-      on: () => !sounds.levels.off,
-      label: () => sounds.levels.off ? "All sound: off" : "All sound: on",
-      act: () => sounds.setLevels({ off: !sounds.levels.off })
-    },
-    level("sound-effects", "Effects", "effects"),
-    level("sound-music", "Music", "music"),
-    {
-      // What the place is playing, by name, so a visitor can say which piece they mean. Pressing goes on to the next.
-      id: "sound-piece",
-      section: "sound",
-      icon: "note",
-      hidden: () => sounds.music === "none" || sounds.music === "made" || !sounds.piece,
-      label: () => {
-        const p = sounds.piece;
-        if (!p) return "This place's music";
-        return `Playing here: ${p.name}${p.of > 1 ? `. Next of ${p.of}` : ""}`;
-      },
-      act: () => {
-        const p = sounds.piece;
-        if (!p) return;
-        if (sounds.nextPiece()) controls.say(`Going on from ${p.name} to this place's next piece.`);
-        else controls.say(`${p.name} is the only piece this place has. Music: off, above, silences it.`);
-      }
-    },
-    level("sound-voices", "Voices", "voices"),
-    {
-      id: "sound-hum",
-      section: "sound",
-      icon: "sound",
-      on: () => sounds.levels.hum,
-      hidden: () => !(opts.hasHum ? opts.hasHum() : sounds.hasHum),
-      label: () => sounds.levels.hum ? "The room's hum: on" : "The room's hum: off",
-      act: () => sounds.setLevels({ hum: !sounds.levels.hum })
-    },
-    // ---- The visitor's own music. What is playing and where in it, with a bar to move along; the song before, play
-    // and pause, the song after; a little way back and on, for a menu that draws no bar (a headset's console); how it
-    // goes; then adding, taking out, and the songs themselves. The same rows wherever this is drawn.
-    {
-      id: "juke-place",
-      section: "sound",
-      icon: "music",
-      kind: "slider",
-      hidden: () => !juke.current,
-      on: () => juke.playing,
-      // "Your music", since the place may be playing a piece of its own, named in the row above.
-      label: () => `${juke.playing ? "Your music" : "Your music, paused"}: ${juke.current?.title ?? ""}`,
-      slider: { value: () => juke.position, max: () => juke.duration, text: clock },
-      act: (to) => juke.seek(Number(to))
-    },
-    {
-      id: "juke-previous",
-      section: "sound",
-      icon: "previous",
-      hidden: () => !juke.current,
-      label: "Previous song",
-      short: "Previous",
-      act: async () => void await juke.previous()
-    },
-    playRow(),
-    {
-      id: "juke-next",
-      section: "sound",
-      icon: "next",
-      hidden: () => juke.list().length < 2,
-      label: "Next song",
-      short: "Next",
-      act: () => void juke.next()
-    },
-    {
-      id: "juke-back",
-      section: "sound",
-      icon: "rewind",
-      hidden: () => !juke.current,
-      label: `Back ${SKIP_SECONDS} seconds`,
-      act: () => juke.seek(juke.position - SKIP_SECONDS)
-    },
-    {
-      id: "juke-forward",
-      section: "sound",
-      icon: "forward",
-      hidden: () => !juke.current,
-      label: `Forward ${SKIP_SECONDS} seconds`,
-      act: () => juke.seek(juke.position + SKIP_SECONDS)
-    },
-    {
-      id: "juke-shuffle",
-      section: "sound",
-      icon: "shuffle",
-      on: () => juke.how.shuffle,
-      hidden: () => juke.list().length < 2,
-      label: () => juke.how.shuffle ? "Shuffle: on" : "Shuffle: off",
-      act: () => juke.setHow({ shuffle: !juke.how.shuffle })
-    },
-    {
-      id: "juke-repeat",
-      section: "sound",
-      icon: "repeat",
-      on: () => juke.how.repeat !== "off",
-      hidden: () => juke.list().length === 0,
-      label: () => REPEAT_WORDS[juke.how.repeat],
-      act: () => juke.setHow({ repeat: JUKE_REPEATS[(JUKE_REPEATS.indexOf(juke.how.repeat) + 1) % JUKE_REPEATS.length] })
-    },
-    {
-      id: "juke-bar",
-      section: "sound",
-      icon: "pin",
-      on: () => juke.how.bar,
-      hidden: () => juke.list().length === 0,
-      label: () => juke.how.bar ? "Play and pause on your bar: on" : "Play and pause on your bar: off",
-      act: () => juke.setHow({ bar: !juke.how.bar })
-    },
-    {
-      id: "juke-add",
-      section: "sound",
-      icon: "save",
-      label: "Add music from this device",
-      act: () => picker.click()
-    },
-    {
-      id: "juke-remove",
-      section: "sound",
-      icon: "exit",
-      hidden: () => !sounds.jukebox.current,
-      label: () => `Take out ${sounds.jukebox.current?.title ?? "this song"}`,
-      act: async () => {
-        const song = sounds.jukebox.current;
-        if (!song) return;
-        await sounds.jukebox.remove(song.id);
-        controls.say(`${song.title} was taken out of this browser.`);
-        refresh();
-      }
-    }
-  );
-  refresh();
-  controls.onSignal((name) => {
-    if (CUES.includes(name) && !opts.quiet?.(name)) sounds.play(name);
-  });
-  controls.onSay(() => void (opts.quiet?.("notice") || sounds.play("notice")));
-  sounds.onChange(() => refresh());
   return { refresh };
 }
 
@@ -15693,7 +13769,7 @@ function addCameraControls(controls, d) {
     controls.say(text);
   };
   let latest = null;
-  const keep3 = (capture) => {
+  const keep2 = (capture) => {
     latest = capture;
     d.onCapture?.(capture);
     if (presenting()) {
@@ -15712,7 +13788,7 @@ function addCameraControls(controls, d) {
     try {
       const hide = d.hide?.() ?? [];
       const blob = kind === "selfie" ? await takeSelfie(d.renderer, d.scene, d.camera, d.look?.() ?? plain, { hide }) : await takePicture(d.renderer, d.scene, d.camera, { hide });
-      keep3({ kind, blob, name: `${name}-${kind === "selfie" ? "selfie-" : ""}${stamp()}.jpg` });
+      keep2({ kind, blob, name: `${name}-${kind === "selfie" ? "selfie-" : ""}${stamp()}.jpg` });
     } catch {
       tell("That picture couldn't be taken on this device.");
     }
@@ -15720,7 +13796,7 @@ function addCameraControls(controls, d) {
   const finish = (blob) => {
     clip = null;
     d.recording?.(false);
-    keep3({ kind: "clip", blob, name: `${name}-clip-${stamp()}.${blob.type.includes("mp4") ? "mp4" : "webm"}` });
+    keep2({ kind: "clip", blob, name: `${name}-clip-${stamp()}.${blob.type.includes("mp4") ? "mp4" : "webm"}` });
   };
   controls.addSection({ id: "camera", label: "Camera", icon: "camera", note: () => clip ? `Recording: ${Math.floor(clip.seconds())} s. Others in the room can see that you are.` : last });
   controls.add(
@@ -16142,25 +14218,14 @@ export {
   signerAction,
   figureAction,
   createConsole,
-  LOOK_STEPS,
-  FOV_STEPS,
-  lookScale,
-  setLookScale,
-  visitorFov,
-  setVisitorFov,
-  onDeskChange,
-  addDeskControls,
-  watchFov,
   watchFresh,
   freshAction,
-  saveFile,
   VR_WAY_TABS,
   addVrWayControls,
   SKY_GLSL,
   createAlloy,
   MeshBuilder,
   createFigure,
-  CUES,
   ITEM_BUDGET,
   showsItems,
   setShowsItems,
@@ -16177,31 +14242,6 @@ export {
   textSprite,
   speechSprite,
   createPresence,
-  WALK_SPEED,
-  RUN,
-  KEY_TURN,
-  TOP_SPEED,
-  DOUBLE_TAP,
-  TAP_REACH,
-  PATH_MOST,
-  FACE_RATE,
-  DRAG_LOOK,
-  TILT_LIMIT,
-  LEVEL_RATE,
-  dragTurn,
-  levelled,
-  createDragLook,
-  reachOf,
-  dotsBetween,
-  createStepPace,
-  createStroll,
-  LOOK_SPEED,
-  PITCH_LIMIT,
-  SPRINT,
-  lookAfter,
-  strideOf,
-  heldKey,
-  createFps,
   createMessages,
   addMessagingControls,
   addRoomControls,
@@ -16249,8 +14289,6 @@ export {
   worldPersonLines,
   createAchievements,
   addAchievementControls,
-  createSounds,
-  addSoundControls,
   CHAMBER_ORDER,
   createChamber,
   createCrossing,

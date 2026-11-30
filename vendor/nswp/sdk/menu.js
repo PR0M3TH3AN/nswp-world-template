@@ -1,0 +1,612 @@
+import {
+  addSoundControls,
+  createSounds,
+  download
+} from "./shared-Q5CD3HVD.js";
+import {
+  mountMenu,
+  portHere,
+  sheetOf
+} from "./shared-DOPBLDEL.js";
+import {
+  ICONS
+} from "./shared-D547PUIP.js";
+import {
+  fullscreenAction,
+  watchEscape
+} from "./shared-HAQNLFU3.js";
+import {
+  helpWords
+} from "./shared-EGXGKKYY.js";
+import {
+  VISITOR_SWITCHES,
+  addDeskControls,
+  askDeskMoving,
+  chatSwitch,
+  deskMovingSwitch,
+  modelsSwitch,
+  picturesSwitch
+} from "./shared-XVJ4ZVGV.js";
+import {
+  STANDARD_TABS,
+  standardTab
+} from "./shared-N664KBQE.js";
+import {
+  arriveWith,
+  changeSettings,
+  currentSettings
+} from "./shared-63CXWW4C.js";
+import "./shared-QLSLERQ3.js";
+
+// packages/sdk/src/ui/port-below.ts
+import { cleanMenuSettings, LEAVE_MS, MENU_CARD_PICTURE, menuFileKind, menuFileName, MENU_LIMITS, MENU_MAKING_MS, MENU_SAVE_MS, menuVersionOf, readMenuWordUp } from "@nswp/core";
+var WORLDS = "world:";
+var HOLD_MS = 4e3;
+var BAR_MOST = 6;
+var iconOf = (name) => name && Object.prototype.hasOwnProperty.call(ICONS, name) ? name : null;
+var itemOf = (row, sent, from) => ({
+  ...from ? { from } : {},
+  id: `${WORLDS}${row.id}`,
+  label: row.label,
+  icon: iconOf(row.icon),
+  on: row.on ?? null,
+  tone: row.tone ?? "normal",
+  key: "",
+  short: row.short ?? row.label,
+  kind: row.kind,
+  ...row.kind === "copy" ? { copy: row.copy ?? "" } : {},
+  ...row.kind === "file" ? { accept: row.accept ?? [] } : {},
+  color: row.color ?? "",
+  mark: iconOf(row.mark),
+  faint: row.faint === true,
+  ...(sent ?? row.picture) !== void 0 ? { picture: () => sent ?? row.picture } : {}
+});
+var cardOf = (card, sent) => ({
+  title: card.title,
+  tag: card.tag ?? "",
+  // Only ever so for a page of the client's own: the core's reader drops it from any other world.
+  proven: card.proven === true,
+  sub: card.sub ?? "",
+  copy: card.copy ?? "",
+  text: card.text ?? "",
+  // An address a world names is never fetched: a world's picture crosses as a bitmap, or not at all.
+  picture: "",
+  color: card.color ?? "",
+  now: card.now ?? [],
+  ...(sent ?? card.picture) !== void 0 ? { face: sent ?? card.picture } : {},
+  ...card.acts ? { acts: card.acts.map((id) => `${WORLDS}${id}`) } : {}
+});
+function mergeView(base, world, from) {
+  if (!world) return base;
+  const order = (id) => {
+    const i = STANDARD_TABS.indexOf(id);
+    return i === -1 ? STANDARD_TABS.length : i;
+  };
+  const sections = base.sections.map((s) => ({ ...s, items: [...s.items] }));
+  const own = [];
+  const onBar = [];
+  for (const said of world.sections) {
+    const standard = standardTab(said.id);
+    const whose = world.title || from.address;
+    const items = said.rows.map((row) => itemOf(row, from.pictures?.get(row.id), standard ? whose : void 0));
+    for (const [i, row] of said.rows.entries()) if (row.bar) onBar.push(items[i]);
+    const card = said.card ? cardOf(said.card, from.pictures?.get(`${MENU_CARD_PICTURE}${said.id}`)) : null;
+    const there = sections.find((s) => s.id === said.id);
+    if (there) {
+      there.items.push(...items);
+      there.card ??= card;
+      if (said.note) there.said = { from: whose, note: said.note };
+      continue;
+    }
+    const section = {
+      id: said.id,
+      // A tab of the world's own carries the world's name, so that it is never taken for one of the visitor's.
+      label: standard ? standard.label : `${said.label ?? said.id} \xB7 ${world.title || from.address}`.slice(0, MENU_LIMITS.label),
+      icon: standard ? standard.icon : iconOf(said.icon),
+      // In a tab of the world's own the name is on the tab, and its note is plainly its own.
+      note: standard ? "" : said.note ?? "",
+      ...standard && said.note ? { said: { from: whose, note: said.note } } : {},
+      card,
+      items,
+      pinned: from.pins.includes(said.id)
+    };
+    if (standard) sections.push(section);
+    else own.push(section);
+  }
+  ;
+  const shown = [...sections.map((s, i) => ({ s, i })).sort((a, b) => order(a.s.id) - order(b.s.id) || a.i - b.i).map((x) => x.s), ...own];
+  const bar = [...base.hotbar, ...onBar].slice(0, BAR_MOST);
+  const keyOf = new Map(bar.map((item, i) => [item.id, String(i + 1)]));
+  for (const s of shown) s.items = s.items.map((item) => ({ ...item, key: keyOf.get(item.id) ?? "" }));
+  return {
+    ...base,
+    title: world.title || base.title,
+    address: from.address,
+    target: world.target[0] ?? "",
+    detail: world.target.slice(1),
+    loading: world.loading,
+    presence: world.level,
+    corner: world.corner ?? base.corner,
+    keys: world.keys ? base.keys : { menu: null, hotbar: false, chat: null },
+    sections: shown,
+    hotbar: bar.map((item) => ({ ...item, key: keyOf.get(item.id) ?? "" })),
+    pins: from.pins.flatMap((id, i) => {
+      const tab = shown.find((x) => x.id === id);
+      const n = bar.length + i + 1;
+      return tab ? [{ id, label: tab.label, icon: tab.icon, key: n <= 9 ? String(n) : "" }] : [];
+    })
+  };
+}
+var ENDING = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/webm": "webm", "video/mp4": "mp4" };
+var savedName = (world, kind, type, at) => `${world.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "world"}-${kind === "clip" ? "clip-" : ""}${at.toISOString().slice(0, 19).replace(/[T:]/g, "-")}.${ENDING[type]}`;
+var MAKING_SAID_MS = 1500;
+var isBitmap = (value) => typeof ImageBitmap !== "undefined" && value instanceof ImageBitmap && value.width <= MENU_LIMITS.picture && value.height <= MENU_LIMITS.picture;
+function portBelow(frame, opts) {
+  const { controls } = opts;
+  const hear = opts.hear ?? {
+    addEventListener: (type, fn) => window.addEventListener(type, fn),
+    removeEventListener: (type, fn) => window.removeEventListener(type, fn)
+  };
+  const self = opts.origin ?? location.origin;
+  const settingsNow = () => {
+    const { filesAnywhere: _notSaid, holding: _saidAtAPress, ...rest } = cleanMenuSettings(opts.settings ? opts.settings() : currentSettings());
+    return rest;
+  };
+  const watchers = /* @__PURE__ */ new Set();
+  const viewers = /* @__PURE__ */ new Set();
+  const sayers = /* @__PURE__ */ new Set();
+  let origin = "";
+  let speaks = false;
+  let world = null;
+  let worldText = "";
+  let saving = null;
+  const now = opts.now ?? (() => performance.now());
+  let slow = null;
+  let overdue = null;
+  const forget = () => {
+    saving = null;
+    if (slow) clearTimeout(slow);
+    if (overdue) clearTimeout(overdue);
+    slow = overdue = null;
+  };
+  let saidPlaying = false;
+  const sayPlaying = () => {
+    const on = speaks && opts.playing?.() === true;
+    if (on === saidPlaying) return;
+    saidPlaying = on;
+    if (speaks) say({ playing: on });
+  };
+  const pictures = /* @__PURE__ */ new Map();
+  let menu = null;
+  let open = false;
+  let saidSettings = "";
+  let leaving = null;
+  const changed = () => {
+    for (const fn of [...viewers]) fn();
+    for (const fn of [...watchers]) fn();
+    coversMayHaveChanged();
+  };
+  const COVERS_MS = 125;
+  const clock = opts.now ?? (() => performance.now());
+  let saidCovers = "";
+  let coversAt = -Infinity;
+  let coversTimer = null;
+  const coversNow = () => {
+    if (!menu?.cover || typeof frame.getBoundingClientRect !== "function") return null;
+    const f = frame.getBoundingClientRect();
+    if (!(f.width > 0 && f.height > 0)) return null;
+    const win = opts.view?.() ?? { w: innerWidth, h: innerHeight };
+    const scale = frame.offsetWidth > 0 ? f.width / frame.offsetWidth : 1;
+    const px = (n, most) => Math.min(MENU_LIMITS.covers, Math.round(Math.max(0, Math.min(n, most)) / scale));
+    const c = menu.cover();
+    const covers = {
+      top: px(c.top - f.top, f.height),
+      bottom: px(f.bottom - (win.h - c.bottom), f.height),
+      left: px((c.left ?? 0) - f.left, f.width),
+      right: px(f.right - (win.w - (c.right ?? 0)), f.width)
+    };
+    const sheet = sheetOf(menu);
+    if (sheet.moving) return "moving";
+    if (sheet.box) {
+      const x0 = Math.max(sheet.box.x, f.left);
+      const y0 = Math.max(sheet.box.y, f.top);
+      const x1 = Math.min(sheet.box.x + sheet.box.width, f.right);
+      const y1 = Math.min(sheet.box.y + sheet.box.height, f.bottom);
+      if (x1 > x0 && y1 > y0) covers.sheet = { x: px(x0 - f.left, f.width), y: px(y0 - f.top, f.height), width: px(x1 - x0, f.width), height: px(y1 - y0, f.height) };
+    }
+    return covers;
+  };
+  const sayCovers = () => {
+    coversTimer = null;
+    if (!speaks) return;
+    const covers = coversNow();
+    if (covers === "moving") return void (coversTimer = setTimeout(sayCovers, COVERS_MS));
+    if (!covers) return;
+    const text = JSON.stringify(covers);
+    if (text === saidCovers) return;
+    saidCovers = text;
+    coversAt = clock();
+    say({ covers });
+  };
+  const coversMayHaveChanged = () => {
+    if (coversTimer || !speaks) return;
+    coversTimer = setTimeout(sayCovers, Math.max(50, coversAt + COVERS_MS - clock()));
+  };
+  const onResize = () => coversMayHaveChanged();
+  if (typeof addEventListener === "function") addEventListener("resize", onResize);
+  const watchFrame = typeof ResizeObserver === "function" && typeof frame.getBoundingClientRect === "function" ? new ResizeObserver(onResize) : null;
+  watchFrame?.observe(frame);
+  const SHOW_AFTER_PRESS_MS = 1e3;
+  const SHOW_REST_MS = 2e3;
+  const SHOW_REST_MOST_MS = 6e4;
+  let pressedAt = -Infinity;
+  let showRestUntil = -Infinity;
+  let showStrikes = 0;
+  let broughtByShow = false;
+  let usedSinceShow = false;
+  const shown = (tab) => {
+    if (!menu?.setOpen) return;
+    const at = tab;
+    if (open) {
+      if (clock() - pressedAt > SHOW_AFTER_PRESS_MS) return;
+      pressedAt = -Infinity;
+      if (at) menu.setOpen(true, at);
+      return;
+    }
+    if (clock() < showRestUntil) return;
+    broughtByShow = true;
+    usedSinceShow = false;
+    menu.setOpen(true, at);
+  };
+  const pressed = () => {
+    pressedAt = clock();
+    usedSinceShow = true;
+    showStrikes = 0;
+  };
+  const showKnows = (up) => {
+    if (up) return;
+    showStrikes = broughtByShow && !usedSinceShow ? Math.min(showStrikes + 1, 8) : 0;
+    showRestUntil = clock() + Math.min(SHOW_REST_MOST_MS, SHOW_REST_MS * 2 ** showStrikes);
+    broughtByShow = false;
+  };
+  const say = (word) => {
+    if (!speaks || !origin) return;
+    try {
+      frame.contentWindow?.postMessage({ ...word, nswp: "menu" }, origin);
+    } catch {
+    }
+  };
+  const drop = () => {
+    const had = !!world || speaks || !!origin;
+    origin = "";
+    speaks = false;
+    world = null;
+    worldText = "";
+    forget();
+    saidPlaying = false;
+    pictures.clear();
+    saidSettings = "";
+    saidCovers = "";
+    if (had) changed();
+  };
+  let awaiting = opts.loaded === true;
+  let early = false;
+  const onLoad = () => {
+    if (leaving) clearTimeout(leaving);
+    leaving = null;
+    if (early) {
+      early = false;
+      awaiting = false;
+      return;
+    }
+    awaiting = true;
+    drop();
+  };
+  frame.addEventListener("load", onLoad);
+  const onMessage = (e) => {
+    if (e.source !== frame.contentWindow || !e.data || typeof e.data !== "object") return;
+    const data = e.data;
+    if (data.nswp === "here") {
+      if (awaiting) awaiting = false;
+      else early = true;
+      world = null;
+      worldText = "";
+      forget();
+      saidPlaying = false;
+      pictures.clear();
+      origin = typeof e.origin === "string" ? e.origin : "";
+      speaks = menuVersionOf(data) > 0 && !!origin && origin !== "null";
+      if (speaks) {
+        const settings = settingsNow();
+        saidSettings = JSON.stringify(settings);
+        say({ has: true, v: menuVersionOf(data), settings });
+        saidCovers = "";
+        if (coversTimer) clearTimeout(coversTimer);
+        sayCovers();
+        if (open) say({ open: true });
+        sayPlaying();
+      }
+      return changed();
+    }
+    if (data.nswp !== "menu" || !speaks || e.origin !== origin) return;
+    const word = readMenuWordUp(data, { own: origin === self, ...opts.also ? { also: opts.also } : {}, picture: opts.picture ?? isBitmap });
+    if (!word) return;
+    if (word.what === "world") {
+      const pictured = word.world.sections.some((s) => s.card?.picture !== void 0 || s.rows.some((r) => r.picture !== void 0));
+      const text = pictured ? "" : JSON.stringify(word.world);
+      if (world && text && text === worldText) return;
+      worldText = text;
+      world = word.world;
+      const still = new Set(world.sections.flatMap((s) => [...s.rows.map((r) => r.id), ...s.card ? [`${MENU_CARD_PICTURE}${s.id}`] : []]));
+      for (const key of [...pictures.keys()]) if (!still.has(key)) pictures.delete(key);
+      return changed();
+    }
+    if (word.what === "key") return void menu?.pressKey(word.key);
+    if (word.what === "show") return void shown(word.show);
+    if (word.what === "say") {
+      const text = `${world?.title || new URL(origin).host}: ${word.say}`;
+      for (const fn of [...sayers]) fn(text);
+      return;
+    }
+    if (word.what === "settings") return void (world?.state.headset.presenting && (opts.onReported ?? changeSettings)(word.settings));
+    if (word.what === "making") {
+      if (!saving || saving.id !== word.id || saving.making || saving.left < MENU_LIMITS.saves || now() > saving.until) return;
+      const held = saving;
+      held.making = true;
+      held.until = held.at + MENU_MAKING_MS;
+      const from = world?.title || host();
+      const waiting = () => saving === held && held.left === MENU_LIMITS.saves;
+      slow = setTimeout(() => {
+        slow = null;
+        if (waiting()) controls.say(`${from} is making it. It will be saved when it is ready.`);
+      }, MAKING_SAID_MS);
+      overdue = setTimeout(() => {
+        overdue = null;
+        if (!waiting()) return;
+        saving = null;
+        controls.say(`Nothing came from ${from} to save. Press again to try once more.`);
+      }, Math.max(0, held.until - now()));
+      return;
+    }
+    if (word.what === "save") {
+      if (!saving || saving.id !== word.id || now() > saving.until || saving.left < 1) return;
+      saving.left--;
+      const kind = word.type.startsWith("video/") ? "clip" : "picture";
+      const from = world?.title || host();
+      const name = savedName(from, kind, word.type, /* @__PURE__ */ new Date());
+      const own = opts.onSave ? opts.onSave(word.save, { name, world: from, kind, type: word.type }) : download(word.save, name);
+      controls.say(typeof own === "string" && own ? own.slice(0, MENU_LIMITS.say) : `${kind === "clip" ? "A clip" : "A picture"} from ${from} was saved${opts.onSave ? "" : " to this device"}.`);
+      return;
+    }
+    if (word.what === "picture" && world) {
+      const there = world.sections.some((s) => s.card && `${MENU_CARD_PICTURE}${s.id}` === word.id || s.rows.some((r) => r.id === word.id));
+      if (!there) return;
+      pictures.set(word.id, word.picture);
+      changed();
+    }
+  };
+  hear.addEventListener("message", onMessage);
+  const stopControls = controls.subscribe(() => {
+    sayPlaying();
+    if (speaks) {
+      const settings = settingsNow();
+      const text = JSON.stringify(settings);
+      if (text !== saidSettings) {
+        saidSettings = text;
+        say({ settings });
+      }
+    }
+    for (const fn of [...viewers]) fn();
+    coversMayHaveChanged();
+  });
+  const rowOf = (id) => {
+    if (!world || !id.startsWith(WORLDS)) return null;
+    const rowId = id.slice(WORLDS.length);
+    for (const s of world.sections) for (const row of s.rows) if (row.id === rowId) return row;
+    return null;
+  };
+  const host = () => {
+    try {
+      return origin ? new URL(origin).host : "";
+    } catch {
+      return "";
+    }
+  };
+  const port = {
+    view: () => mergeView(controls.view(), speaks ? world : null, { address: host(), pins: controls.pins, pictures }),
+    subscribe(fn) {
+      viewers.add(fn);
+      return () => void viewers.delete(fn);
+    },
+    run(id, typed, file) {
+      if (!open) setTimeout(() => !open && frame.focus(), 0);
+      if (!id.startsWith(WORLDS)) return controls.run(id, typed, file);
+      const row = rowOf(id);
+      if (!row || row.kind === "line") return false;
+      if (row.kind === "file") {
+        const kind = file ? menuFileKind(file.type) : null;
+        if (!file || !kind || !row.accept?.includes(kind) || file.size < 1 || file.size > MENU_LIMITS.file) return false;
+        controls.signal("press");
+        const name = file.name;
+        pressed();
+        say({ press: row.id, file: name === void 0 || menuFileName(name) ? file : file.slice(0, file.size, file.type) });
+        return true;
+      }
+      if (row.kind === "save") {
+        forget();
+        const at = now();
+        saving = { id: row.id, at, until: at + MENU_SAVE_MS, left: MENU_LIMITS.saves, making: false };
+      }
+      controls.signal("press");
+      pressed();
+      say({ press: row.id, ...row.kind === "field" && typed !== void 0 ? { field: typed.slice(0, MENU_LIMITS.field) } : {} });
+      return true;
+    },
+    say: (text) => controls.say(text),
+    onSay(fn) {
+      sayers.add(fn);
+      const stop = controls.onSay(fn);
+      return () => {
+        sayers.delete(fn);
+        stop();
+      };
+    },
+    signal(name) {
+      controls.signal(name);
+      if (name !== "menuOpen" && name !== "menuClose") return;
+      open = name === "menuOpen";
+      showKnows(open);
+      say({ open });
+      coversMayHaveChanged();
+      if (!open) frame.focus();
+    },
+    onSignal: (fn) => controls.onSignal(fn),
+    setPinned: (tab, pinned) => controls.setPinned(tab, pinned),
+    get presence() {
+      return speaks && world ? world.level : controls.presence;
+    },
+    get theme() {
+      return controls.theme;
+    },
+    get chat() {
+      return controls.chat;
+    },
+    get feed() {
+      return controls.feed;
+    },
+    get letters() {
+      return controls.letters;
+    }
+  };
+  return {
+    port,
+    get origin() {
+      return origin;
+    },
+    get speaks() {
+      return speaks;
+    },
+    get world() {
+      return world;
+    },
+    onChange(fn) {
+      watchers.add(fn);
+      return () => void watchers.delete(fn);
+    },
+    attach(next) {
+      menu = next;
+      coversMayHaveChanged();
+    },
+    leave() {
+      if (leaving) return;
+      const from = origin;
+      say({ go: "home" });
+      if (!speaks) return void opts.home?.(false);
+      leaving = setTimeout(() => {
+        leaving = null;
+        if (origin === from) opts.home?.(true);
+      }, LEAVE_MS);
+    },
+    signOut() {
+      say({ sign: "out" });
+    },
+    hold(item, how = {}) {
+      if (!speaks) return Promise.resolve(false);
+      say({ settings: { holding: item ? { item, ...how.tints && Object.keys(how.tints).length ? { tints: how.tints } : {}, ...how.script ? { script: how.script } : {} } : "" } });
+      const held = () => (world?.state.holding ?? "") === item;
+      if (held()) return Promise.resolve(true);
+      return new Promise((resolve) => {
+        const done = (ok) => {
+          clearTimeout(giveUp);
+          watchers.delete(look);
+          resolve(ok);
+        };
+        const look = () => void (held() && done(true));
+        const giveUp = setTimeout(() => done(held()), HOLD_MS);
+        watchers.add(look);
+      });
+    },
+    dispose() {
+      if (leaving) clearTimeout(leaving);
+      forget();
+      frame.removeEventListener("load", onLoad);
+      hear.removeEventListener("message", onMessage);
+      stopControls();
+      if (coversTimer) clearTimeout(coversTimer);
+      if (typeof removeEventListener === "function") removeEventListener("resize", onResize);
+      watchFrame?.disconnect();
+      watchers.clear();
+      viewers.clear();
+      sayers.clear();
+      menu = null;
+    }
+  };
+}
+function signInRows(below, opts) {
+  const state = () => below.world?.state;
+  const where = () => below.world?.title || "this world";
+  const guest = () => !!state()?.named && !!state()?.guest;
+  return [
+    {
+      id: "world-guest",
+      section: "you",
+      kind: "line",
+      icon: "you",
+      hidden: () => !guest(),
+      label: "You're a guest. Every world in BitPortal knows it's the same guest. This account lives in this browser only.",
+      act: () => {
+      }
+    },
+    {
+      id: "world-secure",
+      section: "you",
+      icon: "key",
+      tone: "primary",
+      hidden: () => !guest() || !opts.secure,
+      label: "Secure this account",
+      short: "Secure",
+      act: () => opts.secure?.()
+    },
+    {
+      id: "world-sign-in",
+      section: "you",
+      icon: "key",
+      hidden: () => !state() || state().named && !guest() || state().signIn === "none",
+      label: () => state()?.signIn === "asking" ? "Asking your sign-in address\u2026" : state()?.signIn === "unanswered" ? "Your sign-in address didn't answer. Press to try again." : guest() ? "Sign in to an account" : `Sign in to ${where()}`,
+      short: "Sign in",
+      act: () => opts.ask()
+    },
+    {
+      id: "world-sign-out",
+      section: "you",
+      icon: "key",
+      on: () => true,
+      hidden: () => !state()?.named || guest(),
+      label: () => `Signed in to ${where()}. Sign out here`,
+      short: "Sign out",
+      act: () => below.signOut()
+    }
+  ];
+}
+export {
+  VISITOR_SWITCHES,
+  addDeskControls,
+  addSoundControls,
+  arriveWith,
+  askDeskMoving,
+  changeSettings,
+  chatSwitch,
+  createSounds,
+  currentSettings,
+  deskMovingSwitch,
+  fullscreenAction,
+  helpWords,
+  mergeView,
+  modelsSwitch,
+  mountMenu,
+  picturesSwitch,
+  portBelow,
+  portHere,
+  signInRows,
+  watchEscape
+};
