@@ -2974,7 +2974,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.98.0";
+var KIT_VERSION = "0.99.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -4624,6 +4624,14 @@ var decoder3 = new TextDecoder("utf-8", { fatal: true });
 var POSE_FLOATS = 22;
 var POSE_BYTES = POSE_FLOATS * 4;
 
+// packages/core/dist/files.js
+var FILE_LIMITS = {
+  /** The most a file passed this way may hold: 25 MB. */
+  bytes: 25 * 1024 * 1024,
+  /** The most characters in its name. */
+  name: 120
+};
+
 // packages/core/dist/pass.js
 var PASS_LIMITS = {
   defaultTtlSec: 4 * 3600,
@@ -4638,6 +4646,16 @@ var PASS_LIMITS = {
   /** A pass as JSON, as it travels between the members of a room. */
   chars: 4e3
 };
+var DEVICE_LIMITS = {
+  /** The longest a grant may last: as BitLogin's own grants. */
+  maxTtlSec: 30 * 86400,
+  /** What a device is called, as the phone showed it. */
+  labelChars: 64,
+  /** The most devices one list of devices signed out names; more are passed over. */
+  listed: 200,
+  /** A grant as JSON, as it travels between the members of a room (`device:`, NSWP-06). */
+  chars: 2e3
+};
 
 // packages/core/dist/message.js
 var MESSAGE_LIMITS = {
@@ -4647,14 +4665,6 @@ var MESSAGE_LIMITS = {
   backdateSec: 2 * 24 * 3600,
   /** No more than this many relays are taken from someone's list. */
   relays: 4
-};
-
-// packages/core/dist/files.js
-var FILE_LIMITS = {
-  /** The most a file passed this way may hold: 25 MB. */
-  bytes: 25 * 1024 * 1024,
-  /** The most characters in its name. */
-  name: 120
 };
 
 // packages/core/dist/signing.js
