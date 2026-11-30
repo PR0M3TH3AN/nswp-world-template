@@ -57,6 +57,12 @@ run(esbuild, [
   "three=packages/sdk/src/three.ts",
   "home=packages/sdk/src/home.ts",
   "ui=packages/sdk/src/ui.ts",
+  // The menu's port to a client above: a world shown in its client's frame says it speaks the menu's words and lets
+  // the client draw the one menu (protocol/02-doors.md, "The client has the menu"). Without it, every world made
+  // from the template drew its own menu inside the client's, with no Home.
+  "menu-above=packages/sdk/src/menu-above.ts",
+  // The world's own menu, fetched only where no client above draws one.
+  "menu=packages/sdk/src/menu.ts",
   // A terminal on the owner's own computer, for a world they are building. Fetched only when they bring one.
   "terminal=packages/sdk/src/terminal.ts",
   ...common,

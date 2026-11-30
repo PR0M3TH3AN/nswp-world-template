@@ -15,16 +15,23 @@
  * and gaze-and-pinch all produce, so nothing here is specific to one headset.
  */
 import * as THREE from "three";
-import { checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces } from "@nswp/core";
+import { checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { createPortalGate, PORTAL_HEIGHT, PORTAL_WIDTH, type PortalGate } from "nswp-sdk/home";
 import { addBagControls, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, panoramaTexture, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
-import { addDoorControls, createControls, mountHud, type Controls, type DoorControls } from "nswp-sdk/ui";
+import { addDoorControls, createControls, type Controls, type DoorControls } from "nswp-sdk/ui";
+// Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
+// "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
+import { keepMenu, portAbove } from "nswp-sdk/menu-above";
 import site from "virtual:site";
 import configJson from "../../world.json";
 import type { BuildScene, PortalOptions, SceneContext, WorldConfig } from "./types.js";
 
 interface TestHooks {
+  /** Whether a client above has the menu, so this page draws none. */
+  menuAbove?: () => boolean;
+  /** Whether this page draws the chat's pane by itself, its client having the rest of the menu. */
+  chatPane?: () => boolean;
   marks?: () => { ring: [number, number] | null; dot: [number, number] | null; dots: number; turns: number };
   /** The way they are walking: each spot still ahead. */
   path?: () => number[][];
@@ -189,13 +196,58 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // The console takes this world's accent unless the visitor has chosen a look.
   // world.json's `controls` says how much room they take; a scene can change that as it goes.
   const controls = createControls({ title: config.world.title, address: new URL(config.world.url).host, theme: { accent: layout.room.accent }, ...config.controls });
-  const hud = mountHud(controls);
+  // The visitor's menu. Shown in its client's frame, this world asks the page above whether it has the menu
+  // (`portAbove`). If it does, this page draws none: it describes itself upward and takes presses back, and the
+  // client's bar, Home and pins are the visitor's own, the same as in every other world. If not, or nothing is said in
+  // time, the menu is drawn here, from a file of this build's own fetched only then. Before this the template always
+  // drew its own, inside its client's, with no Home.
+  // What this world says of the things every place has and only it can run, filled in as each part starts below.
+  const facts: { room?: () => MenuState["room"]; named?: () => boolean; guest?: () => boolean; signIn?: () => MenuState["signIn"]; holding?: () => string; items?: ItemsRule; hum?: () => boolean } = {};
+  const above = portAbove(controls, {
+    state: () => ({
+      headset: { supported: state.vrSupported === true, presenting: renderer.xr.isPresenting },
+      ...(facts.room ? { room: facts.room() } : {}),
+      named: facts.named?.() ?? false,
+      guest: facts.guest?.() ?? false,
+      signIn: facts.signIn?.() ?? "none",
+      holding: facts.holding?.() ?? "",
+      ...(facts.items ? { items: facts.items } : {}),
+      hum: facts.hum?.() ?? false,
+    }),
+    // The client's own "Sign out here" was pressed: what signs for them here is locked, and they are a guest again.
+    signOut: () => {
+      if (signerNamed()) worldSigner().lock();
+    },
+    // What this world says of itself in Help.
+    help: () => config.world.summary ?? "",
+    home: () => void goHome(),
+  });
+  // One menu, never two: this world's own where nobody above has it, none where its client has.
+  const hud = keepMenu(controls, above, async (only) => {
+    const { mountMenu, portHere } = await import("nswp-sdk/menu");
+    return mountMenu(portHere(controls), only ? { only } : {});
+  });
+  await hud.ready;
   hooks.controls = controls;
   hooks.hud = hud;
+  hooks.menuAbove = () => above.has;
+  hooks.chatPane = () => hud.chatPane;
+  // Whether this world has the visitor's name, whether that is a guest account, and where signing in stands.
+  const signedInHere = () => signerNamed() && worldSigner().state === "unlocked";
+  facts.named = signedInHere;
+  facts.guest = () => signedInHere() && worldSigner().guest === true;
+  facts.signIn = () => {
+    if (!signerNamed()) return "none";
+    const signer = worldSigner();
+    return signer.asking ? "asking" : signer.unanswered ? "unanswered" : signer.state === "none" ? "none" : "ready";
+  };
   // Sound: the kit's cues unless world.json names this world's own, the place's music, and the visitor's own
   // songs. The volumes are the visitor's, kept for this site.
   const sounds = createSounds({ context: THREE.AudioContext.getContext() as unknown as AudioContext, seed: config.world.title, kit: "sounds/kit/", theme: config.sounds ?? null });
-  addSoundControls(controls, sounds);
+  // The menu's own cues are its client's to play where it draws the menu: played here too, they'd be heard twice.
+  const MENU_CUES: readonly string[] = ["press", "menuOpen", "menuClose", "notice"];
+  addSoundControls(controls, sounds, { quiet: (cue) => above.has && MENU_CUES.includes(cue) });
+  facts.hum = () => sounds.hasHum;
   hooks.sounds = sounds;
 
   // ------------------------------------------------------------- your scene
@@ -607,7 +659,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     if (roomPresence?.pressAt(raycaster)) return;
     // Moving the intense way, a door is gone through by walking into it and no other way.
   };
-  fps = createFps({ dom: renderer.domElement, camera, rig, controls, hud, canStand, presenting: () => renderer.xr.isPresenting, onUse: use, onBlocked: () => sounds.bump(), arrived: context?.moving === "intense" && !context.immersive });
+  fps = createFps({ mayAsk: () => !above.has, dom: renderer.domElement, camera, rig, controls, hud, canStand, presenting: () => renderer.xr.isPresenting, onUse: use, onBlocked: () => sounds.bump(), arrived: context?.moving === "intense" && !context.immersive });
   hooks.fps = fps;
   renderer.domElement.addEventListener("pointerdown", (e) => {
     if (gameControls()) return;
@@ -869,6 +921,13 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     };
     const presence = createPresence({ scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving }), ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemScripts: true, sounds, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", look: () => arrival.look(), identity: () => arrival.identity(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()) });
     // What is in their hand, pressed: on the bar, by the mouse and R at a desk, by the trigger in a headset.
+    // For a client that draws the menu: what is in hand, the rule here for what is carried, and who is in the room.
+    facts.items = itemsRule;
+    facts.holding = () => presence.holding ?? "";
+    facts.room = () => {
+      const now = travelling();
+      return { has: true, joined: now.joined, mic: now.joined ? now.mic : null, count: presence.session ? presence.people().length : 0 };
+    };
     itemControls = addItemControls(controls, { play: () => presence.play, holdingHand: () => presence.holdingHand, dom: renderer.domElement, sight: (on) => presence.setSighting(on), presenting: () => renderer.xr.isPresenting });
     hooks.thumbs = () => itemControls?.thumbs() ?? null;
     hooks.play = () => presence.play?.info() ?? null;
