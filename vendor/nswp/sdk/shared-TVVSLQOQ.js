@@ -1,7 +1,7 @@
 import {
   askOwn,
   askWell
-} from "./shared-IW6AXJ33.js";
+} from "./shared-IDHRIH3X.js";
 import {
   resumeFullscreen
 } from "./shared-HAQNLFU3.js";
@@ -2321,6 +2321,8 @@ import {
   buildTints,
   buildWear,
   parseWear,
+  buildSize,
+  parseSize,
   AVATAR_KIND,
   LOOK_NOTE_LIMIT,
   readLookModel,
@@ -2364,6 +2366,7 @@ var hexToBytes3 = (hex) => {
 };
 var AVATAR_EVERY_MS = 3e3;
 var FACE_EVERY_MS = 2e3;
+var SIZE_EVERY_MS = 1e3;
 function modelOf(note, author) {
   if (!verifyEvent(note) || note.kind !== AVATAR_KIND || note.pubkey !== author) return void 0;
   return readLookModel(note) ?? void 0;
@@ -2425,6 +2428,7 @@ var RoomSession = class {
     recording: /* @__PURE__ */ new Set(),
     holding: /* @__PURE__ */ new Set(),
     wearing: /* @__PURE__ */ new Set(),
+    size: /* @__PURE__ */ new Set(),
     face: /* @__PURE__ */ new Set(),
     play: /* @__PURE__ */ new Set(),
     screen: /* @__PURE__ */ new Set(),
@@ -2461,6 +2465,8 @@ var RoomSession = class {
   face = "";
   /** What this visitor wears on their head, as it is said ("wear:…"), or "" for nothing said yet. */
   worn = "";
+  /** This visitor's size, as it is said ("size:…"), or "" for nothing said yet. */
+  sized = "";
   /** The colours this visitor chose for what they hold, as they are said ("tint:…"), or "". */
   tints = "";
   passUntil = 0;
@@ -2827,6 +2833,17 @@ var RoomSession = class {
             else delete peer.member.face;
             this.emit("face", peer.member, emoji);
           }
+        } else if (e.data.startsWith("size:")) {
+          const said = parseSize(e.data);
+          const now = Date.now();
+          const was = peer.member.size;
+          const same = said === "" ? !was : !!said && !!was && said.eye === was.eye && said.reach === was.reach && said.sitting === was.sitting;
+          if (said !== null && !same && now - (peer.sizeAt ?? -SIZE_EVERY_MS) >= SIZE_EVERY_MS) {
+            peer.sizeAt = now;
+            if (said) peer.member.size = said;
+            else delete peer.member.size;
+            this.emit("size", peer.member, said || null);
+          }
         } else if (e.data.startsWith("wear:")) {
           const worn = parseWear(e.data);
           const was = peer.member.wearing;
@@ -3022,7 +3039,7 @@ var RoomSession = class {
    * over the first seconds.
    */
   introduce(ch) {
-    if (!this.look && !this.pass && !this.held && !this.face && !this.worn) return;
+    if (!this.look && !this.pass && !this.held && !this.face && !this.worn && !this.sized) return;
     const avatar = this.pass ? this.avatar : null;
     let left = 4;
     const say = () => {
@@ -3036,6 +3053,7 @@ var RoomSession = class {
         if (this.held && this.tints) ch.send(this.tints);
         if (this.face) ch.send(`face:${this.face}`);
         if (this.worn && this.worn !== "wear:") ch.send(this.worn);
+        if (this.sized && this.sized !== "size:") ch.send(this.sized);
       } catch {
       }
       if (--left > 0) setTimeout(say, 1500);
@@ -3275,6 +3293,25 @@ var RoomSession = class {
         } catch {
         }
       }
+      if (--left > 0) setTimeout(say, 700);
+    };
+    say();
+  }
+  /**
+   * Say this visitor's size, or null for none (docs/plans/docent-figure.md, phase 2): their standing eye height, their
+   * reach and whether they are seated, and nothing else. Said a few times, and to anyone who comes in later.
+   */
+  setSize(size) {
+    const next = buildSize(size);
+    if (next === this.sized || next === "size:" && !this.sized) return;
+    this.sized = next;
+    const said = parseSize(next);
+    if (said) this.self.size = said;
+    else delete this.self.size;
+    let left = 3;
+    const say = () => {
+      if (this.closed || this.sized !== next) return;
+      this.tellAll(next);
       if (--left > 0) setTimeout(say, 700);
     };
     say();
@@ -3981,6 +4018,8 @@ export {
   DEVICES_OUT_EVERY_MS,
   createDevicesOut,
   devicesOut,
+  bytesToHex,
+  sha256,
   filesAnywhere,
   setFilesAnywhere,
   onFileHostsChange,
