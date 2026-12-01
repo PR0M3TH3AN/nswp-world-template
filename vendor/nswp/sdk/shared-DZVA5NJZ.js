@@ -2292,6 +2292,7 @@ import {
   buildSignal,
   CHAT_LIMITS,
   createChatGate,
+  emojiOnly,
   parseSay,
   ROOM_RELAYS,
   getPublicKey,
@@ -2317,6 +2318,9 @@ import {
   verifyRoomPass,
   createRate,
   itemCoordinate,
+  buildTints,
+  buildWear,
+  parseWear,
   AVATAR_KIND,
   LOOK_NOTE_LIMIT,
   readLookModel,
@@ -2359,6 +2363,7 @@ var hexToBytes3 = (hex) => {
   return Uint8Array.from(hex.match(/../g).map((b) => parseInt(b, 16)));
 };
 var AVATAR_EVERY_MS = 3e3;
+var FACE_EVERY_MS = 2e3;
 function modelOf(note, author) {
   if (!verifyEvent(note) || note.kind !== AVATAR_KIND || note.pubkey !== author) return void 0;
   return readLookModel(note) ?? void 0;
@@ -2419,6 +2424,8 @@ var RoomSession = class {
     identity: /* @__PURE__ */ new Set(),
     recording: /* @__PURE__ */ new Set(),
     holding: /* @__PURE__ */ new Set(),
+    wearing: /* @__PURE__ */ new Set(),
+    face: /* @__PURE__ */ new Set(),
     play: /* @__PURE__ */ new Set(),
     screen: /* @__PURE__ */ new Set(),
     video: /* @__PURE__ */ new Set(),
@@ -2450,6 +2457,10 @@ var RoomSession = class {
   avatar = null;
   /** The item this visitor says they are holding, by its coordinate, or "". */
   held = "";
+  /** The emoji this visitor shows on their face until they change it, or "". */
+  face = "";
+  /** What this visitor wears on their head, as it is said ("wear:…"), or "" for nothing said yet. */
+  worn = "";
   /** The colours this visitor chose for what they hold, as they are said ("tint:…"), or "". */
   tints = "";
   passUntil = 0;
@@ -2503,7 +2514,7 @@ var RoomSession = class {
     const mine = opts.look ? decodeLook(opts.look) : null;
     this.look = mine?.ok ? opts.look : null;
     this.self = { pubkey, guest: true, name: guestName(pubkey), color: guestColor(pubkey), look: generatedLook(pubkey), recording: false };
-    if (proven) Object.assign(this.self, { guest: false, identity: proven.pubkey, name: proven.name || (proven.guest ? guestName(proven.pubkey) : shortNpub(proven.pubkey)), ...proven.guest ? { guestAccount: true } : {}, ...proven.picture ? { picture: proven.picture } : {}, ...proven.about ? { about: proven.about } : {} });
+    if (proven) Object.assign(this.self, { guest: false, identity: proven.pubkey, name: proven.name || (proven.guest ? guestName(proven.pubkey) : shortNpub(proven.pubkey)), ...proven.guest ? { guestAccount: true } : {}, ...proven.picture ? { picture: proven.picture } : {}, ...proven.banner ? { banner: proven.banner } : {}, ...proven.about ? { about: proven.about } : {} });
     this.self.look = seenLook(this.self, mine?.ok ? mine.value : void 0);
     if (proven && opts.avatar) {
       const text = JSON.stringify(opts.avatar);
@@ -2807,7 +2818,24 @@ var RoomSession = class {
           }
         } else if (e.data.startsWith("id:")) this.checkPass(peer, e.data.slice(3));
         else if (e.data.startsWith("device:")) this.takeGrant(peer, e.data.slice(7));
-        else if (e.data.startsWith("hold:")) {
+        else if (e.data.startsWith("face:")) {
+          const emoji = emojiOnly(e.data.slice(5))?.[0] ?? "";
+          const now = Date.now();
+          if ((peer.member.face ?? "") !== emoji && now - (peer.faceAt ?? -FACE_EVERY_MS) >= FACE_EVERY_MS) {
+            peer.faceAt = now;
+            if (emoji) peer.member.face = emoji;
+            else delete peer.member.face;
+            this.emit("face", peer.member, emoji);
+          }
+        } else if (e.data.startsWith("wear:")) {
+          const worn = parseWear(e.data);
+          const was = peer.member.wearing;
+          if (worn && (worn.item !== (was?.item ?? "") || buildTints(worn.tints) !== buildTints(was?.tints ?? {}))) {
+            if (worn.item) peer.member.wearing = worn;
+            else delete peer.member.wearing;
+            this.emit("wearing", peer.member, worn);
+          }
+        } else if (e.data.startsWith("hold:")) {
           const item = itemCoordinate(e.data.slice(5));
           if ((peer.member.holding ?? "") !== item) {
             if (item) peer.member.holding = item;
@@ -2895,6 +2923,8 @@ var RoomSession = class {
     }
     if (checked.value.picture) peer.member.picture = checked.value.picture;
     else delete peer.member.picture;
+    if (checked.value.banner) peer.member.banner = checked.value.banner;
+    else delete peer.member.banner;
     if (checked.value.about) peer.member.about = checked.value.about;
     else delete peer.member.about;
     this.emit("identity", peer.member);
@@ -2912,6 +2942,7 @@ var RoomSession = class {
       delete peer.shown;
       delete peer.member.identity;
       delete peer.member.picture;
+      delete peer.member.banner;
       delete peer.member.about;
       delete peer.member.guestAccount;
       delete peer.member.device;
@@ -2923,6 +2954,7 @@ var RoomSession = class {
       this.pass = null;
       delete this.self.identity;
       delete this.self.picture;
+      delete this.self.banner;
       delete this.self.about;
       delete this.self.model;
       delete this.self.guestAccount;
@@ -2951,6 +2983,7 @@ var RoomSession = class {
       delete peer.passUntil;
       delete peer.member.identity;
       delete peer.member.picture;
+      delete peer.member.banner;
       delete peer.member.about;
       delete peer.member.guestAccount;
       delete peer.member.device;
@@ -2989,7 +3022,7 @@ var RoomSession = class {
    * over the first seconds.
    */
   introduce(ch) {
-    if (!this.look && !this.pass && !this.held) return;
+    if (!this.look && !this.pass && !this.held && !this.face && !this.worn) return;
     const avatar = this.pass ? this.avatar : null;
     let left = 4;
     const say = () => {
@@ -3001,6 +3034,8 @@ var RoomSession = class {
         if (avatar) ch.send(`avatar:${avatar}`);
         if (this.held) ch.send(`hold:${this.held}`);
         if (this.held && this.tints) ch.send(this.tints);
+        if (this.face) ch.send(`face:${this.face}`);
+        if (this.worn && this.worn !== "wear:") ch.send(this.worn);
       } catch {
       }
       if (--left > 0) setTimeout(say, 1500);
@@ -3240,6 +3275,44 @@ var RoomSession = class {
         } catch {
         }
       }
+      if (--left > 0) setTimeout(say, 700);
+    };
+    say();
+  }
+  /**
+   * Say what this visitor wears on their head, and in which colours, or "" for nothing (protocol/17-items.md, "Worn
+   * things"). The others are told its coordinate and its colours and nothing else: each fetches and checks the hat
+   * for themselves, or draws none.
+   */
+  setWearing(item, tints = {}) {
+    const next = buildWear(item, tints);
+    if (next === this.worn || next === "wear:" && !this.worn) return;
+    this.worn = next;
+    const said = parseWear(next);
+    if (said?.item) this.self.wearing = said;
+    else delete this.self.wearing;
+    let left = 3;
+    const say = () => {
+      if (this.closed || this.worn !== next) return;
+      this.tellAll(next);
+      if (--left > 0) setTimeout(say, 700);
+    };
+    say();
+  }
+  /**
+   * Show an emoji on this visitor's face until they change it (the chat's `/face`), or "" to clear it. The others are
+   * told the emoji and nothing else, now and as anyone comes in later. Anything that isn't one emoji is "".
+   */
+  setFace(emoji) {
+    const next = emojiOnly(emoji)?.[0] ?? "";
+    if (next === this.face) return;
+    this.face = next;
+    if (next) this.self.face = next;
+    else delete this.self.face;
+    let left = 3;
+    const say = () => {
+      if (this.closed || this.face !== next) return;
+      this.tellAll(`face:${next}`);
       if (--left > 0) setTimeout(say, 700);
     };
     say();

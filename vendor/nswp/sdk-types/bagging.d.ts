@@ -33,7 +33,17 @@ export interface BaggingOptions {
         ok: boolean;
         said: string;
     }>;
-    /** They chose a colour for one of their things: where it is the one in their hand, it is recoloured now. */
+    /** What they wear on their head now, by its coordinate, or "". Left out with `wear`, where hats aren't worn. */
+    wearing?(): string;
+    /**
+     * Put a hat on, in the colours they chose for it, or take it off with "" (protocol/17-items.md, "Worn things").
+     * Where it is given, a thing that is wearable and fits the head is worn by its one press, not held.
+     */
+    wear?(item: string, tints?: Record<string, string>): Promise<{
+        ok: boolean;
+        said: string;
+    }>;
+    /** They chose a colour for one of their things: where it is the one in their hand or on their head, it is recoloured now. */
     tinted?: (item: string, tints: Record<string, string>) => void;
     /** Where this place hasn't yet been let change the bag: have the visitor asked, from a press. */
     ask?: (then: () => void) => string;
@@ -51,8 +61,16 @@ export interface BaggingOptions {
 }
 /** Where a site keeps what its visitor last held there. */
 export declare const HELD_KEY = "nswp:holding";
+/** Where a site keeps what its visitor last wore there. */
+export declare const WORN_KEY = "nswp:wearing";
 export interface Bagging {
     refresh(): void;
+    /**
+     * What stays here when they go through a door: the thing in their hand where it isn't in their bag, which the
+     * next world wouldn't take up (a link is anyone's to write, so a world takes up only a thing in the visitor's own
+     * bag: protocol/17-items.md). A line to say as they go, or null where nothing is left behind.
+     */
+    leftBehind(): string | null;
 }
 /** An item in what someone typed or pasted: its coordinate, or its `naddr`. "" for anything else. */
 export declare function itemIn(text: unknown): string;

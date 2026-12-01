@@ -2974,7 +2974,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.101.0";
+var KIT_VERSION = "0.102.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -4708,6 +4708,8 @@ var MENU_LIMITS = {
   bytes: 65536,
   /** Tabs of its own a world may add. */
   ownTabs: 2,
+  /** Rows in `hand`: what is in the visitor's hand does on its first and second press. */
+  hand: 2,
   /** Characters in words shown for a moment. */
   say: 200,
   /** Characters of text a `copy` row carries. */
@@ -4754,6 +4756,15 @@ var ITEM_LIMITS = {
 var HEX2 = /^#[0-9a-f]{6}$/;
 var PLAIN = /^[a-z][a-z0-9-]{0,23}$/;
 var ITEM_BEHAVIORS = ["holdable", "sittable", "touchable", "readable", "wearable"];
+var HAT_BUDGET = {
+  bytes: 1e5,
+  triangles: 800,
+  meshes: 8,
+  materials: ITEM_LIMITS.tints,
+  texture: 0,
+  joints: 0,
+  morphs: 0
+};
 var ITEM_FITS = ["place", "head", "back", "hand-left", "hand-right", "side"];
 var ITEM_MOMENTS = ["idle", "touch", "held", "move", "use"];
 var NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;

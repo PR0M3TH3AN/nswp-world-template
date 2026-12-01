@@ -7,10 +7,10 @@ import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-DOPBLDEL.js";
+} from "./shared-74QCFSHM.js";
 import {
   ICONS
-} from "./shared-D547PUIP.js";
+} from "./shared-NWARDJMF.js";
 import {
   fullscreenAction,
   watchEscape
@@ -26,11 +26,11 @@ import {
   deskMovingSwitch,
   modelsSwitch,
   picturesSwitch
-} from "./shared-XVJ4ZVGV.js";
+} from "./shared-LRJHP2Q3.js";
 import {
   STANDARD_TABS,
   standardTab
-} from "./shared-N664KBQE.js";
+} from "./shared-EC76EFDS.js";
 import {
   arriveWith,
   changeSettings,
@@ -114,8 +114,17 @@ function mergeView(base, world, from) {
     else own.push(section);
   }
   ;
+  const ownKeys = base.hotbar.filter((i) => !i.kept);
+  const ownIcons = new Set(ownKeys.flatMap((i) => i.icon ? [i.icon] : []));
+  const ownWords = [base.title, ...ownKeys.flatMap((i) => [i.label, i.short])].map((w) => w.trim()).filter((w) => w.length >= 2);
+  const says = (text, word) => new RegExp(`(^|[^\\p{L}\\p{N}])${word.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^\\p{L}\\p{N}])`, "iu").test(text);
+  const passesForOwn = (row) => !!row.icon && ownIcons.has(row.icon) || [row.label, row.short ?? ""].some((text) => ownWords.some((word) => says(text, word)));
+  const hand = (world.hand ?? []).filter((row) => !passesForOwn(row)).map((row) => itemOf(row, from.pictures?.get(row.id), world.title || from.address));
+  sections.find((s) => s.id === "bag")?.items.unshift(...hand);
   const shown = [...sections.map((s, i) => ({ s, i })).sort((a, b) => order(a.s.id) - order(b.s.id) || a.i - b.i).map((x) => x.s), ...own];
-  const bar = [...base.hotbar, ...onBar].slice(0, BAR_MOST);
+  const placeKeys = base.hotbar.filter((i) => !i.kept);
+  const room = Math.max(0, BAR_MOST - hand.length - placeKeys.length);
+  const bar = [...hand, ...placeKeys, ...onBar.slice(0, room), ...base.hotbar.filter((i) => i.kept)];
   const keyOf = new Map(bar.map((item, i) => [item.id, String(i + 1)]));
   for (const s of shown) s.items = s.items.map((item) => ({ ...item, key: keyOf.get(item.id) ?? "" }));
   return {
@@ -125,7 +134,10 @@ function mergeView(base, world, from) {
     target: world.target[0] ?? "",
     detail: world.target.slice(1),
     loading: world.loading,
-    presence: world.level,
+    // Drawn as every world is (spec §21.3): hidden where it chose that, quiet while a round is played, else full.
+    presence: world.level === "hidden" ? "hidden" : world.playing ? "quiet" : "full",
+    level: world.level,
+    playing: world.playing === true,
     corner: world.corner ?? base.corner,
     keys: world.keys ? base.keys : { menu: null, hotbar: false, chat: null },
     sections: shown,
@@ -152,6 +164,7 @@ function portBelow(frame, opts) {
     const { filesAnywhere: _notSaid, holding: _saidAtAPress, ...rest } = cleanMenuSettings(opts.settings ? opts.settings() : currentSettings());
     return rest;
   };
+  let heldAsTheyLeft = void 0;
   const watchers = /* @__PURE__ */ new Set();
   const viewers = /* @__PURE__ */ new Set();
   const sayers = /* @__PURE__ */ new Set();
@@ -319,7 +332,9 @@ function portBelow(frame, opts) {
       if (speaks) {
         const settings = settingsNow();
         saidSettings = JSON.stringify(settings);
-        say({ has: true, v: menuVersionOf(data), settings });
+        const held = heldAsTheyLeft;
+        heldAsTheyLeft = void 0;
+        say({ has: true, v: menuVersionOf(data), settings: held === void 0 ? settings : { ...settings, holding: held } });
         saidCovers = "";
         if (coversTimer) clearTimeout(coversTimer);
         sayCovers();
@@ -337,6 +352,7 @@ function portBelow(frame, opts) {
       if (world && text && text === worldText) return;
       worldText = text;
       world = word.world;
+      heldAsTheyLeft = cleanMenuSettings(opts.settings ? opts.settings() : currentSettings()).holding;
       const still = new Set(world.sections.flatMap((s) => [...s.rows.map((r) => r.id), ...s.card ? [`${MENU_CARD_PICTURE}${s.id}`] : []]));
       for (const key of [...pictures.keys()]) if (!still.has(key)) pictures.delete(key);
       return changed();
@@ -403,7 +419,7 @@ function portBelow(frame, opts) {
     if (!world || !id.startsWith(WORLDS)) return null;
     const rowId = id.slice(WORLDS.length);
     for (const s of world.sections) for (const row of s.rows) if (row.id === rowId) return row;
-    return null;
+    return world.hand?.find((row) => row.id === rowId) ?? null;
   };
   const host = () => {
     try {
@@ -463,7 +479,7 @@ function portBelow(frame, opts) {
     onSignal: (fn) => controls.onSignal(fn),
     setPinned: (tab, pinned) => controls.setPinned(tab, pinned),
     get presence() {
-      return speaks && world ? world.level : controls.presence;
+      return speaks && world ? world.level === "hidden" ? "hidden" : world.playing ? "quiet" : "full" : controls.presence;
     },
     get theme() {
       return controls.theme;
