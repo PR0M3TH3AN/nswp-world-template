@@ -101,7 +101,20 @@ function badge(image, width, height) {
   g.drawImage(image, (width - side) / 2, (height - side) / 2, side, side, 0, 0, size, size);
   return canvas;
 }
-async function byFetch(url) {
+function cropToDots(width, height) {
+  return (image, w, h) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = height;
+    const g = canvas.getContext("2d");
+    const scale = Math.min(w / width, h / height);
+    const [sw, sh] = [width * scale, height * scale];
+    g.imageSmoothingQuality = "high";
+    g.drawImage(image, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, width, height);
+    return canvas;
+  };
+}
+async function byFetch(url, shape = badge) {
   const res = await fetch(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer", redirect: "follow", signal: AbortSignal.timeout(PICTURE_LIMITS.waitMs) });
   if (!res.ok) return null;
   const type = res.headers.get("content-type") ?? "";
@@ -111,12 +124,12 @@ async function byFetch(url) {
   if (blob.size > PICTURE_LIMITS.bytes) return null;
   const bitmap = await createImageBitmap(blob);
   try {
-    return badge(bitmap, bitmap.width, bitmap.height);
+    return shape(bitmap, bitmap.width, bitmap.height);
   } finally {
     bitmap.close();
   }
 }
-function byImage(url) {
+function byImage(url, shape = badge) {
   return new Promise((done) => {
     const img = new Image();
     const timer = setTimeout(() => done(null), PICTURE_LIMITS.waitMs);
@@ -126,7 +139,7 @@ function byImage(url) {
     img.onload = () => {
       clearTimeout(timer);
       try {
-        done(img.naturalWidth > 0 && img.naturalWidth <= 8192 && img.naturalHeight <= 8192 ? badge(img, img.naturalWidth, img.naturalHeight) : null);
+        done(img.naturalWidth > 0 && img.naturalWidth <= 8192 && img.naturalHeight <= 8192 ? shape(img, img.naturalWidth, img.naturalHeight) : null);
       } catch {
         done(null);
       }
@@ -146,6 +159,18 @@ function loadPicture(address) {
   if (!asked) {
     asked = byFetch(url).catch(() => null).then((got) => got ?? byImage(url)).catch(() => null);
     loaded.set(url, asked);
+  }
+  return asked;
+}
+function loadPictureDots(address, width, height) {
+  const url = cleanPicture(address);
+  const [w, h] = [Math.max(1, Math.min(64, Math.round(width))), Math.max(1, Math.min(64, Math.round(height)))];
+  if (!url || !showsPictures() || typeof document === "undefined") return Promise.resolve(null);
+  const key = `${w}x${h} ${url}`;
+  let asked = loaded.get(key);
+  if (!asked) {
+    asked = byFetch(url, cropToDots(w, h)).catch(() => null).then((got) => got ?? byImage(url, cropToDots(w, h))).catch(() => null);
+    loaded.set(key, asked);
   }
   return asked;
 }
@@ -581,6 +606,8 @@ function createControls(opts) {
   let detail = [];
   let loading = null;
   let presence = PRESENCES.includes(opts.presence) ? opts.presence : "full";
+  let playing = false;
+  const drawnAs = () => presence === "hidden" ? "hidden" : playing ? "quiet" : "full";
   let corner = CORNERS.includes(opts.corner) ? opts.corner : "top-left";
   let keys = cleanKeys({ menu: "m", hotbar: true, chat: "t" }, opts.keys);
   let claimed = false;
@@ -626,7 +653,13 @@ function createControls(opts) {
       changed();
     },
     get presence() {
-      return presence;
+      return drawnAs();
+    },
+    setPlaying(on) {
+      if (on === playing) return;
+      playing = on;
+      if (on && presence !== "hidden") for (const fn of sayers) fn("Playing: the bar comes back when the round ends.");
+      changed();
     },
     setPresence(next) {
       if (!PRESENCES.includes(next) || next === presence) return;
@@ -694,14 +727,15 @@ function createControls(opts) {
     view() {
       const showing = inOrder(actions.filter((a) => !a.hidden?.()));
       const pressable = showing.filter((a) => a.kind !== "line" && a.kind !== "slider");
-      const bar = [...pressable.filter((a) => a.hotbar && a.lead), ...pressable.filter((a) => a.hotbar && !a.lead)].slice(0, 6);
+      const own = pressable.filter((a) => !a.kept);
+      const bar = [...[...own.filter((a) => a.hotbar && a.lead), ...own.filter((a) => a.hotbar && !a.lead)].slice(0, 6), ...pressable.filter((a) => a.kept).slice(0, 6)];
       const item = (a) => {
         const slot = bar.indexOf(a);
-        return { id: a.id, label: read(a.label), icon: (typeof a.icon === "function" ? a.icon() : a.icon) ?? null, on: a.on ? a.on() : null, tone: a.tone ?? "normal", key: slot === -1 ? "" : String(slot + 1), short: read(a.short) || read(a.label), kind: a.kind ?? "button", ...a.kind === "copy" ? { copy: read(a.copy) } : {}, ...a.kind === "file" ? { accept: a.accept ?? [] } : {}, ...a.kind === "slider" && a.slider ? { slider: a.slider } : {}, color: read(a.color), ...a.picture ? { picture: a.picture } : {}, mark: (typeof a.mark === "function" ? a.mark() : a.mark) ?? null, faint: a.faint?.() === true };
+        return { id: a.id, label: read(a.label), icon: (typeof a.icon === "function" ? a.icon() : a.icon) ?? null, on: a.on ? a.on() : null, tone: a.tone ?? "normal", key: slot === -1 ? "" : String(slot + 1), short: read(a.short) || read(a.label), kind: a.kind ?? "button", ...a.kind === "copy" ? { copy: read(a.copy) } : {}, ...a.kind === "file" ? { accept: a.accept ?? [] } : {}, ...a.kind === "slider" && a.slider ? { slider: a.slider } : {}, color: read(a.color), ...a.picture ? { picture: a.picture } : {}, mark: (typeof a.mark === "function" ? a.mark() : a.mark) ?? null, faint: a.faint?.() === true, ...a.kept ? { kept: true } : {}, ...a.lead && a.hotbar && !a.kept ? { lead: true } : {} };
       };
       const known = new Set(sections.map((s) => s.id));
-      const extra = [...new Set(showing.map((a) => a.section ?? "travel").filter((id) => !known.has(id)))].map((id) => ({ id, label: id }));
-      const shown3 = [...sections, ...extra].map((s) => ({ id: s.id, label: s.label, icon: s.icon ?? null, note: read(s.note), card: s.card?.() ?? null, items: showing.filter((a) => (a.section ?? "travel") === s.id).map(item), pinned: (pins ?? []).includes(s.id) })).filter((s) => s.items.length > 0 || s.note || s.card);
+      const extra = [...new Set(showing.filter((a) => !a.kept).map((a) => a.section ?? "travel").filter((id) => !known.has(id)))].map((id) => ({ id, label: id }));
+      const shown3 = [...sections, ...extra].map((s) => ({ id: s.id, label: s.label, icon: s.icon ?? null, note: read(s.note), card: s.card?.() ?? null, items: showing.filter((a) => !a.kept && (a.section ?? "travel") === s.id).map(item), pinned: (pins ?? []).includes(s.id) })).filter((s) => s.items.length > 0 || s.note || s.card);
       return {
         title: opts.title,
         address: opts.address ?? "",
@@ -718,9 +752,12 @@ function createControls(opts) {
         }),
         pinsFull: (pins ?? []).length >= PINS_MOST,
         theme,
-        presence,
+        presence: drawnAs(),
+        level: presence,
+        playing,
         corner,
-        keys: claimed ? { menu: null, hotbar: false, chat: null } : keys,
+        // Claimed, or a quiet world's: the keyboard is the world's (the summons is the visitor's still).
+        keys: claimed || presence === "quiet" ? { menu: null, hotbar: false, chat: null } : keys,
         chat: chat.view(),
         feed: feed.view(),
         letters: letters.view()
@@ -832,6 +869,7 @@ export {
   setShowsPictures,
   onPicturesChange,
   loadPicture,
+  loadPictureDots,
   CHAT_KEY,
   showsChat,
   setShowsChat,
