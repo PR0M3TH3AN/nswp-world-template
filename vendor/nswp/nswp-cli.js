@@ -2974,7 +2974,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.105.0";
+var KIT_VERSION = "0.106.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -5096,6 +5096,54 @@ function parseItem(event) {
   };
 }
 
+// packages/core/dist/held.js
+var HELD_ONE_HAND = 0.35;
+var HELD_CLOSED = { wrap: 0.6, trigger: 0.48, cupped: 0.5, pinch: 1, flat: 1 };
+var HANG_ABOVE = 0.05;
+var heldMm = (n) => Math.round(n * 1e3) / 1e3;
+var closedOf = (g) => g.closed ?? (g.trigger ? HELD_CLOSED.trigger : HELD_CLOSED[g.close]);
+function howHeld(item) {
+  const { min, max } = itemBox(item);
+  const cx = (min[0] + max[0]) / 2;
+  const cz = (min[2] + max[2]) / 2;
+  const width = max[0] - min[0];
+  const height = max[1] - min[1];
+  const length = max[2] - min[2];
+  const sends = (item.sends?.length ?? 0) > 0;
+  const saidMuzzle = sends ? item.muzzle ?? null : null;
+  const muzzle = sends ? saidMuzzle ?? [heldMm(cx), heldMm(min[1] + height * 0.7), heldMm(min[2])] : null;
+  const saidGrips = (item.grips ?? []).slice(0, 2);
+  if (saidGrips.length) {
+    const grips = saidGrips.map((g) => ({ ...g, closed: closedOf(g) }));
+    const carry = item.carry ?? (item.aim ? "aimed" : grips.length === 2 ? "front" : "side");
+    return { grips, carry, muzzle, guessed: !item.carry || sends && !saidMuzzle };
+  }
+  if (item.aim) {
+    const long = length > 0.45;
+    const gz = long ? cz + length / 2 - length * 0.3 : cz + length / 2 - Math.min(0.06, length * 0.2);
+    const main2 = {
+      at: [heldMm(cx), heldMm(min[1] + height * 0.25), heldMm(gz)],
+      palm: [-1, 0, 0],
+      fingers: [0, -0.35, -1],
+      close: "wrap",
+      closed: HELD_CLOSED.trigger,
+      trigger: [heldMm(cx), heldMm(min[1] + height * 0.45), heldMm(gz - Math.min(0.07, length * 0.2))]
+    };
+    const support = long ? { at: [heldMm(cx), heldMm(min[1] + height * 0.3), heldMm(gz - Math.min(0.3, length * 0.35))], palm: [0, 1, 0], fingers: [1, 0.25, 0], close: "flat", closed: HELD_CLOSED.cupped } : { at: [heldMm(cx), heldMm(min[1] - 0.01), heldMm(gz - 5e-3)], palm: [0, 1, 0], fingers: [1, 0.25, 0], close: "flat", closed: HELD_CLOSED.cupped };
+    return { grips: [main2, support], carry: item.carry ?? "aimed", muzzle, guessed: true };
+  }
+  if (Math.max(width, length) > HELD_ONE_HAND) {
+    const under = (x) => ({ at: [heldMm(x), heldMm(min[1]), heldMm(cz + length * 0.3)], palm: [0, 1, 0], fingers: [0, 0, -1], close: "flat", closed: HELD_CLOSED.flat });
+    return { grips: [under(cx + width * 0.32), under(cx - width * 0.32)], carry: item.carry ?? "front", muzzle, guessed: true };
+  }
+  return {
+    grips: [{ at: [heldMm(cx), heldMm(max[1] + HANG_ABOVE), heldMm(cz)], palm: [-1, 0, 0], fingers: [0, -1, 0], close: "wrap", closed: HELD_CLOSED.wrap }],
+    carry: item.carry ?? "side",
+    muzzle,
+    guessed: true
+  };
+}
+
 // packages/core/dist/play.js
 var PLAY_LIMITS = {
   /** The fastest anything may be sent out, in metres a second. */
@@ -5767,7 +5815,20 @@ function makeItem(path) {
   say(`${OK} ${title}: ${measured.size.join(" \xD7 ")} m, ${measured.count.triangles} triangles, ${measured.count.meshes} meshes, ${measured.count.materials} materials${measured.count.animations.length ? `, animations: ${measured.count.animations.join(", ")}` : ""}${measured.tints.length ? `, colours a holder may choose: ${measured.tints.map((t) => t.slot).join(", ")}` : ""}`);
   say(`  Its file must be served at ${input.model.url}${files ? ` (copied to ${files}/${hash}.glb)` : ""}, with Access-Control-Allow-Origin: * so that any world can fetch it.`);
   say(`  Then: nswp sign-item ${outPath ?? "<this description>"} --key-file <your key>, and nswp publish. Edit the description first if it sits, is worn or does something.`);
+  const guessed = heldGuessed(parseItem({ ...buildItem({ ...input, now: 0 }), pubkey: "0".repeat(64), id: "0".repeat(64), sig: "0".repeat(128) }));
+  if (guessed) say(`${WARN} ${guessed}`);
   return 0;
+}
+var CARRIED_AS = { side: "hanging from one hand as by a handle on its top", aimed: "round a handle under its back, the other hand cupped under it, aimed", front: "in two flat hands under it, before the chest", level: "upright before the body", shoulder: "at the shoulder" };
+function heldGuessed(item) {
+  if (!(item.behaviors.includes("holdable") || item.fits.includes("hand-left") || item.fits.includes("hand-right"))) return null;
+  const how = howHeld(item);
+  if (!how.guessed) return null;
+  const parts = [];
+  if (!item.grips.length) parts.push(`says no grip: held by a guess, ${CARRIED_AS[how.carry]}`);
+  else if (!item.carry) parts.push(`says no carry: carried by a guess, ${CARRIED_AS[how.carry]}`);
+  if (item.sends.length && !item.muzzle) parts.push("says no muzzle: what it sends leaves from the middle of its front");
+  return `${item.title} ${parts.join("; ")}. Add \`grip\` and \`carry\` (protocol/17-items.md, "Where it is held from") where it is held otherwise.`;
 }
 function signItem(inputPath) {
   const keyFile = flag("key-file");
@@ -5796,6 +5857,8 @@ function signItem(inputPath) {
     const text = `${JSON.stringify(event, null, 2)}
 `;
     const to = outDir ? `${outDir.replace(/\/$/, "")}/${item.d}.event.json` : outPath;
+    const guessed = heldGuessed(item);
+    if (guessed) (to ? console.log : console.error)(`${WARN} ${guessed}`);
     if (to) {
       writeFileSync(to, text);
       console.log(`${OK} Signed ${item.id.slice(0, 14)}\u2026:${item.d} \u2192 ${to}`);

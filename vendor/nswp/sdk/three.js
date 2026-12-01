@@ -72,7 +72,6 @@ import {
   figureAction,
   fitToSize,
   freshAction,
-  heldBox,
   hereAs,
   howHeld,
   identityAction,
@@ -119,7 +118,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-HQHZBT2K.js";
+} from "./shared-P4QRLL2D.js";
 import "./shared-7DYKFTFP.js";
 import {
   addDoorControls,
@@ -338,7 +337,6 @@ export {
   foundRelays,
   freshAction,
   fullscreenWaiting,
-  heldBox,
   heldKey,
   hereAs,
   howHeld,
