@@ -2974,7 +2974,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.102.0";
+var KIT_VERSION = "0.103.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -4509,7 +4509,7 @@ var RELAY_PICK = {
    */
   graceMs: 1e3
 };
-async function queryRelays(relays, filter, timeoutMs = 4e3) {
+async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
   const byId = /* @__PURE__ */ new Map();
   const status = {};
   await Promise.all([...new Set(relays)].map((url) => new Promise((resolve) => {
@@ -4547,9 +4547,16 @@ async function queryRelays(relays, filter, timeoutMs = 4e3) {
       }
       if (!Array.isArray(data) || data[1] !== subId)
         return;
-      if (data[0] === "EVENT" && verifyEvent(data[2]))
+      if (data[0] === "EVENT" && verifyEvent(data[2])) {
+        const fresh = !byId.has(data[2].id);
         byId.set(data[2].id, data[2]);
-      else if (data[0] === "EOSE")
+        if (fresh && o.onEvent) {
+          try {
+            o.onEvent(data[2]);
+          } catch {
+          }
+        }
+      } else if (data[0] === "EOSE")
         done("eose");
       else if (data[0] === "CLOSED")
         done(`closed: ${String(data[2] ?? "")}`);

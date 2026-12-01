@@ -1,5 +1,6 @@
 import {
   arrival,
+  bytesToHex,
   devicesOut,
   fetchByHashSaying,
   filesAnywhere,
@@ -7,8 +8,9 @@ import {
   onFileHostsChange,
   portal,
   room,
-  setFilesAnywhere
-} from "./shared-DZVA5NJZ.js";
+  setFilesAnywhere,
+  sha256
+} from "./shared-TVVSLQOQ.js";
 import {
   guestHere,
   offerSignIn,
@@ -23,22 +25,27 @@ import {
   relayBackup,
   relaysOf,
   sendWell
-} from "./shared-IW6AXJ33.js";
+} from "./shared-IDHRIH3X.js";
 import {
   LEVEL_WORDS,
   MUSIC_DUCK,
   MUSIC_RANGE,
   STRIDE,
+  drawnAtOwnSize,
   fileStore,
   keepElsewhere,
+  keepSize,
   keepsElsewhere,
+  keptSize,
   levelStep,
   musicFade,
   musicToHear,
   nextLevel,
+  onOwnSizeChange,
   saveFile,
-  setKeptElsewhere
-} from "./shared-Q5CD3HVD.js";
+  setKeptElsewhere,
+  sizeSwitch
+} from "./shared-3TYMYWOX.js";
 import {
   ICONS,
   MARK,
@@ -6114,6 +6121,7 @@ function emojiDots(emoji) {
 // packages/sdk/src/docent.ts
 var DOCENT_LIMITS = { rigs: 16, lod1: 4, lod2: 12, glide: 30, farHz: 5 };
 var DOCENT_STANDING_EYES = 1.6;
+var DOCENT_EASE = 0.02;
 var DOCENT_NECK_SHARE = 0.3;
 var DOCENT_TURN_AT = 45 * Math.PI / 180;
 var DOCENT_JUMP = 1.5;
@@ -6127,6 +6135,44 @@ var DOCENT_LIMBS = {
     { side: -1, up: "rightUpperArm", low: "rightLowerArm", end: "rightHand" }
   ]
 };
+var DOCENT_RANGES = {
+  upper_arm: { kmin: 0.8, kmax: 1.25, moves: ["<side>LowerArm", "<side>UpperArmSlide"] },
+  forearm: { kmin: 0.8, kmax: 1.341, moves: ["<side>Hand", "<side>LowerArmSlide"] },
+  thigh: { kmin: 0.78, kmax: 1.294, moves: ["<side>LowerLeg", "<side>UpperLegSlide"] },
+  shin: { kmin: 0.78, kmax: 1.22, moves: ["<side>Foot", "<side>LowerLegSlide"] }
+};
+var DOCENT_BODY_SCALE = [0.92, 1.075];
+function docentRanges(extras) {
+  const limbs = extras?.bitportal?.limbs;
+  const one = (name) => {
+    const r = limbs?.[name];
+    const ok = r && typeof r.kmin === "number" && typeof r.kmax === "number" && r.kmin > 0 && r.kmin <= 1 && r.kmax >= 1 && r.kmax < 3 && Array.isArray(r.moves) && r.moves.length === 2 && r.moves.every((m) => typeof m === "string" && /^<side>[A-Za-z]+$/.test(m));
+    return ok ? { kmin: r.kmin, kmax: r.kmax, moves: r.moves } : DOCENT_RANGES[name];
+  };
+  return { upper_arm: one("upper_arm"), forearm: one("forearm"), thigh: one("thigh"), shin: one("shin") };
+}
+function docentFit(file, size) {
+  const fitWithin = (k, r) => Math.min(r.kmax, Math.max(r.kmin, k));
+  const share = (want, a, ra, b, rb) => {
+    const k = 1 + want / (a + b);
+    let ka = fitWithin(k, ra);
+    let kb = fitWithin(k, rb);
+    const left = want - (ka - 1) * a - (kb - 1) * b;
+    if (Math.abs(left) > 1e-9) {
+      if (ka === fitWithin(ka + left / a, ra)) kb = fitWithin(kb + left / b, rb);
+      else ka = fitWithin(ka + left / a, ra);
+    }
+    return [ka, kb];
+  };
+  const eye = Number.isFinite(size.eye) && size.eye > 0 ? size.eye : file.eyes;
+  const [thigh, shin] = share((eye - file.eyes) / WALK_STANDING, file.legs.thigh, file.ranges.thigh, file.legs.shin, file.ranges.shin);
+  const legsEye = file.eyes + ((thigh - 1) * file.legs.thigh + (shin - 1) * file.legs.shin) * WALK_STANDING;
+  const body = Math.min(DOCENT_BODY_SCALE[1], Math.max(DOCENT_BODY_SCALE[0], eye / legsEye));
+  const built = file.arms.upper + file.arms.fore;
+  const reach = Number.isFinite(size.reach) && size.reach > 0 ? size.reach : built * body;
+  const [upperArm, forearm] = share(reach / body - built, file.arms.upper, file.ranges.upper_arm, file.arms.fore, file.ranges.forearm);
+  return { legs: { thigh, shin }, upperArm, forearm, body, eye: legsEye * body, reach: (upperArm * file.arms.upper + forearm * file.arms.fore) * body };
+}
 var docentLoader = null;
 var docentFiles = /* @__PURE__ */ new Map();
 var docentLoaded = /* @__PURE__ */ new Map();
@@ -6138,7 +6184,7 @@ function docentFile(at) {
   const base = docentFolder(at);
   let got = docentFiles.get(base);
   if (!got) {
-    got = (docentLoader ??= new GLTFLoader()).loadAsync(`${base}docent.glb`).then((gltf) => measureDocent(gltf.scene, gltf.animations)).catch(() => null).then((file) => {
+    got = (docentLoader ??= new GLTFLoader()).loadAsync(`${base}docent.glb`).then((gltf) => measureDocent(gltf.scene, gltf.animations, gltf.userData)).catch(() => null).then((file) => {
       docentLoaded.set(base, file);
       return file;
     });
@@ -6186,10 +6232,13 @@ function docentTorso(model) {
   const fronts = pts.filter((p) => p.y >= lo && p.y <= hi).map((p) => p.z).sort((a, b) => b - a);
   return { halfX, minY: lo, maxY: hi, halfZ: fronts[Math.min(fronts.length - 1, Math.floor(fronts.length * 0.02))] };
 }
-function measureDocent(scene, clips) {
+function measureDocent(scene, clips, extras) {
   const names = [...DOCENT_LIMBS.legs, ...DOCENT_LIMBS.arms].flatMap((l) => [l.up, l.low, l.end]);
   names.push("hips", "spine", "neck", "head");
   if (names.some((n) => !scene.getObjectByName(n))) return null;
+  const hipsBone = scene.getObjectByName("hips");
+  if (typeof hipsBone.userData.nswpRestY === "number") hipsBone.position.y = hipsBone.userData.nswpRestY;
+  else hipsBone.userData.nswpRestY = hipsBone.position.y;
   scene.updateMatrixWorld(true);
   const at = (name) => scene.worldToLocal(scene.getObjectByName(name).getWorldPosition(new THREE11.Vector3()));
   const hipY = at("leftUpperLeg").y;
@@ -6215,7 +6264,7 @@ function measureDocent(scene, clips) {
     halfZ: Math.max(0.12, Math.abs(shoulder.x) * 0.62)
   };
   const eye = scene.getObjectByName("eye") ? at("eye") : at("head");
-  return { scene, clips, legs, arms, torso, ankleY, eyes: eye.y, eyeZ: Math.max(0, eye.z) };
+  return { scene, clips, legs, arms, torso, ankleY, eyes: eye.y, eyeZ: Math.max(0, eye.z), ranges: docentRanges(extras) };
 }
 function docentPlan(distances, limits = DOCENT_LIMITS) {
   const order = distances.map((d, i) => [d, i]).sort((a, b) => a[0] - b[0]);
@@ -6297,12 +6346,29 @@ function makeDocentBody(file, look) {
   });
   const legs = { ...file.legs };
   const arms = { ...file.arms };
+  const hipsBone = bone("hips");
+  const hipsRest = hipsBone.position.y;
+  const rests = /* @__PURE__ */ new Map();
+  const moved = (r) => ["left", "right"].flatMap((side) => r.moves.map((m) => model.getObjectByName(m.replace("<side>", side))).filter((o) => !!o));
+  for (const r of Object.values(file.ranges)) for (const o of moved(r)) rests.set(o, o.position.clone());
   return {
     model,
     file,
     limbs,
     legs,
     arms,
+    fit(f) {
+      const set = (r, k) => {
+        for (const o of moved(r)) o.position.copy(rests.get(o)).multiplyScalar(k);
+      };
+      set(file.ranges.thigh, f?.legs.thigh ?? 1);
+      set(file.ranges.shin, f?.legs.shin ?? 1);
+      set(file.ranges.upper_arm, f?.upperArm ?? 1);
+      set(file.ranges.forearm, f?.forearm ?? 1);
+      hipsBone.position.y = hipsRest + (f ? ((f.legs.thigh - 1) * file.legs.thigh + (f.legs.shin - 1) * file.legs.shin) * WALK_STANDING : 0);
+      model.scale.setScalar(f?.body ?? 1);
+      model.updateMatrixWorld(true);
+    },
     // A segment's length is how far its next joint sits along it: the translation phase 2 sets.
     measure() {
       legs.thigh = limbs.legs[0].low.position.length();
@@ -6357,6 +6423,27 @@ function createDocent(look, options = {}) {
   const walkedAt = new THREE11.Vector3();
   let disposed = false;
   const materials = [];
+  let sized = null;
+  let fitted = null;
+  let scale = 1;
+  let easingTo = null;
+  const refit = () => {
+    fitted = sized && body ? docentFit(body.file, sized) : null;
+    scale = fitted?.body ?? 1;
+    body?.fit(fitted);
+  };
+  const worldLegs = { thigh: 0, shin: 0, hipWidth: 0, lift: 0 };
+  const worldArms = { upper: 0, fore: 0, shoulderWidth: 0, shoulderHeight: 0 };
+  const toWorld = (b) => {
+    worldLegs.thigh = b.legs.thigh * scale;
+    worldLegs.shin = b.legs.shin * scale;
+    worldLegs.hipWidth = b.legs.hipWidth * scale;
+    worldLegs.lift = b.legs.lift * scale;
+    worldArms.upper = b.arms.upper * scale;
+    worldArms.fore = b.arms.fore * scale;
+    worldArms.shoulderWidth = b.arms.shoulderWidth * scale;
+    worldArms.shoulderHeight = b.arms.shoulderHeight * scale;
+  };
   let hat = null;
   let hatMoves = null;
   let hatStill = () => false;
@@ -6399,6 +6486,7 @@ function createDocent(look, options = {}) {
     body = makeDocentBody(file, wearing);
     (body.model.getObjectByName("headTop") ?? body.head).add(headSocket);
     showWorn(drawnAt);
+    if (sized) refit();
     holder.add(body.model);
     materials.push(...body.materials);
     figure.metal = body.materials.find((m) => m.name === "body") ?? body.materials[0];
@@ -6408,7 +6496,7 @@ function createDocent(look, options = {}) {
   };
   const now = docentFileNow(options.at);
   const ready = now !== void 0 ? Promise.resolve(now !== null) : docentFile(options.at).then(dress);
-  const local2 = (v, at, rise) => docVec(v).sub(at).setY(v.y - rise).applyAxisAngle(THREE11.Object3D.DEFAULT_UP, -heading);
+  const local2 = (v, at, rise) => docVec(v).sub(at).setY(v.y - rise).applyAxisAngle(THREE11.Object3D.DEFAULT_UP, -heading).divideScalar(scale);
   const step = (dt, level = 0, moves = "full") => {
     const b = body;
     if (!b) return;
@@ -6417,7 +6505,15 @@ function createDocent(look, options = {}) {
     drawnAt = level;
     showWorn(level);
     if (hatMoves && level < 2 && !hatStill()) hatMoves.update(dt);
+    if (easingTo && sized) {
+      const by = DOCENT_EASE * dt;
+      const toward = (from, to) => from + Math.max(-by, Math.min(by, to - from));
+      sized = { eye: toward(sized.eye, easingTo.eye), reach: toward(sized.reach, easingTo.reach), sitting: easingTo.sitting };
+      if (sized.eye === easingTo.eye && sized.reach === easingTo.reach) easingTo = null;
+      refit();
+    }
     b.measure();
+    toWorld(b);
     headEuler.setFromQuaternion(head.quaternion, "YXZ");
     const want = headEuler.y + Math.PI;
     const turned = wrapTurn(want - heading);
@@ -6430,9 +6526,10 @@ function createDocent(look, options = {}) {
       if (Math.abs(turned) < 0.08) turning = false;
     }
     heading = wrapTurn(heading);
-    const at = new THREE11.Vector3(head.position.x - Math.sin(heading) * file.eyeZ, head.position.y - DOCENT_STANDING_EYES, head.position.z - Math.cos(heading) * file.eyeZ);
+    const eyes = sized ? sized.eye : DOCENT_STANDING_EYES;
+    const at = new THREE11.Vector3(head.position.x - Math.sin(heading) * file.eyeZ * scale, head.position.y - eyes, head.position.z - Math.cos(heading) * file.eyeZ * scale);
     if (!walker || Math.hypot(at.x - walkedAt.x, at.z - walkedAt.z) > DOCENT_JUMP) {
-      walker = new Walker({ x: at.x, z: at.z }, heading, b.legs);
+      walker = new Walker({ x: at.x, z: at.z }, heading, worldLegs);
       walkedAt.copy(at);
     }
     if (!posed) moves = "full";
@@ -6471,7 +6568,7 @@ function createDocent(look, options = {}) {
       aimBone(m.low, m.lowRest, model.localToWorld(foot.clone()));
       m.end.quaternion.copy(docentTurnOf(m.low, docQ).invert()).multiply(docentTurnOf(model));
     });
-    const swung = walker.arms(b.arms);
+    const swung = walker.arms(worldArms);
     swung.forEach((a, i) => {
       const m = b.limbs.arms.find((x) => x.side === (i === 0 ? -1 : 1));
       const tracked = hands[m.side === 1 ? 0 : 1];
@@ -6520,6 +6617,23 @@ function createDocent(look, options = {}) {
       return walker?.steps ?? 0;
     },
     step,
+    setSize(next, o = {}) {
+      if (o.ease && next) {
+        sized ??= { eye: DOCENT_STANDING_EYES, reach: body ? body.file.arms.upper + body.file.arms.fore : 0.5, sitting: false };
+        easingTo = { ...next };
+        refit();
+        return;
+      }
+      easingTo = null;
+      sized = next ? { ...next } : null;
+      refit();
+    },
+    get size() {
+      return sized;
+    },
+    get fit() {
+      return fitted;
+    },
     wear(next, o = {}) {
       if (hat === next) return;
       hatMoves?.stopAllAction();
@@ -6590,12 +6704,42 @@ function docentStance(figure) {
   };
   const feet = at("rightFoot").add(at("leftFoot")).multiplyScalar(0.5);
   const hips = at("hips");
-  const floor = figure.group.localToWorld(figure.head.position.clone()).y - DOCENT_STANDING_EYES;
+  const floor = figure.group.localToWorld(figure.head.position.clone()).y - (figure.size?.eye ?? DOCENT_STANDING_EYES);
+  const eye = model.getObjectByName("eye") ?? model.getObjectByName("head");
   return {
     knees: [knee("right"), knee("left")],
     arms: [arm("right"), arm("left")],
     hipsOff: Math.round(Math.hypot(hips.x - feet.x, hips.z - feet.z) * 1e3) / 1e3,
-    feetUp: Math.round((Math.min(at("rightFoot").y, at("leftFoot").y) - (Number(model.userData.ankleY) || 0) - floor) * 1e3) / 1e3
+    feetUp: Math.round((Math.min(at("rightFoot").y, at("leftFoot").y) - (Number(model.userData.ankleY) || 0) * model.scale.y - floor) * 1e3) / 1e3,
+    // How high its eye is above that floor: its own height, as drawn.
+    eye: Math.round((docentPlaceOf(eye).y - floor) * 1e3) / 1e3,
+    // How far each of its wrists is from the tracked hand it reaches for, [left, right]: null where none is tracked.
+    handsOff: ["left", "right"].map((side, i) => {
+      const h = figure.hands[i];
+      return h.visible ? Math.round(figure.group.localToWorld(h.position.clone()).distanceTo(at(`${side}Hand`)) * 1e3) / 1e3 : null;
+    }),
+    // Each hand's angle off its forearm, [left, right], in degrees: how far its fingers run from the line of the
+    // forearm. Measured in the world, so a hand turned by the body's own turn twice over would show here.
+    handAngle: ["left", "right"].map((side, i) => {
+      const hand = model.getObjectByName(`${side}Hand`);
+      const fingers = new THREE11.Vector3(i === 0 ? 1 : -1, 0, 0).applyQuaternion(docentTurnOf(hand, new THREE11.Quaternion()));
+      return deg(fingers.angleTo(at(`${side}Hand`).sub(at(`${side}LowerArm`))));
+    }),
+    // How far its body is turned from where its head faces, in degrees: the neck takes a turn up to 45° before the
+    // body follows.
+    bodyOffHead: (() => {
+      const body = new THREE11.Vector3(0, 0, 1).applyQuaternion(docentTurnOf(model, new THREE11.Quaternion())).setY(0);
+      const look = new THREE11.Vector3(0, 0, -1).applyQuaternion(figure.head.getWorldQuaternion(new THREE11.Quaternion())).setY(0);
+      return body.lengthSq() && look.lengthSq() ? deg(body.angleTo(look)) : 0;
+    })(),
+    // For each tracked hand: how far it is from its shoulder, and how long the arm is as drawn, in metres.
+    reaching: ["left", "right"].flatMap((side, i) => {
+      const h = figure.hands[i];
+      if (!h.visible) return [];
+      const shoulder = at(`${side}UpperArm`);
+      const r = (n) => Math.round(n * 1e3) / 1e3;
+      return [{ to: r(figure.group.localToWorld(h.position.clone()).distanceTo(shoulder)), arm: r(shoulder.distanceTo(at(`${side}LowerArm`)) + at(`${side}LowerArm`).distanceTo(at(`${side}Hand`))) }];
+    })
   };
 }
 function isDocent(figure) {
@@ -6677,11 +6821,182 @@ import * as THREE13 from "three";
 import { GLTFLoader as GLTFLoader2 } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 // packages/sdk/src/item-store.ts
-import { DEFAULT_RELAYS as DEFAULT_RELAYS5, ITEM_KIND, itemCoordinate, MODEL_BUDGET, parseItem, queryRelays as queryRelays4, readGlb, SCRIPT_LIMITS, verifyEvent as verifyEvent5 } from "@nswp/core";
+import { DEFAULT_RELAYS as DEFAULT_RELAYS5, ITEM_KIND as ITEM_KIND2, itemCoordinate, MODEL_BUDGET, parseItem as parseItem2, queryRelays as queryRelays4, readGlb, SCRIPT_LIMITS, verifyEvent as verifyEvent6 } from "@nswp/core";
+
+// packages/sdk/src/item-keep.ts
+import { ITEM_KIND, parseItem, verifyEvent as verifyEvent5 } from "@nswp/core";
+var ITEM_KEEP_LIMITS = { notes: 600, stills: 400, files: 32e6 };
+function noteFor(coordinate, note) {
+  if (!note || typeof note !== "object" || !verifyEvent5(note)) return false;
+  const e = note;
+  const [, maker, ...rest] = coordinate.split(":");
+  if (e.kind !== ITEM_KIND || e.pubkey !== maker) return false;
+  return parseItem(e)?.id === coordinate && e.tags.some((t) => t[0] === "d" && t[1] === rest.join(":"));
+}
+var keepInMemory = () => {
+  const stores = { notes: /* @__PURE__ */ new Map(), stills: /* @__PURE__ */ new Map(), files: /* @__PURE__ */ new Map() };
+  return {
+    get: async (store, key) => stores[store].get(key) ?? null,
+    put: async (store, entry) => void stores[store].set(entry.key, entry),
+    remove: async (store, keys) => keys.forEach((k) => stores[store].delete(k)),
+    list: async (store) => [...stores[store].values()].map(({ key, used, size }) => ({ key, used, size })),
+    count: async (store) => stores[store].size,
+    clear: async () => Object.values(stores).forEach((m) => m.clear())
+  };
+};
+var ITEM_KEEP_DB = "nswp-items";
+var ITEM_KEEP_FLAGS = { stills: "nswp-items:stills", files: "nswp-items:files" };
+var ITEM_KEEP_USE = "use";
+var ITEM_KEEP_FILE_TOUCH_MS = 10 * 6e4;
+var ITEM_KEEP_STORES = ["notes", "stills", "files"];
+var keepAsked = (req) => new Promise((ok, no) => (req.onsuccess = () => ok(req.result), req.onerror = () => no(req.error)));
+async function keepInIndexedDb(factory) {
+  if (!factory) return null;
+  let db;
+  try {
+    db = await new Promise((ok, no) => {
+      const req = factory.open(ITEM_KEEP_DB, 2);
+      req.onupgradeneeded = () => {
+        for (const name of ITEM_KEEP_STORES) {
+          const store = req.result.objectStoreNames.contains(name) ? req.transaction.objectStore(name) : req.result.createObjectStore(name, { keyPath: "key" });
+          if (!store.indexNames.contains(ITEM_KEEP_USE)) store.createIndex(ITEM_KEEP_USE, ["used", "size"]);
+        }
+      };
+      req.onsuccess = () => ok(req.result);
+      req.onerror = () => no(req.error);
+      req.onblocked = () => no(new Error("blocked"));
+    });
+  } catch {
+    return null;
+  }
+  const tx = (store, mode) => db.transaction(store, mode);
+  return {
+    get: async (store, key) => await keepAsked(tx(store, "readonly").objectStore(store).get(key)) ?? null,
+    put: async (store, entry) => void await keepAsked(tx(store, "readwrite").objectStore(store).put(entry)),
+    remove: async (store, keys) => {
+      const t = tx(store, "readwrite");
+      await Promise.all(keys.map((k) => keepAsked(t.objectStore(store).delete(k))));
+    },
+    // By the index's keys alone: no picture or file is read to be listed.
+    list: (store) => new Promise((ok, no) => {
+      const all = [];
+      const req = tx(store, "readonly").objectStore(store).index(ITEM_KEEP_USE).openKeyCursor();
+      req.onerror = () => no(req.error);
+      req.onsuccess = () => {
+        const at = req.result;
+        if (!at) return ok(all);
+        const [used, size] = at.key;
+        all.push({ key: at.primaryKey, used, size });
+        at.continue();
+      };
+    }),
+    count: async (store) => await keepAsked(tx(store, "readonly").objectStore(store).count()),
+    clear: async () => {
+      const t = tx(ITEM_KEEP_STORES, "readwrite");
+      await Promise.all(ITEM_KEEP_STORES.map((s) => keepAsked(t.objectStore(s).clear())));
+    }
+  };
+}
+function createItemKeep(o = {}) {
+  const allowed = o.allowed ?? (() => true);
+  const now = o.now ?? (() => Date.now());
+  const ready = o.memory ? Promise.resolve(keepInMemory()) : keepInIndexedDb(globalThis.indexedDB).catch(() => null);
+  const use = async (fn, otherwise) => {
+    if (!allowed()) return otherwise;
+    const b = await ready;
+    if (!b) return otherwise;
+    try {
+      return await fn(b);
+    } catch {
+      return otherwise;
+    }
+  };
+  const trim = async (b, store) => {
+    if (store !== "files" && await b.count(store) <= ITEM_KEEP_LIMITS[store]) return;
+    const all = (await b.list(store)).sort((x, y) => x.used - y.used);
+    const most = ITEM_KEEP_LIMITS[store];
+    const gone = [];
+    if (store === "files") {
+      let total = all.reduce((n, e) => n + e.size, 0);
+      for (const e of all) {
+        if (total <= most) break;
+        gone.push(e.key);
+        total -= e.size;
+      }
+    } else for (const e of all.slice(0, Math.max(0, all.length - most))) gone.push(e.key);
+    if (gone.length) await b.remove(store, gone);
+  };
+  const read = (store, key) => use(async (b) => {
+    const e = await b.get(store, key);
+    if (!e) return null;
+    if (store !== "files" || now() - e.used > ITEM_KEEP_FILE_TOUCH_MS) void b.put(store, { ...e, used: now() }).catch(() => {
+    });
+    return e.value;
+  }, null);
+  const write = (store, key, value, size) => use(async (b) => {
+    await b.put(store, { key, value, used: now(), size });
+    await trim(b, store);
+    return true;
+  }, false);
+  const flags = { stills: o.memory ? false : null, files: o.memory ? false : null };
+  const keptFlag = (store, to) => {
+    if (to !== void 0) flags[store] = to;
+    if (o.memory) return flags[store] === true;
+    const key = ITEM_KEEP_FLAGS[store];
+    try {
+      if (to === true) globalThis.localStorage?.setItem(key, "1");
+      else if (to === false) globalThis.localStorage?.removeItem(key);
+      else flags[store] ??= globalThis.localStorage ? globalThis.localStorage.getItem(key) === "1" : true;
+    } catch {
+      flags[store] ??= true;
+    }
+    return flags[store] !== false;
+  };
+  const stillKey = (model, tints) => `${model}|${Object.entries(tints ?? {}).sort(([a], [b]) => a < b ? -1 : 1).map(([slot, color]) => `${slot}=${color}`).join(",")}`;
+  return {
+    async note(coordinate) {
+      const kept2 = await read("notes", coordinate);
+      return noteFor(coordinate, kept2) ? kept2 : null;
+    },
+    async keepNote(coordinate, note) {
+      if (note === null) return void await use((b) => b.remove("notes", [coordinate]), void 0);
+      if (!noteFor(coordinate, note)) return;
+      await write("notes", coordinate, note, 1);
+    },
+    async still(model, tints) {
+      const kept2 = await read("stills", stillKey(model, tints));
+      return typeof Blob !== "undefined" && kept2 instanceof Blob ? kept2 : null;
+    },
+    async keepStill(model, tints, picture) {
+      if (await write("stills", stillKey(model, tints), picture, 1)) keptFlag("stills", true);
+    },
+    mayHaveStills: () => allowed() && keptFlag("stills"),
+    async file(sha2562) {
+      const kept2 = await read("files", sha2562);
+      return kept2 instanceof Uint8Array ? kept2 : kept2 instanceof ArrayBuffer ? new Uint8Array(kept2) : null;
+    },
+    async keepFile(sha2562, bytes) {
+      if (bytes.length > ITEM_KEEP_LIMITS.files) return;
+      if (await write("files", sha2562, bytes, bytes.length)) keptFlag("files", true);
+    },
+    mayHaveFiles: () => allowed() && keptFlag("files"),
+    async clear() {
+      keptFlag("stills", false);
+      keptFlag("files", false);
+      const b = await ready;
+      await b?.clear().catch(() => {
+      });
+    }
+  };
+}
+
+// packages/sdk/src/item-store.ts
 var ITEM_BUDGET = {
   ...MODEL_BUDGET,
   /** The most one of an item's sounds may weigh, in bytes. */
-  sound: 15e4
+  sound: 15e4,
+  /** The most an item's own small picture (`thumb`) may weigh, in bytes: shown only until its model is drawn. */
+  thumb: 2e5
 };
 var ITEMS_KEY = "nswp:items";
 var watchers = /* @__PURE__ */ new Set();
@@ -6716,7 +7031,25 @@ function onItemsChange(fn) {
   watchers.add(fn);
   return () => void watchers.delete(fn);
 }
+var pageKeep = null;
+function pageItemKeep() {
+  if (!pageKeep) {
+    pageKeep = createItemKeep({ allowed: () => showsItems() });
+    onItemsChange(() => void (!showsItems() && pageKeep?.clear()));
+    if (!showsItems()) void pageKeep.clear();
+  }
+  return pageKeep;
+}
 var AGAIN_MS = 4e3;
+var KEPT_FILE_GRACE_MS = 1500;
+async function keptFileHash(bytes) {
+  try {
+    const subtle = globalThis.crypto?.subtle;
+    if (subtle) return bytesToHex(new Uint8Array(await subtle.digest("SHA-256", bytes)));
+  } catch {
+  }
+  return bytesToHex(sha256(bytes));
+}
 function createItemStore(opts = {}) {
   const query = opts.query ?? queryRelays4;
   const now = opts.now ?? (() => Date.now());
@@ -6725,12 +7058,41 @@ function createItemStore(opts = {}) {
   const refused = /* @__PURE__ */ new Set();
   const described = /* @__PURE__ */ new Map();
   const settled = /* @__PURE__ */ new Map();
+  const keep2 = opts.keep === void 0 ? pageItemKeep() : opts.keep;
+  const newest = /* @__PURE__ */ new Map();
+  const changes = /* @__PURE__ */ new Set();
+  const changed = (coordinate) => {
+    for (const fn of [...changes]) {
+      try {
+        fn(coordinate);
+      } catch {
+      }
+    }
+  };
+  const take = (coordinate, note, fromKeep = false) => {
+    if (!noteFor(coordinate, note)) return false;
+    const had = newest.get(coordinate);
+    if (had && (note.created_at < had.created_at || note.created_at === had.created_at && note.id >= had.id)) return false;
+    const item = parseItem2(note);
+    if (!item || item.id !== coordinate) return false;
+    newest.set(coordinate, note);
+    settled.set(coordinate, item);
+    if (!fromKeep) void keep2?.keepNote(coordinate, note);
+    return true;
+  };
   const files = /* @__PURE__ */ new Map();
   const models = /* @__PURE__ */ new Map();
   const forgetSoon = (kept2, key, asked) => {
     setTimeout(() => {
       if (kept2.get(key) === asked) kept2.delete(key);
     }, AGAIN_MS);
+  };
+  const keptFile = async (sha, most) => {
+    if (!keep2 || !showsItems() || !keep2.mayHaveFiles()) return null;
+    let late;
+    const bytes = await Promise.race([keep2.file(sha).catch(() => null), new Promise((ok) => late = setTimeout(() => ok(null), KEPT_FILE_GRACE_MS))]);
+    clearTimeout(late);
+    return bytes && bytes.length <= most && await keptFileHash(bytes) === sha ? bytes : null;
   };
   const file = (named, most) => {
     let got = files.get(named.sha256);
@@ -6760,12 +7122,41 @@ function createItemStore(opts = {}) {
       let found = described.get(coordinate);
       if (!found) {
         const [, maker, ...rest] = coordinate.split(":");
-        found = askWell({ kinds: [ITEM_KIND], authors: [maker], "#d": [rest.join(":")], limit: 4 }, { own: [], usual: opts.relays ?? DEFAULT_RELAYS5, query, timeoutMs: 4e3, now }).then((got) => {
-          const newest = got.events.filter((e) => e.kind === ITEM_KIND && e.pubkey === maker && verifyEvent5(e)).sort((a, b) => b.created_at - a.created_at)[0];
-          const item = newest ? parseItem(newest) : null;
-          return item && item.id === coordinate ? item : null;
-        }).catch(() => null).then((item) => {
-          settled.set(coordinate, item);
+        const usual = opts.relays ?? DEFAULT_RELAYS5;
+        found = (async () => {
+          let answered = false;
+          let first = () => {
+          };
+          const firstCame = new Promise((ok) => first = ok);
+          const heard = (e, fromKeep = false) => {
+            if (!take(coordinate, e, fromKeep)) return;
+            if (answered) changed(coordinate);
+            answered = true;
+            first(settled.get(coordinate) ?? null);
+          };
+          const kept2 = keep2 && showsItems() ? keep2.note(coordinate).then((note) => !!note && (heard(note, true), true), () => false) : Promise.resolve(false);
+          const asking = Promise.all([
+            // The first valid note is taken the moment it comes; the rest are heard out for a newer one.
+            askWell({ kinds: [ITEM_KIND2], authors: [maker], "#d": [rest.join(":")], limit: 4 }, { own: [], usual, query, timeoutMs: 4e3, now, onEvent: (e) => heard(e) }),
+            // A kept note its maker has since deleted (kind 5 naming it) is dropped: asked only where one was kept.
+            kept2.then((was) => was ? askWell({ kinds: [5], authors: [maker], "#a": [coordinate], limit: 4 }, { own: [], usual, query, timeoutMs: 4e3, now }).catch(() => null) : null)
+          ]).then(([got, deletions]) => {
+            for (const e of got.events) heard(e);
+            const note = newest.get(coordinate);
+            const gone = note && (deletions?.events ?? []).some((d) => d.kind === 5 && d.pubkey === maker && verifyEvent6(d) && d.created_at >= note.created_at && d.tags.some((t) => t[0] === "a" && t[1] === coordinate));
+            if (gone) {
+              newest.delete(coordinate);
+              settled.set(coordinate, null);
+              void keep2?.keepNote(coordinate, null);
+              changed(coordinate);
+            }
+            return settled.get(coordinate) ?? null;
+          }).catch(() => settled.get(coordinate) ?? null);
+          const item = await Promise.race([firstCame, asking]);
+          answered = true;
+          return item;
+        })().then((item) => {
+          if (!settled.has(coordinate)) settled.set(coordinate, item);
           if (!item) described.delete(coordinate);
           return item;
         });
@@ -6774,14 +7165,23 @@ function createItemStore(opts = {}) {
       return found;
     },
     known: (coordinate) => settled.get(itemCoordinate(coordinate)) ?? null,
+    onChange(fn) {
+      changes.add(fn);
+      return () => void changes.delete(fn);
+    },
     modelBytes(named) {
       if (!showsItems()) return Promise.resolve(null);
       let got = models.get(named.model.sha256);
       if (!got) {
-        const asking = file(named.model, ITEM_BUDGET.bytes).then((bytes) => {
+        const sha = named.model.sha256;
+        const asking = keptFile(sha, ITEM_BUDGET.bytes).then(async (kept2) => {
+          const bytes = kept2 ?? await file(named.model, ITEM_BUDGET.bytes);
           const read = bytes ? readGlb(bytes) : null;
-          if (!bytes && !refused.has(named.model.sha256)) forgetSoon(models, named.model.sha256, asking);
-          return bytes && read?.ok ? { bytes, count: read.count } : null;
+          if (!bytes && !refused.has(sha)) forgetSoon(models, sha, asking);
+          if (!bytes || !read?.ok) return null;
+          if (!kept2) void keep2?.keepFile(sha, bytes).catch(() => {
+          });
+          return { bytes, count: read.count };
         });
         got = asking;
         models.set(named.model.sha256, got);
@@ -6791,6 +7191,9 @@ function createItemStore(opts = {}) {
     async sound(item, name) {
       const named = item.sounds[name];
       return named && showsItems() ? file(named, ITEM_BUDGET.sound) : null;
+    },
+    async thumb(item) {
+      return item.thumb && showsItems() ? file(item.thumb, ITEM_BUDGET.thumb) : null;
     },
     elsewhere: (item) => [item.model, item.script].some((f) => !!f && refused.has(f.sha256)),
     async script(item) {
@@ -6929,8 +7332,8 @@ function createItems(opts = {}) {
     return got;
   };
   const wornMade = /* @__PURE__ */ new Map();
-  const readWorn = (sha256, bytes) => {
-    let got = wornMade.get(sha256);
+  const readWorn = (sha2562, bytes) => {
+    let got = wornMade.get(sha2562);
     if (!got) {
       got = new GLTFLoader2().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength), "").then((read) => {
         const extra = [];
@@ -6940,7 +7343,7 @@ function createItems(opts = {}) {
         for (const o of extra) o.removeFromParent();
         return { scene: read.scene, clips: (read.animations ?? []).slice(0, 8) };
       }).catch(() => null);
-      wornMade.set(sha256, got);
+      wornMade.set(sha2562, got);
     }
     return got;
   };
@@ -7000,17 +7403,17 @@ import * as THREE14 from "three";
 // packages/sdk/src/hold.ts
 import { canBeWorn as canBeWorn2, cleanItemsRule } from "@nswp/core";
 var SCRIPT_KEPT = "nswp:item-scripts";
-function scriptAllowed(sha256) {
+function scriptAllowed(sha2562) {
   try {
-    return JSON.parse(globalThis.localStorage?.getItem(SCRIPT_KEPT) ?? "[]").includes(sha256);
+    return JSON.parse(globalThis.localStorage?.getItem(SCRIPT_KEPT) ?? "[]").includes(sha2562);
   } catch {
     return false;
   }
 }
-function allowScript(sha256) {
+function allowScript(sha2562) {
   try {
-    const kept2 = JSON.parse(globalThis.localStorage?.getItem(SCRIPT_KEPT) ?? "[]").filter((x) => typeof x === "string" && x !== sha256);
-    globalThis.localStorage?.setItem(SCRIPT_KEPT, JSON.stringify([...kept2, sha256].slice(-64)));
+    const kept2 = JSON.parse(globalThis.localStorage?.getItem(SCRIPT_KEPT) ?? "[]").filter((x) => typeof x === "string" && x !== sha2562);
+    globalThis.localStorage?.setItem(SCRIPT_KEPT, JSON.stringify([...kept2, sha2562].slice(-64)));
   } catch {
   }
 }
@@ -7985,8 +8388,150 @@ function createPlay(o) {
   };
 }
 
+// packages/sdk/src/size-reader.ts
+var SIZE_READING = {
+  /** Upright and steady enough to count. */
+  pitch: 25,
+  roll: 15,
+  steady: 0.1,
+  /** How long the eye's samples are kept, and how many a second are kept. */
+  windowSeconds: 60,
+  perSecond: 10,
+  /** The first reading, after so many seconds of samples. */
+  firstSeconds: 5,
+  /** The percentiles read. */
+  eyeAt: 0.9,
+  reachAt: 0.95,
+  /** A person's reach is about this share of their eye height (0.33 of their height, their eye 0.936 of it). */
+  proportion: 0.353,
+  /** A reach over this share of the eye height is someone seated. */
+  seated: 0.42,
+  /**
+   * Where a shoulder is, from the eye: down and to the side, as shares of the eye height. As the Docent's own sit at
+   * the eye height worlds stand people at (0.36 m down and 0.28 m out of 1.6), so that the reach read is the arm its
+   * Docent needs: measured from the shoulders of a person it would be wider, and a Docent's hand held all the way
+   * out fell short of the visitor's (the trial, 2026-11-30: 7 to 13 cm).
+   */
+  shoulderDown: 0.23,
+  shoulderOut: 0.17,
+  /** From where the hand is held back to the wrist, in metres: none, as the Docent puts its wrist where the hand is held. */
+  wrist: 0,
+  /** A change smaller than this is not said, and none oftener than this. */
+  changeMetres: 0.03,
+  changeSeconds: 5
+};
+var sizeSteps = () => {
+  const bins = /* @__PURE__ */ new Map();
+  let count2 = 0;
+  return {
+    add(v) {
+      const b = Math.round(v * 100);
+      bins.set(b, (bins.get(b) ?? 0) + 1);
+      count2++;
+    },
+    remove(v) {
+      const b = Math.round(v * 100);
+      const n = (bins.get(b) ?? 0) - 1;
+      if (n > 0) bins.set(b, n);
+      else bins.delete(b);
+      count2--;
+    },
+    get count() {
+      return count2;
+    },
+    at(share) {
+      if (!count2) return null;
+      const want = Math.ceil(count2 * share);
+      let seen = 0;
+      for (const b of [...bins.keys()].sort((x, y) => x - y)) {
+        seen += bins.get(b);
+        if (seen >= want) return b / 100;
+      }
+      return null;
+    }
+  };
+};
+function createSizeReader(from = null) {
+  const R2 = SIZE_READING;
+  const eyes = sizeSteps();
+  const kept2 = [];
+  const reaches = sizeSteps();
+  let clock = 0;
+  let since = 0;
+  let lastEye = null;
+  let counted = 0;
+  let said = from;
+  let saidAt = -Infinity;
+  const fns = /* @__PURE__ */ new Set();
+  const tilt = (q) => {
+    const [x, y, z, w] = q;
+    const upX = 2 * (x * y - w * z);
+    const upY = 1 - 2 * (x * x + z * z);
+    const upZ = 2 * (y * z + w * x);
+    const deg = (a) => Math.abs(a) * 180 / Math.PI;
+    return { pitch: deg(Math.atan2(upZ, upY)), roll: deg(Math.atan2(upX, upY)) };
+  };
+  const leftOf = (q) => {
+    const [x, y, z, w] = q;
+    const lx = -(1 - 2 * (y * y + z * z));
+    const lz = -(2 * (x * z - w * y));
+    const n = Math.hypot(lx, lz) || 1;
+    return [lx / n, lz / n];
+  };
+  const reading = () => {
+    if (counted < R2.firstSeconds) return null;
+    const standing = eyes.at(R2.eyeAt);
+    if (standing === null) return null;
+    const read = reaches.count >= R2.perSecond * 3 ? reaches.at(R2.reachAt) : null;
+    const reach = Math.max(R2.proportion * standing, read ?? 0);
+    if (read !== null && read > R2.seated * standing) return { eye: Math.round(read / R2.proportion * 100) / 100, reach: Math.round(read * 100) / 100, sitting: true };
+    return { eye: Math.round(standing * 100) / 100, reach: Math.round(reach * 100) / 100, sitting: false };
+  };
+  return {
+    sample(eye, head, turn2, hands, dt) {
+      clock += dt;
+      since += dt;
+      if (since < 1 / R2.perSecond - 1e-6) return;
+      const step = since;
+      since = 0;
+      const { pitch, roll } = tilt(turn2);
+      const rising = lastEye === null ? 0 : Math.abs(eye - lastEye) / step;
+      lastEye = eye;
+      if (Number.isFinite(eye) && eye > 0 && pitch <= R2.pitch && roll <= R2.roll && rising < R2.steady) {
+        eyes.add(eye);
+        kept2.push({ at: clock, eye });
+        counted += step;
+      }
+      while (kept2.length && kept2[0].at < clock - R2.windowSeconds) eyes.remove(kept2.shift().eye);
+      const standing = eyes.at(R2.eyeAt) ?? eye;
+      const [lx, lz] = leftOf(turn2);
+      hands.forEach((hand, i) => {
+        if (!hand) return;
+        const side = i === 0 ? 1 : -1;
+        const shoulder = [head[0] + lx * side * R2.shoulderOut * standing, head[1] - R2.shoulderDown * standing, head[2] + lz * side * R2.shoulderOut * standing];
+        const d = Math.hypot(hand[0] - shoulder[0], hand[1] - shoulder[1], hand[2] - shoulder[2]) - R2.wrist;
+        if (d > 0.1 && d < 1.2) reaches.add(d);
+      });
+      const now = reading();
+      if (!now) return;
+      const differs = !said || Math.abs(now.eye - said.eye) > R2.changeMetres || Math.abs(now.reach - said.reach) > R2.changeMetres || now.sitting !== said.sitting;
+      if (!differs || clock - saidAt < R2.changeSeconds) return;
+      said = now;
+      saidAt = clock;
+      for (const fn of [...fns]) fn(now);
+    },
+    get size() {
+      return said;
+    },
+    onChange(fn) {
+      fns.add(fn);
+      return () => void fns.delete(fn);
+    }
+  };
+}
+
 // packages/sdk/src/look-models.ts
-import { AVATAR_KIND, decodeNaddr, DEFAULT_RELAYS as DEFAULT_RELAYS6, glbJson, LOOK_BUDGET, LOOK_MODELS_AT_ONCE, LOOK_NOTE_LIMIT, verifyEvent as verifyEvent6, lookFacing, readGlb as readGlb3, withoutRequired } from "@nswp/core";
+import { AVATAR_KIND, decodeNaddr, DEFAULT_RELAYS as DEFAULT_RELAYS6, glbJson, LOOK_BUDGET, LOOK_MODELS_AT_ONCE, LOOK_NOTE_LIMIT, verifyEvent as verifyEvent7, lookFacing, readGlb as readGlb3, withoutRequired } from "@nswp/core";
 import * as THREE15 from "three";
 import { GLTFLoader as GLTFLoader3 } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
@@ -8123,7 +8668,7 @@ async function ownLookNote(opts = {}) {
   if (at.kind !== AVATAR_KIND || at.pubkey !== author) return null;
   const relays = [.../* @__PURE__ */ new Set([...(at.relays ?? []).filter((r) => r.startsWith("wss://")).slice(0, 3), ...opts.relays ?? DEFAULT_RELAYS6])];
   const got = await askOwn({ kinds: [AVATAR_KIND], authors: [author], "#d": [at.identifier], limit: 4 }, author, { usual: relays, mine: { kept: null }, ...opts.query ? { query: opts.query } : {}, timeoutMs: 4e3, ...opts.now ? { now: opts.now } : {} }).catch(() => null);
-  const newest = (got?.events ?? []).filter((e) => e.kind === AVATAR_KIND && e.pubkey === author && verifyEvent6(e) && e.tags.some((t) => t[0] === "d" && t[1] === at.identifier)).sort((a, b) => b.created_at - a.created_at)[0];
+  const newest = (got?.events ?? []).filter((e) => e.kind === AVATAR_KIND && e.pubkey === author && verifyEvent7(e) && e.tags.some((t) => t[0] === "d" && t[1] === at.identifier)).sort((a, b) => b.created_at - a.created_at)[0];
   return newest && JSON.stringify(newest).length <= LOOK_NOTE_LIMIT ? newest : null;
 }
 function worldDrawsModels(world) {
@@ -8148,6 +8693,7 @@ function chooseLooks(people, world, shows, most = LOOK_MODELS_AT_ONCE) {
 // packages/sdk/src/presence.ts
 import { LOOK_HEIGHT, lookHeight, markGrid as markGrid3 } from "@nswp/core";
 var ARRIVING_SECONDS = 6;
+var SIZE_EASE_AFTER_MS = 2e3;
 var STANDING_EYES = 1.6;
 function markSprite(mark) {
   const canvas = document.createElement("canvas");
@@ -8545,6 +9091,7 @@ function createPresence(d) {
       material.transparent = true;
       return { material, opacity };
     });
+    if (isDocent(figure) && a.member.size) figure.setSize(a.member.size);
     if (a.worn) putOnHat(a);
   };
   const wantsDocent = () => (d.figure ?? "docent") === "docent" && !d.figureStyle?.material && worldLooks()?.dress !== "own";
@@ -8738,7 +9285,7 @@ function createPresence(d) {
     const label = textSprite(member.name, labelColor, 0.5);
     label.position.set(0, 0.42, 0);
     d.scene.add(root);
-    const a = { member, root, label, target: null, placed: false };
+    const a = { member, root, label, target: null, placed: false, madeAt: performance.now() };
     dress(a, member.look);
     showPicture(a);
     if (member.wearing) void showWorn(a, member.wearing);
@@ -8875,6 +9422,40 @@ function createPresence(d) {
     o.getWorldQuaternion(q);
     return { position: [v.x, v.y, v.z], quaternion: [q.x, q.y, q.z, q.w] };
   };
+  drawnAtOwnSize();
+  let sizeReader = null;
+  let sizeToldRoom = null;
+  const saySize = (size) => {
+    sizeToldRoom = size;
+    session?.setSize(size);
+  };
+  const sizeHead = new THREE16.Vector3();
+  const sizeTurn = new THREE16.Quaternion();
+  const sizeFloor = new THREE16.Vector3();
+  const tendSize = (dt) => {
+    if (!d.renderer.xr.isPresenting || !drawnAtOwnSize()) {
+      sizeReader = null;
+      if (sizeToldRoom) saySize(null);
+      return;
+    }
+    if (!sizeReader) {
+      const reader = sizeReader = createSizeReader(keptSize());
+      reader.onChange((size) => {
+        if (sizeReader !== reader) return;
+        keepSize(size);
+        saySize(size);
+      });
+      if (reader.size) saySize(reader.size);
+    }
+    d.camera.getWorldPosition(sizeHead);
+    d.camera.getWorldQuaternion(sizeTurn);
+    d.rig.getWorldPosition(sizeFloor);
+    const sizeHand = (c) => c?.visible ? c.getWorldPosition(v).toArray() : null;
+    sizeReader.sample(sizeHead.y - sizeFloor.y, sizeHead.toArray(), sizeTurn.toArray(), [sizeHand(d.controllers[0]), sizeHand(d.controllers[1])], dt);
+  };
+  onOwnSizeChange(() => {
+    if (!drawnAtOwnSize() && sizeToldRoom) saySize(null);
+  });
   const ownPose = () => {
     const pose = { head: worldTransform(d.camera) };
     if (d.renderer.xr.isPresenting) {
@@ -8972,6 +9553,12 @@ function createPresence(d) {
       changed();
     });
     if (myHat) s.setWearing(myHat.item, myHat.tints);
+    s.on("size", (m, size) => {
+      const a = avatars.get(m.pubkey);
+      if (a && isDocent(a.figure)) a.figure.setSize(size, { ease: performance.now() - (a.madeAt ?? 0) > SIZE_EASE_AFTER_MS });
+      changed();
+    });
+    if (sizeToldRoom) s.setSize(sizeToldRoom);
     s.on("play", (m, said) => said.startsWith("tint:") ? heardTints(avatars.get(m.pubkey), said) : play?.heard(m.pubkey, said));
     sayTints();
     s.on("look", (m, look2) => {
@@ -9240,8 +9827,13 @@ function createPresence(d) {
         ...pictures && me?.banner ? { banner: me.banner } : {},
         ...me?.face ? { face: me.face } : {},
         // Their hat, as the others see it: a copy for the picture, its own clip at rest.
-        ...hat ? { wearing: hat.item, hat: () => hat.model.clone(true) } : {}
+        ...hat ? { wearing: hat.item, hat: () => hat.model.clone(true) } : {},
+        // Their size, as the others see it.
+        ...sizeToldRoom ? { size: sizeToldRoom } : {}
       };
+    },
+    get sizeRead() {
+      return sizeReader?.size ?? null;
     },
     selfLook() {
       if (session) return session.self.look;
@@ -9403,6 +9995,7 @@ function createPresence(d) {
       tendArrival();
       tendMusic(dt);
       placeMine(dt);
+      tendSize(dt);
       const k = 1 - Math.exp(-dt * 14);
       d.camera.getWorldPosition(v);
       const docents = [];
@@ -9484,6 +10077,9 @@ function createPresence(d) {
           // What they say they wear, and whether a hat is drawn on their head: for tests.
           wearing: a.wornSaid?.item || null,
           hatDrawn: !!a.worn && isDocent(a.figure) && a.figure.worn === a.worn.model && a.worn.model.visible,
+          // The size they said, and the size their Docent is drawn at now (eased toward it): for tests.
+          size: a.member.size ?? null,
+          drawnSize: isDocent(a.figure) ? a.figure.size : null,
           wearTints: a.wornSaid?.tints ?? null,
           // The colours its tinted parts are drawn in, by slot.
           hatColours: a.worn ? hatColours(a.worn.model) : null,
@@ -9512,7 +10108,7 @@ function createPresence(d) {
 
 // packages/sdk/src/room-controls.ts
 import * as THREE17 from "three";
-import { emojiOnly as emojiOnly3, cleanLightningAddress, DEFAULT_RELAYS as DEFAULT_RELAYS8, guestName, DELETION_KIND, encodeNpub as encodeNpub3, shortNpub as shortNpub6, verifyEvent as verifyEvent7 } from "@nswp/core";
+import { emojiOnly as emojiOnly3, cleanLightningAddress, DEFAULT_RELAYS as DEFAULT_RELAYS8, guestName, DELETION_KIND, encodeNpub as encodeNpub3, shortNpub as shortNpub6, verifyEvent as verifyEvent8 } from "@nswp/core";
 
 // packages/sdk/src/messages.ts
 import { DEFAULT_RELAYS as DEFAULT_RELAYS7, isHex64 as isHex645, looksLikeWrap as looksLikeWrap2, MESSAGE_RELAYS_KIND, publishEvent as publishEvent4, queryRelays as queryRelays6, readMessageRelays, readRelayList, RELAY_LIST_KIND, WRAP_KIND, wrapSeal, writtenWith } from "@nswp/core";
@@ -10132,6 +10728,7 @@ function addRoomControls(controls, presence, opts = {}) {
     controls.signal("show:people");
   });
   controls.add(picturesSwitch(controls));
+  controls.add(...sizeSwitch(controls));
   if (presence.drawsModels())
     controls.add(modelsSwitch(controls));
   controls.add({
@@ -10435,7 +11032,7 @@ function addRoomControls(controls, presence, opts = {}) {
   let wantsFeed = false;
   const postNote = async (words) => {
     const signed = await notes.sign({ kind: 1, content: words, tags: [] }).catch(() => null);
-    const note = signed && verifyEvent7(signed) && signed.kind === 1 && signed.content === words ? signed : null;
+    const note = signed && verifyEvent8(signed) && signed.kind === 1 && signed.content === words ? signed : null;
     if (!note) return { ok: false, said: refusedWords("That wasn't sent: your sign-in said no.") };
     const to = await sendWell(note, { own: await ownRelays(note.pubkey), usual: usualRelays() }).catch(() => null);
     const kept3 = to?.took ?? 0;
@@ -10459,7 +11056,7 @@ function addRoomControls(controls, presence, opts = {}) {
     );
     const signed = await asked;
     const names = signed ? signed.tags.filter((t) => t[0] === "e" || t[0] === "a") : [];
-    const note = signed && verifyEvent7(signed) && signed.kind === DELETION_KIND && (!key || signed.pubkey === key) && names.length === 1 && names[0][1] === id ? signed : null;
+    const note = signed && verifyEvent8(signed) && signed.kind === DELETION_KIND && (!key || signed.pubkey === key) && names.length === 1 && names[0][1] === id ? signed : null;
     if (!note) return { ok: false, said: refusedWords(`Not deleted: ${host} didn't sign it. Either you said no there, or it can't do this yet.`) };
     const to = await sendWell(note, { own: await ownRelays(note.pubkey), usual: usualRelays() }).catch(() => null);
     const kept3 = to?.took ?? 0;
@@ -13346,7 +13943,7 @@ function addScoreControls(controls, opts) {
 }
 
 // packages/sdk/src/bag.ts
-import { BAG_KIND, BAG_LIMITS, bagIn, bagTints, changeBag, tintBag, DEFAULT_RELAYS as DEFAULT_RELAYS10, itemCoordinate as itemCoordinate3, newestBag, publishEvent as publishEvent6, queryRelays as queryRelays8, RELAY_PICK, SITE_MARKS, verifyEvent as verifyEvent8 } from "@nswp/core";
+import { BAG_KIND, BAG_LIMITS, bagIn, bagTints, changeBag, tintBag, DEFAULT_RELAYS as DEFAULT_RELAYS10, itemCoordinate as itemCoordinate3, newestBag, publishEvent as publishEvent6, queryRelays as queryRelays8, RELAY_PICK, SITE_MARKS, verifyEvent as verifyEvent9 } from "@nswp/core";
 var FRESH_MS4 = 6e4;
 function createBag(opts) {
   const now = opts.now ?? (() => Date.now());
@@ -13369,7 +13966,7 @@ function createBag(opts) {
   const readKept = (who) => {
     try {
       const kept2 = JSON.parse(store?.getItem(keyFor(who)) ?? "null");
-      return verifyEvent8(kept2) && kept2.kind === BAG_KIND && kept2.pubkey === who ? kept2 : null;
+      return verifyEvent9(kept2) && kept2.kind === BAG_KIND && kept2.pubkey === who ? kept2 : null;
     } catch {
       return null;
     }
@@ -13401,7 +13998,7 @@ function createBag(opts) {
   const look = async (who) => {
     const kept2 = readKept(who);
     const onNewer = (later) => {
-      const newer = newestBag(later.events.filter((e) => verifyEvent8(e)), who);
+      const newer = newestBag(later.events.filter((e) => verifyEvent9(e)), who);
       if (!newer || !known || known.who !== who || known.bag && newer.created_at <= known.bag.created_at) return;
       keep2(newer);
       known = { ...known, bag: newer, answered: true };
@@ -13415,7 +14012,7 @@ function createBag(opts) {
     const got = await askOwn({ kinds: [BAG_KIND], authors: [who], limit: 4 }, who, { usual: usual(), mine: { kept: kept2 }, query, publish, timeoutMs: 4e3, now, onNewer, onWave }).catch(() => null).finally(() => progress = null);
     const answered = !!got && got.state !== "unreached";
     const own = got?.own ?? [];
-    const found = newestBag((got?.events ?? []).filter((e) => verifyEvent8(e)), who);
+    const found = newestBag((got?.events ?? []).filter((e) => verifyEvent9(e)), who);
     const bag = found && kept2 ? kept2.created_at > found.created_at ? kept2 : found : found ?? kept2;
     if (kept2 && bag === kept2 && (unsent(who) === kept2.id || answered && (!found || found.id !== kept2.id)))
       void sendWell(kept2, { own, usual: usual(), publish, query, now }).then((sent2) => markSent(kept2, sent2.took)).catch(() => null);
@@ -13462,7 +14059,7 @@ function createBag(opts) {
     if (adding === has) return { ok: true, why: "already", said: adding ? `${it} is already in your bag.` : `${it} isn't in your bag.` };
     const made2 = changeBag(at.bag, { ...adding ? { add: item } : { remove: item }, now: now() / 1e3, fromNothing: at.bag === null });
     const signed = made2 ? await opts.hand.sign(made2).catch(() => null) : null;
-    const same = signed && verifyEvent8(signed) && signed.pubkey === who && signed.kind === BAG_KIND && JSON.stringify(signed.tags.filter((t) => !SITE_MARKS.includes(t[0] ?? ""))) === JSON.stringify(made2.tags);
+    const same = signed && verifyEvent9(signed) && signed.pubkey === who && signed.kind === BAG_KIND && JSON.stringify(signed.tags.filter((t) => !SITE_MARKS.includes(t[0] ?? ""))) === JSON.stringify(made2.tags);
     if (!signed || !same) return { ok: false, why: "refused", said: signed ? "It couldn't be signed. Your bag is as it was." : refusedWords("It couldn't be signed. Your bag is as it was.") };
     keep2(signed);
     known = { who, bag: signed, answered: true, own: at.own, at: now() };
@@ -13492,7 +14089,7 @@ function createBag(opts) {
     if (!made2) return { ok: false, why: "refused", said: "There was nothing to put in your bag." };
     made2 = { ...made2, created_at: Math.floor(now() / 1e3) };
     const signed = await opts.hand.sign(made2).catch(() => null);
-    const same = signed && verifyEvent8(signed) && signed.pubkey === who && signed.kind === BAG_KIND && JSON.stringify(signed.tags.filter((t) => !SITE_MARKS.includes(t[0] ?? ""))) === JSON.stringify(made2.tags);
+    const same = signed && verifyEvent9(signed) && signed.pubkey === who && signed.kind === BAG_KIND && JSON.stringify(signed.tags.filter((t) => !SITE_MARKS.includes(t[0] ?? ""))) === JSON.stringify(made2.tags);
     if (!signed || !same) return { ok: false, why: "refused", said: signed ? "It couldn't be signed. No bag was started." : refusedWords("It couldn't be signed. No bag was started.") };
     keep2(signed);
     known = { who, bag: signed, answered: true, own: at.own, at: now() };
@@ -13520,7 +14117,7 @@ function createBag(opts) {
     const at = known && known.who === who ? known : null;
     const made2 = at?.bag ? tintBag(at.bag, { item, tints: keptTints()[item] ?? {}, now: now() / 1e3 }) : null;
     const signed = made2 ? await opts.hand.sign(made2).catch(() => null) : null;
-    const same = signed && verifyEvent8(signed) && signed.pubkey === who && signed.kind === BAG_KIND && JSON.stringify(signed.tags.filter((t) => !SITE_MARKS.includes(t[0] ?? ""))) === JSON.stringify(made2.tags);
+    const same = signed && verifyEvent9(signed) && signed.pubkey === who && signed.kind === BAG_KIND && JSON.stringify(signed.tags.filter((t) => !SITE_MARKS.includes(t[0] ?? ""))) === JSON.stringify(made2.tags);
     if (!signed || !same) return;
     keep2(signed);
     known = { who, bag: signed, answered: true, own: at?.own ?? [], at: now() };
@@ -13574,7 +14171,124 @@ function createBag(opts) {
 }
 
 // packages/sdk/src/bagging.ts
-import { canBeWorn as canBeWorn4, cleanSettings, decodeNaddr as decodeNaddr2, ITEM_KIND as ITEM_KIND2, itemCoordinate as itemCoordinate4, PINNED_ITEMS_MOST, TINT_PALETTE } from "@nswp/core";
+import { canBeWorn as canBeWorn4, cleanSettings, decodeNaddr as decodeNaddr2, ITEM_KIND as ITEM_KIND3, itemCoordinate as itemCoordinate4, PINNED_ITEMS_MOST, TINT_PALETTE } from "@nswp/core";
+
+// packages/sdk/src/kept-stills.ts
+var KEPT_STILL_GRACE_MS = 1500;
+var KEPT_THUMB_MS = 2e4;
+var KEPT_STILL_WRITE_MS = 300;
+var keptStillIdle = (fn) => {
+  const g = globalThis;
+  if (g.requestIdleCallback) g.requestIdleCallback(fn, { timeout: KEPT_STILL_WRITE_MS });
+  else setTimeout(fn, KEPT_STILL_WRITE_MS);
+};
+var keptStillDecode = (size) => async (picture) => {
+  if (typeof document === "undefined" || typeof createImageBitmap === "undefined") return null;
+  try {
+    const bitmap = await createImageBitmap(picture);
+    const canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    const scale = Math.min(size / bitmap.width, size / bitmap.height);
+    const w = bitmap.width * scale;
+    const h = bitmap.height * scale;
+    canvas.getContext("2d")?.drawImage(bitmap, (size - w) / 2, (size - h) / 2, w, h);
+    bitmap.close();
+    return canvas;
+  } catch {
+    return null;
+  }
+};
+var keptStillEncode = (still) => new Promise((done) => {
+  try {
+    still.toBlob((blob) => done(blob), "image/webp", 0.9);
+  } catch {
+    done(null);
+  }
+});
+function keptStills(inner, o = {}) {
+  const keep2 = o.keep === void 0 ? pageItemKeep() : o.keep;
+  const grace = o.graceMs ?? KEPT_STILL_GRACE_MS;
+  const now = () => typeof performance === "undefined" ? Date.now() : performance.now();
+  const idle = o.idle ?? keptStillIdle;
+  const decode = o.decode ?? keptStillDecode(o.size ?? 256);
+  const encode = o.encode ?? keptStillEncode;
+  const watchers2 = /* @__PURE__ */ new Set();
+  const tell = () => {
+    for (const fn of [...watchers2]) fn();
+  };
+  const kept2 = /* @__PURE__ */ new Map();
+  const looking = /* @__PURE__ */ new Map();
+  const keeping = /* @__PURE__ */ new Set();
+  const thumbs = /* @__PURE__ */ new Map();
+  const thumbSince = /* @__PURE__ */ new Map();
+  const thumbMs = o.thumbMs ?? KEPT_THUMB_MS;
+  const keyOf = (item, tints) => `${item.model.sha256}|${Object.entries(tints ?? {}).sort(([a], [b]) => a < b ? -1 : 1).map(([slot, color]) => `${slot}=${color}`).join(",")}`;
+  const thumbOf = (item, tints, key) => {
+    const named = item.thumb;
+    if (!named || !o.thumb) return null;
+    if (o.refused?.(item) || inner.gaveUp?.(item, tints)) return null;
+    let since = thumbSince.get(key);
+    if (since === void 0) {
+      thumbSince.set(key, since = now());
+      setTimeout(tell, thumbMs + 1);
+    }
+    if (now() - since > thumbMs) return null;
+    if (thumbs.has(named.sha256)) return thumbs.get(named.sha256) ?? null;
+    thumbs.set(named.sha256, null);
+    void o.thumb(item).then((bytes) => bytes ? decode(new Blob([bytes])) : null).then((canvas) => {
+      if (!canvas) return;
+      thumbs.set(named.sha256, canvas);
+      tell();
+    }).catch(() => {
+    });
+    return null;
+  };
+  const keepDrawn = (key, item, tints, picture) => {
+    if (!keep2 || keeping.has(key)) return;
+    keeping.add(key);
+    kept2.set(key, picture);
+    idle(
+      () => void encode(picture).then((blob) => blob ? keep2.keepStill(item.model.sha256, tints ?? {}, blob) : void 0).catch(() => {
+      })
+    );
+  };
+  const still = (item, tints) => {
+    if (!showsItems()) return null;
+    const key = keyOf(item, tints);
+    const had = kept2.get(key);
+    if (had) return had;
+    if (keep2 && had === void 0 && keep2.mayHaveStills() && !(looking.has(key) && now() - looking.get(key) > grace)) {
+      if (!looking.has(key)) {
+        looking.set(key, now());
+        if (grace > 0) setTimeout(() => looking.has(key) && tell(), grace + 1);
+        void keep2.still(item.model.sha256, tints ?? {}).then((blob) => blob ? decode(blob) : null).catch(() => null).then((canvas) => {
+          looking.delete(key);
+          if (kept2.get(key)) return;
+          kept2.set(key, canvas);
+          if (canvas || !keeping.has(key)) tell();
+        });
+      }
+      return thumbOf(item, tints, key);
+    }
+    const drawn2 = inner.still(item, tints);
+    if (drawn2) {
+      keepDrawn(key, item, tints, drawn2);
+      return drawn2;
+    }
+    return thumbOf(item, tints, key);
+  };
+  return {
+    still,
+    // The chosen thing turns, drawn from its model; until it can be, it is shown still, as kept.
+    turning: (item, tints, moving) => showsItems() ? inner.turning(item, tints, moving) ?? still(item, tints) : null,
+    onChange(fn) {
+      watchers2.add(fn);
+      inner.onChange(fn);
+    }
+  };
+}
+
+// packages/sdk/src/bagging.ts
 var HELD_KEY = "nswp:holding";
 function keptHolding() {
   try {
@@ -13629,7 +14343,7 @@ function itemIn(text) {
   if (!address) return "";
   try {
     const to = decodeNaddr2(address);
-    return to.kind === ITEM_KIND2 ? itemCoordinate4(`${ITEM_KIND2}:${to.pubkey}:${to.identifier}`) : "";
+    return to.kind === ITEM_KIND3 ? itemCoordinate4(`${ITEM_KIND3}:${to.pubkey}:${to.identifier}`) : "";
   } catch {
     return "";
   }
@@ -13645,7 +14359,7 @@ function addBagControls(controls, opts) {
   let asking = "";
   let taking = "";
   const say = (text) => controls.say(text);
-  const previews = opts.previews ?? null;
+  const previews = opts.previews ? keptStills(opts.previews, { ...opts.keep !== void 0 ? { keep: opts.keep } : {}, ...items.thumb ? { thumb: (item) => items.thumb(item) } : {}, ...items.elsewhere ? { refused: (item) => items.elsewhere({ model: item.model, script: null }) } : {} }) : null;
   const still = (item) => () => {
     const described = items.known(item);
     return described && previews && showsItems() ? previews.still(described, bag.tints(item)) : null;
@@ -14125,6 +14839,7 @@ function addBagControls(controls, opts) {
   };
   bag.onChange(soon2);
   onItemsChange(soon2);
+  items.onChange?.(() => soon2());
   previews?.onChange(soon2);
   const notInBag = (item) => {
     const has = opts.me() ? bag.items() : null;
@@ -14331,7 +15046,9 @@ function createItemPreviews(o) {
     },
     onChange(fn) {
       watchers2.add(fn);
-    }
+    },
+    // Tried five times, a while apart, and never drawn.
+    gaveUp: (item, tints) => (tries.get(keyOf(item, tints)) ?? 0) > 5
   };
 }
 
@@ -15196,6 +15913,7 @@ async function takeSelfie(renderer, scene, head, look, opts = {}) {
     const me = opts.docent;
     const hat = me.hat?.() ?? null;
     if (hat) docent.wear(hat, { still: () => true });
+    if (me.size) docent.setSize(me.size);
     for (let i = 0; i < 3; i++) docent.step(1 / 60, 0);
     const [face, banner] = await Promise.all([me.picture ? loadPictureDots(me.picture, 24, 24) : null, me.banner ? loadPictureDots(me.banner, 36, 24) : null]);
     docent.setFace((me.face ? emojiDots(me.face) : null) ?? face);

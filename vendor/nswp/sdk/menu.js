@@ -1,8 +1,13 @@
 import {
+  OWN_SIZE_TOLD,
   addSoundControls,
   createSounds,
-  download
-} from "./shared-Q5CD3HVD.js";
+  download,
+  drawnAtOwnSize,
+  keptSize,
+  setDrawnAtOwnSize,
+  sizeSwitch
+} from "./shared-3TYMYWOX.js";
 import {
   mountMenu,
   portHere,
@@ -605,6 +610,7 @@ function signInRows(below, opts) {
   ];
 }
 export {
+  OWN_SIZE_TOLD,
   VISITOR_SWITCHES,
   addDeskControls,
   addSoundControls,
@@ -615,14 +621,18 @@ export {
   createSounds,
   currentSettings,
   deskMovingSwitch,
+  drawnAtOwnSize,
   fullscreenAction,
   helpWords,
+  keptSize,
   mergeView,
   modelsSwitch,
   mountMenu,
   picturesSwitch,
   portBelow,
   portHere,
+  setDrawnAtOwnSize,
   signInRows,
+  sizeSwitch,
   watchEscape
 };
