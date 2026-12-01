@@ -7,6 +7,8 @@ import {
   DOOR_SPACING,
   FROM_YOUR_PHONE,
   GATE_TIMES,
+  HELD_CLOSED,
+  HELD_ONE_HAND,
   INTENSE_COMFORT,
   ITEM_BUDGET,
   JUMP_GRAVITY,
@@ -70,7 +72,9 @@ import {
   figureAction,
   fitToSize,
   freshAction,
+  heldBox,
   hereAs,
+  howHeld,
   identityAction,
   identityHost,
   identitySection,
@@ -115,7 +119,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-E7UI34TX.js";
+} from "./shared-HQHZBT2K.js";
 import "./shared-7DYKFTFP.js";
 import {
   addDoorControls,
@@ -228,6 +232,8 @@ export {
   FOV_STEPS,
   FROM_YOUR_PHONE,
   GATE_TIMES,
+  HELD_CLOSED,
+  HELD_ONE_HAND,
   INTENSE_COMFORT,
   ITEM_BUDGET,
   JUMP_GRAVITY,
@@ -332,8 +338,10 @@ export {
   foundRelays,
   freshAction,
   fullscreenWaiting,
+  heldBox,
   heldKey,
   hereAs,
+  howHeld,
   identityAction,
   identityHost,
   identitySection,
