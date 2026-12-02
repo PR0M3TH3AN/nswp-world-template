@@ -11,7 +11,7 @@ import {
   room,
   setFilesAnywhere,
   sha256
-} from "./shared-UY2A5J65.js";
+} from "./shared-2HYBSUQF.js";
 import {
   guestHere,
   offerSignIn,
@@ -46,17 +46,17 @@ import {
   saveFile,
   setKeptElsewhere,
   sizeSwitch
-} from "./shared-3TYMYWOX.js";
+} from "./shared-MCQKALHD.js";
 import {
   ICONS,
   MARK,
   SHEET_LOOK,
   paintMark
-} from "./shared-IVUVWAQ5.js";
+} from "./shared-Z37OFDIX.js";
 import {
   fullscreenAction,
   holdFullscreen
-} from "./shared-N3XJFG6I.js";
+} from "./shared-BTGK6SC7.js";
 import {
   RUN,
   addDeskControls,
@@ -70,7 +70,7 @@ import {
   setAimScale,
   showsModels,
   watchFov
-} from "./shared-HDZW2R4D.js";
+} from "./shared-TIBJYWHN.js";
 import {
   FEED_LIMITS,
   createHeldButton,
@@ -84,7 +84,7 @@ import {
   showsChat,
   showsPictures,
   wrapWords
-} from "./shared-C7OWCKOX.js";
+} from "./shared-BXKSC3NA.js";
 import {
   arrivedSettings,
   askClientForSignIn,
@@ -99,7 +99,7 @@ import {
   savesWait,
   screenNotHere,
   sent
-} from "./shared-63CXWW4C.js";
+} from "./shared-EVOC7FRT.js";
 import {
   LiveKeys,
   TextEntry,
@@ -2765,8 +2765,9 @@ function createSaves(opts = {}) {
 }
 
 // packages/sdk/src/signer.ts
-import { checkDestination, isListSubject, isOwnerListAsked as isOwnerListAsked2, isAchievementAsked, cleanFileBytes, cleanFileName, cleanFileType, cleanInvoice, cleanListing as cleanListing2, cleanMessage, cleanTip, readReceipt as readReceipt2, fileUrlNames, cleanMore, cleanWalletUri, PROPOSE_KINDS, provesPayment, cleanOrigin, cleanSlot as cleanSlot2, fitsInSave as fitsInSave2, isFollowAsked as isFollowAsked2, isHex64 as isHex644, isReachAsked, isScoreAsked, isSealAsked, looksLikeWrap, isWhatWasAsked, looksLikeSave, readSignerReply, signerAddresses, signerAt, signerMessage, toLocal, verifyEvent as verifyEvent4, verifyRoomPass, WORLD_TAG } from "@nswp/core";
+import { checkDestination, isBagAdded, itemCoordinate, isListSubject, isOwnerListAsked as isOwnerListAsked2, isAchievementAsked, cleanFileBytes, cleanFileName, cleanFileType, cleanInvoice, cleanListing as cleanListing2, cleanMessage, cleanTip, readReceipt as readReceipt2, fileUrlNames, cleanMore, cleanWalletUri, PROPOSE_KINDS, provesPayment, cleanOrigin, cleanSlot as cleanSlot2, fitsInSave as fitsInSave2, isFollowAsked as isFollowAsked2, isHex64 as isHex644, isReachAsked, isScoreAsked, isSealAsked, looksLikeWrap, isWhatWasAsked, looksLikeSave, readSignerReply, signerAddresses, signerAt, signerMessage, toLocal, verifyEvent as verifyEvent4, verifyRoomPass, WORLD_TAG } from "@nswp/core";
 import { VR_CONFIRM as VR_CONFIRM2, VR_TOKEN } from "@nswp/core";
+var BAG_ADD_WAIT_MS = 2e4;
 var NONE = {
   state: "none",
   pubkey: null,
@@ -2827,6 +2828,7 @@ var NONE = {
   reach: async () => null,
   score: async () => null,
   achieve: async () => null,
+  bagAdd: async () => ({ refused: null }),
   onChange: () => () => {
   },
   whenAnswered: async () => {
@@ -2852,11 +2854,11 @@ function createWorldSigner(opts) {
   const watchers2 = /* @__PURE__ */ new Set();
   const pending = /* @__PURE__ */ new Map();
   const kept2 = /* @__PURE__ */ new Map();
-  const askAbout = (request, read) => new Promise((done) => {
+  const askAbout = (request, read, ms = 8e3) => new Promise((done) => {
     const timer = setTimeout(() => {
       kept2.delete(request.id);
       done(null);
-    }, 8e3);
+    }, ms);
     kept2.set(request.id, { answer: (reply) => done(reply ? read(reply) : null), timer });
     tell(request);
   });
@@ -3025,7 +3027,7 @@ function createWorldSigner(opts) {
       kept2.delete(reply.id);
       clearTimeout(question.timer);
       if (reply.t === "refused") heard(reply.words);
-      return question.answer(reply.t === "refused" ? null : reply);
+      return question.answer(reply.t === "refused" && !reply.why ? null : reply);
     }
     const waiting2 = pending.get(reply.id);
     if (!waiting2) return;
@@ -3382,6 +3384,15 @@ function createWorldSigner(opts) {
       if (state !== "unlocked" || !frame) return Promise.resolve(null);
       const more2 = { ...said.title ? { title: said.title } : {}, ...said.format === "time" ? { format: "time" } : {} };
       return askAbout({ t: "score", id: `c${++n}`, world, board, score, ...more2 }, (reply) => reply.t === "signed" && isScoreAsked(reply.event, { pubkey, world, board, score, ...more2, origin: location.origin }) ? reply.event : null);
+    },
+    bagAdd(item, bag) {
+      const asked = itemCoordinate(item);
+      if (state !== "unlocked" || !frame || !asked || !(guest === true || more.includes("items"))) return Promise.resolve({ refused: null });
+      return askAbout(
+        { t: "bagAdd", id: `ba${++n}`, item: asked, ...bag ? { bag } : {} },
+        (reply) => reply.t === "bagAdded" ? isBagAdded(reply.event, { pubkey, item: asked }) ? { event: reply.event, had: reply.had === true } : { refused: null } : reply.t === "refused" ? { refused: reply.why ?? null } : null,
+        BAG_ADD_WAIT_MS
+      ).then((got) => got ?? { refused: null });
     },
     achieve(world, achievement, title) {
       if (state !== "unlocked" || !frame) return Promise.resolve(null);
@@ -5378,7 +5389,7 @@ function createOwnGrips(o) {
 
 // packages/sdk/src/presence.ts
 import * as THREE20 from "three";
-import { bubbleSeconds, canBeWorn as canBeWorn3, emojiOnly as emojiOnly2, FACE_EMOJI_MS, buildTints, cleanItemsRule as cleanItemsRule3, cleanTints, ENTRY_CLEAR, itemCoordinate as itemCoordinate2, parseTints, pickEntryPlace, decodeLook, spawnOffset } from "@nswp/core";
+import { bubbleSeconds, canBeWorn as canBeWorn3, emojiOnly as emojiOnly2, FACE_EMOJI_MS, buildTints, cleanItemsRule as cleanItemsRule3, cleanTints, ENTRY_CLEAR, itemCoordinate as itemCoordinate3, parseTints, pickEntryPlace, decodeLook, spawnOffset } from "@nswp/core";
 
 // packages/sdk/src/figure.ts
 import * as THREE9 from "three";
@@ -7630,7 +7641,7 @@ import * as THREE17 from "three";
 import { GLTFLoader as GLTFLoader3 } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 // packages/sdk/src/item-store.ts
-import { DEFAULT_RELAYS as DEFAULT_RELAYS5, ITEM_KIND as ITEM_KIND2, itemCoordinate, MODEL_BUDGET, parseItem as parseItem2, queryRelays as queryRelays4, readGlb, SCRIPT_LIMITS, verifyEvent as verifyEvent6 } from "@nswp/core";
+import { DEFAULT_RELAYS as DEFAULT_RELAYS5, ITEM_KIND as ITEM_KIND2, itemCoordinate as itemCoordinate2, MODEL_BUDGET, parseItem as parseItem2, queryRelays as queryRelays4, readGlb, SCRIPT_LIMITS, verifyEvent as verifyEvent6 } from "@nswp/core";
 
 // packages/sdk/src/item-keep.ts
 import { ITEM_KIND, parseItem, verifyEvent as verifyEvent5 } from "@nswp/core";
@@ -7938,7 +7949,7 @@ function createItemStore(opts = {}) {
   let self;
   return self = {
     describe(coordinateIn) {
-      const coordinate = itemCoordinate(coordinateIn);
+      const coordinate = itemCoordinate2(coordinateIn);
       if (!coordinate) return Promise.resolve(null);
       let found = described.get(coordinate);
       if (!found) {
@@ -7988,7 +7999,7 @@ function createItemStore(opts = {}) {
       }
       return found;
     },
-    known: (coordinate) => settled.get(itemCoordinate(coordinate)) ?? null,
+    known: (coordinate) => settled.get(itemCoordinate2(coordinate)) ?? null,
     onChange(fn) {
       changes.add(fn);
       return () => void changes.delete(fn);
@@ -10972,7 +10983,7 @@ function createPresence(d) {
     },
     setHolding(itemIn2, tints) {
       const turn2 = async () => {
-        const item = itemCoordinate2(itemIn2);
+        const item = itemCoordinate3(itemIn2);
         const put = () => {
           mine = "";
           letGoOwn();
@@ -11013,7 +11024,7 @@ function createPresence(d) {
     },
     setWearing(itemIn2, tints) {
       const turn2 = async () => {
-        const item = itemCoordinate2(itemIn2);
+        const item = itemCoordinate3(itemIn2);
         if (!item) {
           const had = myHat;
           myHat = null;
@@ -11414,6 +11425,39 @@ function createPresence(d) {
 import * as THREE21 from "three";
 import { emojiOnly as emojiOnly3, cleanLightningAddress, DEFAULT_RELAYS as DEFAULT_RELAYS8, guestName, DELETION_KIND, encodeNpub as encodeNpub3, shortNpub as shortNpub6, verifyEvent as verifyEvent8 } from "@nswp/core";
 
+// packages/sdk/src/signer-ask.ts
+var askers = /* @__PURE__ */ new WeakMap();
+function askWorldSigner(controls, opts) {
+  const made2 = askers.get(controls);
+  if (made2) return made2;
+  const waitingFor = /* @__PURE__ */ new Map();
+  let watchingSigner = false;
+  const askSigner = (what, to, then) => {
+    const signer = worldSigner();
+    if (!watchingSigner) {
+      watchingSigner = true;
+      signer.onChange(() => {
+        for (const [name, was] of [...waitingFor]) {
+          if (!signer.more.includes(name)) continue;
+          waitingFor.delete(name);
+          if (Date.now() - was.at < 3e5) was.then();
+        }
+      });
+    }
+    const where = signer.host ?? "your sign-in address";
+    if (signer.offers && !signer.offers.includes(what)) return `${where} doesn't let a world ${to} yet. It can be done at your home.`;
+    waitingFor.set(what, { then, at: Date.now() });
+    signer.want([...signer.more, what]);
+    const here = signer.panel;
+    const inVr = opts.presenting();
+    const shown2 = outOfVr(controls, () => ({ shown: signer.unlock(), gone: whenScreenGone(here) }), "allow").shown;
+    if (inVr) return `This world needs your say before it can ${to}: once. ${where} asks it outside VR for a moment.`;
+    return shown2 ? here ? `This world needs your say before it can ${to}: once. ${where} is asking, here.` : `This world needs your say before it can ${to}: once, in the window of ${where} that has opened.` : `The window of ${where} couldn't be opened. Allow this site to open windows, and press again.`;
+  };
+  askers.set(controls, askSigner);
+  return askSigner;
+}
+
 // packages/sdk/src/messages.ts
 import { DEFAULT_RELAYS as DEFAULT_RELAYS7, isHex64 as isHex645, looksLikeWrap as looksLikeWrap2, MESSAGE_RELAYS_KIND, publishEvent as publishEvent4, queryRelays as queryRelays6, readMessageRelays, readRelayList, RELAY_LIST_KIND, WRAP_KIND, wrapSeal, writtenWith } from "@nswp/core";
 var MOST2 = 300;
@@ -11799,30 +11843,7 @@ function addRoomControls(controls, presence, opts = {}) {
     const as = s.self.guest ? "" : ` You are here as ${s.self.name}.`;
     return `${presence.roomName ? "Private room" : s.name.startsWith("lobby-") ? `Open room, ${s.name.replace(/^lobby-/, "Lobby ")}` : "Open room"}: ${who}.${thin}${as}${presence.micOn ? " Your microphone is on." : ""}${presence.musicOn ? ` Your music is offered to people near you: ${presence.musicListeners === 0 ? "nobody is hearing it" : presence.musicListeners === 1 ? "1 person is hearing it" : `${presence.musicListeners} people are hearing it`}.` : ""}${presence.screenOn ? ` You are sharing your screen: ${presence.screenViewers === 0 ? "nobody is watching" : presence.screenViewers === 1 ? "1 person is watching" : `${presence.screenViewers} people are watching`}.` : ""}`;
   };
-  const waitingFor = /* @__PURE__ */ new Map();
-  let watchingSigner = false;
-  const askSigner = (what, to, then) => {
-    const signer = worldSigner();
-    if (!watchingSigner) {
-      watchingSigner = true;
-      signer.onChange(() => {
-        for (const [name, was] of [...waitingFor]) {
-          if (!signer.more.includes(name)) continue;
-          waitingFor.delete(name);
-          if (Date.now() - was.at < 3e5) was.then();
-        }
-      });
-    }
-    const where = signer.host ?? "your sign-in address";
-    if (signer.offers && !signer.offers.includes(what)) return `${where} doesn't let a world ${to} yet. It can be done at your home.`;
-    waitingFor.set(what, { then, at: Date.now() });
-    signer.want([...signer.more, what]);
-    const here = signer.panel;
-    const inVr = !!opts.presenting?.();
-    const shown2 = outOfVr(controls, () => ({ shown: signer.unlock(), gone: whenScreenGone(here) }), "allow").shown;
-    if (inVr) return `This world needs your say before it can ${to}: once. ${where} asks it outside VR for a moment.`;
-    return shown2 ? here ? `This world needs your say before it can ${to}: once. ${where} is asking, here.` : `This world needs your say before it can ${to}: once, in the window of ${where} that has opened.` : `The window of ${where} couldn't be opened. Allow this site to open windows, and press again.`;
-  };
+  const askSigner = askWorldSigner(controls, { presenting: () => !!opts.presenting?.() });
   const signedInHere = () => signerNamed() && worldSigner().state === "unlocked" ? worldSigner().pubkey : null;
   const worldFollows = () => ({
     people: worldPeople(),
@@ -15647,8 +15668,14 @@ function addScoreControls(controls, opts) {
 }
 
 // packages/sdk/src/bag.ts
-import { BAG_KIND, BAG_LIMITS, bagIn, bagTints, changeBag, tintBag, DEFAULT_RELAYS as DEFAULT_RELAYS10, itemCoordinate as itemCoordinate3, newestBag, publishEvent as publishEvent6, queryRelays as queryRelays8, RELAY_PICK, SITE_MARKS, verifyEvent as verifyEvent9 } from "@nswp/core";
+import { BAG_KIND, BAG_LIMITS, bagIn, bagTints, changeBag, tintBag, DEFAULT_RELAYS as DEFAULT_RELAYS10, itemCoordinate as itemCoordinate4, newestBag, publishEvent as publishEvent6, queryRelays as queryRelays8, RELAY_PICK, SITE_MARKS, verifyEvent as verifyEvent9 } from "@nswp/core";
 var FRESH_MS4 = 6e4;
+var ADD_REFUSED = {
+  item: "This can't be added.",
+  unread: "Your bag couldn't be read. Try again.",
+  full: "Your bag is full.",
+  slow: "Try again later."
+};
 function createBag(opts) {
   const now = opts.now ?? (() => Date.now());
   const query = opts.query ?? queryRelays8;
@@ -15746,8 +15773,9 @@ function createBag(opts) {
   const change = async (itemIn2, adding, title) => {
     const who = opts.me();
     const it = title || "It";
-    const item = itemCoordinate3(itemIn2);
+    const item = itemCoordinate4(itemIn2);
     if (!who) return { ok: false, why: "signed-out", said: "No bag is kept on this visit: nothing here holds a key of yours." };
+    if (!opts.hand && adding && opts.addOne && (opts.mayAdd?.() ?? true) && item) return addOffered(who, item, it);
     if (!opts.hand) return { ok: false, why: "read-only", said: "Your bag is changed at your home, not from here." };
     if (!item) return { ok: false, why: "refused", said: "That isn't an item." };
     if (!opts.hand.ready()) return { ok: false, why: "not-allowed", said: "This place hasn't been let change your bag." };
@@ -15775,13 +15803,30 @@ function createBag(opts) {
     if (sent2.took < RELAY_PICK.took) return { ok: true, said: `${done} Only ${sent2.took === 1 ? "1 relay has" : `${sent2.took} relays have`} it so far; it is sent again the next time your bag is looked at.` };
     return { ok: true, said: done };
   };
+  const addOffered = async (who, item, it) => {
+    await load().catch(() => null);
+    const found = known && known.who === who ? known.bag : null;
+    const got = await opts.addOne(item, found).catch(() => ({ refused: null }));
+    if ("refused" in got) return { ok: false, why: "refused", said: got.refused ? ADD_REFUSED[got.refused] : "It wasn't put in your bag. Your bag is as it was." };
+    if (got.event.pubkey !== who) return { ok: false, why: "refused", said: "It wasn't put in your bag. Your bag is as it was." };
+    keep2(got.event);
+    known = { who, bag: got.event, answered: true, own: known?.own ?? [], at: now() };
+    changed();
+    if (got.had) return { ok: true, why: "already", said: `${it} is already in your bag.` };
+    const sent2 = await sendWell(got.event, { own: known.own, usual: usual(), publish, query, now }).catch(() => null);
+    markSent(got.event, sent2?.took ?? 0);
+    if (!sent2 || sent2.took === 0) return { ok: false, why: "not-sent", said: "Signed, but no relay took it. It is kept on this device and will be sent again." };
+    const done = `${it} is in your bag. Anyone can see what is in it.`;
+    if (sent2.took < RELAY_PICK.took) return { ok: true, said: `${done} Only ${sent2.took === 1 ? "1 relay has" : `${sent2.took} relays have`} it so far; it is sent again the next time your bag is looked at.` };
+    return { ok: true, said: done };
+  };
   let starting = null;
   const start = async (itemsIn) => {
     const who = opts.me();
     if (!who) return { ok: false, why: "signed-out", said: "No bag is kept on this visit: nothing here holds a key of yours." };
     if (!opts.hand) return { ok: false, why: "read-only", said: "Your bag is changed at your home, not from here." };
     if (!opts.hand.ready()) return { ok: false, why: "not-allowed", said: "This place hasn't been let change your bag." };
-    const items = [...new Set(itemsIn.map((i) => itemCoordinate3(i)).filter(Boolean))].slice(0, BAG_LIMITS.items);
+    const items = [...new Set(itemsIn.map((i) => itemCoordinate4(i)).filter(Boolean))].slice(0, BAG_LIMITS.items);
     if (!items.length) return { ok: false, why: "refused", said: "There was nothing to put in your bag." };
     await load(true);
     const at = known && known.who === who ? known : null;
@@ -15831,14 +15876,14 @@ function createBag(opts) {
   };
   return {
     tints(itemIn2) {
-      const item = itemCoordinate3(itemIn2);
+      const item = itemCoordinate4(itemIn2);
       const fromBag = known && known.who === opts.me() ? bagTints(known.bag)[item] ?? {} : {};
       const here = keptTints()[item];
       const clean = (o) => Object.fromEntries(Object.entries(o && typeof o === "object" ? o : {}).filter((e) => typeof e[1] === "string" && /^#[0-9a-f]{6}$/.test(e[1])));
       return { ...fromBag, ...clean(here) };
     },
     setTints(itemIn2, tints) {
-      const item = itemCoordinate3(itemIn2);
+      const item = itemCoordinate4(itemIn2);
       if (!item) return;
       try {
         store?.setItem(TINTS_KEY, JSON.stringify({ ...keptTints(), [item]: tints }));
@@ -15853,6 +15898,7 @@ function createBag(opts) {
     looking: () => progress,
     load,
     canChange: () => !!opts.hand,
+    canAdd: () => !!opts.hand || !!opts.addOne && (opts.mayAdd?.() ?? true),
     add: (item, title = "") => change(item, true, title),
     remove: (item, title = "") => change(item, false, title),
     start(items) {
@@ -15874,8 +15920,49 @@ function createBag(opts) {
   };
 }
 
+// packages/sdk/src/bag-add.ts
+import { itemCoordinate as itemCoordinate5, offeredCoordinate } from "@nswp/core";
+function worldBagAdd(controls, o) {
+  const asking = askWorldSigner(controls, { presenting: o.presenting });
+  return {
+    addOne: (item, bag) => signerNamed() ? worldSigner().bagAdd(item, bag) : Promise.resolve({ refused: null }),
+    mayAdd: () => signerNamed() && (o.mayAdd?.() ?? true),
+    allowed: () => signerNamed() && (worldSigner().guest === true || worldSigner().more.includes("items")),
+    ask: (then) => asking("items", "put things it offers in your bag", then)
+  };
+}
+function offerItemFor(controls, o) {
+  const warned = /* @__PURE__ */ new Set();
+  const offers = /* @__PURE__ */ new Map();
+  const takeAway = (thing) => {
+    offers.get(thing)?.done();
+    offers.delete(thing);
+  };
+  return (thing, item) => {
+    if (thing == null) return false;
+    takeAway(thing);
+    if (item === "") return false;
+    const asked = itemCoordinate5(item) || (typeof item === "string" ? offeredCoordinate(item) : "");
+    const listed = !!asked && o.offered().some((e) => offeredCoordinate(e) === asked);
+    if (!listed) {
+      const said = String(item).slice(0, 120);
+      if (!warned.has(said)) {
+        warned.add(said);
+        console.warn(`[nswp] offerItem: ${said} isn't in this world's items_offered, so a press on it does nothing.`);
+      }
+      return false;
+    }
+    const means = controls.means([{ meaning: "take", says: "Take it", things: [thing] }]);
+    means.on("take", (on, which) => {
+      if (on && which === thing) void o.press(asked);
+    });
+    offers.set(thing, means);
+    return true;
+  };
+}
+
 // packages/sdk/src/bagging.ts
-import { canBeWorn as canBeWorn4, cleanSettings, decodeNaddr as decodeNaddr2, ITEM_KIND as ITEM_KIND3, itemCoordinate as itemCoordinate4, PINNED_ITEMS_MOST, TINT_PALETTE } from "@nswp/core";
+import { canBeWorn as canBeWorn4, cleanSettings, decodeNaddr as decodeNaddr2, ITEM_KIND as ITEM_KIND3, itemCoordinate as itemCoordinate6, PINNED_ITEMS_MOST, TINT_PALETTE } from "@nswp/core";
 
 // packages/sdk/src/kept-stills.ts
 var KEPT_STILL_GRACE_MS = 1500;
@@ -16041,13 +16128,13 @@ function keepHolding(held) {
 var PAGE2 = 24;
 function itemIn(text) {
   if (typeof text !== "string") return "";
-  const plain = itemCoordinate4(/37303:[0-9a-f]{64}:[a-z0-9][a-z0-9-]{0,63}/.exec(text)?.[0]);
+  const plain = itemCoordinate6(/37303:[0-9a-f]{64}:[a-z0-9][a-z0-9-]{0,63}/.exec(text)?.[0]);
   if (plain) return plain;
   const address = /naddr1[02-9ac-hj-np-z]{20,400}/.exec(text)?.[0];
   if (!address) return "";
   try {
     const to = decodeNaddr2(address);
-    return to.kind === ITEM_KIND3 ? itemCoordinate4(`${ITEM_KIND3}:${to.pubkey}:${to.identifier}`) : "";
+    return to.kind === ITEM_KIND3 ? itemCoordinate6(`${ITEM_KIND3}:${to.pubkey}:${to.identifier}`) : "";
   } catch {
     return "";
   }
@@ -16081,7 +16168,7 @@ function addBagControls(controls, opts) {
       say(done.said);
       refresh();
     };
-    if (!bag.canChange()) return say("Your bag is changed at your home, not from here.");
+    if (!(adding ? bag.canAdd() : bag.canChange())) return say("Your bag is changed at your home, not from here.");
     if (opts.allowed && !opts.allowed() && opts.ask) return say(opts.ask(() => void now()));
     void now();
   };
@@ -16123,7 +16210,7 @@ function addBagControls(controls, opts) {
   };
   const bagIt = async (item, me) => {
     if (!me) return "It isn't kept: no bag is kept on this visit.";
-    if (!bag.canChange()) return "Your bag isn't changed from here: it is kept by your own client.";
+    if (!bag.canAdd()) return "Your bag isn't changed from here: it is kept by your own client.";
     if (opts.allowed && !opts.allowed() && opts.ask) {
       say(opts.ask(() => void bag.add(item, titleOf(item)).then((done) => (say(done.said), refresh()))));
       return null;
@@ -16256,7 +16343,7 @@ function addBagControls(controls, opts) {
     const rule = opts.rule();
     if (has && cameHolding) void carryOn(has);
     if (has && cameWearing) void wearOn(has);
-    const offers = () => [...new Set((opts.offered?.() ?? []).map((i) => itemCoordinate4(i)).filter((i) => i && !(has ?? []).includes(i)))].slice(0, 12);
+    const offers = () => [...new Set((opts.offered?.() ?? []).map((i) => itemCoordinate6(i)).filter((i) => i && !(has ?? []).includes(i)))].slice(0, 12);
     const add = (...actions) => {
       for (const a of actions) shown2.push(a.id);
       controls.add(...actions.map((a) => ({ section: "bag", ...a })));
@@ -16289,7 +16376,7 @@ function addBagControls(controls, opts) {
           return "Looking for your bag.";
         }
         if (!showsItems()) return `Items are off for you, so nothing of anyone's is fetched, drawn or run, and each thing is shown by its first letter.${has.length ? ` ${has.length === 1 ? "1 thing" : `${has.length} things`} in your bag.` : ""}`;
-        if (has.length === 0) return `Your bag is empty. ${bag.canChange() ? offers().length ? "Take one of the things offered here, or put an item in by its address." : "Put an item in by its address: copy it from the place that keeps the item." : "Things are put in it at your home."} ${here}`;
+        if (has.length === 0) return `Your bag is empty. ${bag.canChange() ? offers().length ? "Take one of the things offered here, or put an item in by its address." : "Put an item in by its address: copy it from the place that keeps the item." : bag.canAdd() && offers().length ? "Take one of the things offered here." : "Things are put in it at your home."} ${here}`;
         return `${has.length === 1 ? "1 thing" : `${has.length} things`} in your bag. Anyone can see what is in it. ${here}`;
       },
       card: () => {
@@ -16493,7 +16580,7 @@ function addBagControls(controls, opts) {
       const item = chosen;
       if (holding === item) add(away());
       else if (worn === item) add(takeOff());
-      else if (bag.canChange()) add({ id: "bag-take", icon: "save", tone: "primary", label: `Put ${titleOf(item)} in my bag`, act: () => change(item, true) });
+      else if (bag.canAdd()) add({ id: "bag-take", icon: "save", tone: "primary", label: `Put ${titleOf(item)} in my bag`, act: () => change(item, true) });
     }
     cardActs = shown2.slice(firstOfTheirs);
     if (holding && holding !== chosen) add(away());
@@ -16628,6 +16715,7 @@ function addBagControls(controls, opts) {
   watch.unref?.();
   return {
     refresh,
+    press: (item) => pressThing(item)(),
     leftBehind() {
       const left = [opts.holding(), wearing()].filter((item) => item && notInBag(item));
       if (!left.length) return null;
@@ -18128,6 +18216,7 @@ export {
   addGateControls,
   createPeople,
   createSaves,
+  BAG_ADD_WAIT_MS,
   createWorldSigner,
   signerNamed,
   hereAs,
@@ -18224,7 +18313,10 @@ export {
   viewScale,
   createScores,
   addScoreControls,
+  ADD_REFUSED,
   createBag,
+  worldBagAdd,
+  offerItemFor,
   itemIn,
   createItemPreviews,
   addBagControls2 as addBagControls,
