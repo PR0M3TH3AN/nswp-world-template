@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { checkEntryPlaces, doorPictureOwed, KIT_VERSION, parseManifest, parseWorldEvent, portalTarget, verifyOrigin } from "../vendor/nswp/nswp-core.js";
+import { checkEntryPlaces, doorPictureOwed, itemsOffered, KIT_VERSION, parseManifest, parseWorldEvent, portalTarget, verifyOrigin } from "../vendor/nswp/nswp-core.js";
 import { dist, readConfig, readDoors, readSigned, root, templates, upToDate, validate } from "./lib.mjs";
 
 let failed = 0;
@@ -140,6 +140,21 @@ if (!signed.world) {
       const result = verifyOrigin(world.value, manifest.value, new URL("/.well-known/nswp.json", world.value.url).href);
       if (result.verified) ok(`the manifest vouches for the announcement: this world will show as verified at ${new URL(world.value.url).host}`);
       else for (const c of result.checks.filter((c) => !c.ok)) bad(`Not verified: ${c.message}`);
+    }
+  }
+}
+
+// 5a. What this world offers to put in a visitor's bag (`items_offered` in world.json), and the manifest saying the same.
+{
+  const said = files.config.world.items_offered;
+  if (said !== undefined) {
+    const offered = itemsOffered(files.config.world);
+    if (!Array.isArray(said) || offered.length !== said.length) bad(`"items_offered" in world.json must be a list of items' coordinates (37303:<maker>:<name>) or naddrs naming items, each once, at most 60.`);
+    const manifestPath = join(dist, ".well-known", "nswp.json");
+    if (existsSync(manifestPath)) {
+      const served = itemsOffered(JSON.parse(readFileSync(manifestPath, "utf8")));
+      if (JSON.stringify(served) !== JSON.stringify(offered)) bad(`world.json offers ${offered.length === 1 ? "1 item" : `${offered.length} items`} for a visitor's bag, and the built manifest (dist/.well-known/nswp.json) ${served.length === 1 ? "1" : served.length}: they differ. Run \`npm run build\`.`);
+      else if (offered.length) ok(`the manifest offers what world.json does (${offered.length === 1 ? "1 item" : `${offered.length} items`}), for a visitor's bag`);
     }
   }
 }
