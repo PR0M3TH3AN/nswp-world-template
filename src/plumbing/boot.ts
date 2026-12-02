@@ -18,11 +18,11 @@ import * as THREE from "three";
 import { type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { createPortalGate, PORTAL_HEIGHT, PORTAL_WIDTH, type PortalGate } from "nswp-sdk/home";
-import { addBagControls, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, panoramaTexture, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
+import { addBagControls, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, panoramaTexture, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
-import { keepMenu, portAbove } from "nswp-sdk/menu-above";
+import { helpWords, keepMenu, portAbove } from "nswp-sdk/menu-above";
 import site from "virtual:site";
 import configJson from "../../world.json";
 import type { BuildScene, PortalOptions, SceneContext, WorldConfig } from "./types.js";
@@ -285,6 +285,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   /** What each door's place is called, as noted, for its details before relays have named it. */
   const titleOf = new Map<PortalGate, string>();
   const doorWindows: THREE.Object3D[] = [];
+  /** Each door's window, once its picture is shown: its water ripples where someone goes through. */
+  const windowOf = new Map<PortalGate, THREE.Mesh>();
   const showThrough = (which: PortalGate[]) => {
     for (const gate of which) {
       if (lookedThrough.has(gate) || !gate.destination.naddr) continue;
@@ -328,7 +330,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
           image.src = address;
           await image.decode();
           URL.revokeObjectURL(address);
-          doorWindows.push(gate.showThrough(panoramaTexture(image)));
+          // Still water under reduced motion, as the visitor's theme says.
+          const shown = gate.showThrough(panoramaTexture(image), { motion: () => controls.theme.motion });
+          windowOf.set(gate, shown);
+          doorWindows.push(shown);
           state.doorsShown = ((state.doorsShown as number | undefined) ?? 0) + 1;
         } catch {
           /* the doorway keeps its field of light */
@@ -454,6 +459,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     state.left = how;
     stopWalking();
     sounds.play("cross");
+    // The door's water ripples where they cross: from the point of it nearest them.
+    const w = windowOf.get(gate);
+    if (w) ripplePortal(w, camera.getWorldPosition(new THREE.Vector3()));
     if (how === "chosen") await crossing.leave({ title: String(gate.group.userData.label ?? "another place"), address: hostOf(gate.destination.url) });
     document.body.classList.add("leaving");
     await portal.go(gate.destination, { xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() });
@@ -514,7 +522,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     id: "help",
     label: "Help",
     icon: "help",
-    note: "Drag to look around. Walk with W, A, S, D or the up and down arrows; the left and right arrows turn you. Or point at the floor and select to step there: twice to run. Shift runs and Space jumps. The key left of 1 brings these controls up in any world, whatever is on screen; on a touch screen, hold two fingers still. Select a doorway to see where it leads before you go. These controls are this world's own: your headset's or browser's own controls always get you out.",
+    // What this world says of itself first, then the kit's own words on moving: the same in every world, and kept
+    // current with the kit.
+    note: [config.world.summary, helpWords("world")].filter(Boolean).join(" "),
   });
 
   // In a headset the page can't be seen, so the same controls go on a console in the scene.
@@ -1035,6 +1045,18 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     presenceNow = presence;
     playNow = presence.play;
     meNow = () => presence.session?.self.pubkey ?? null;
+    // Someone else going through a door: its water ripples where they went, from the place they last sent, within
+    // 1.5 m of its window (the kit's presence, `onGone`). Only while in the room, never for someone blocked or not drawn.
+    presence.onGone((_who, at) => {
+      if (!at) return;
+      for (const w of windowOf.values()) {
+        w.geometry.computeBoundingBox();
+        const box = w.geometry.boundingBox!;
+        const local = w.worldToLocal(at.clone());
+        const nearest = w.localToWorld(new THREE.Vector3(THREE.MathUtils.clamp(local.x, box.min.x, box.max.x), THREE.MathUtils.clamp(local.y, box.min.y, box.max.y), 0));
+        if (nearest.distanceTo(at) <= 1.5) ripplePortal(w, at);
+      }
+    });
     // What is in their hand, pressed: on the bar, by the mouse and R at a desk; in a headset by the trigger, and its
     // second press by B or Y on the hand that holds it.
     // For a client that draws the menu: what is in hand, the rule here for what is carried, and who is in the room.
