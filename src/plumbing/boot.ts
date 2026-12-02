@@ -28,6 +28,8 @@ import configJson from "../../world.json";
 import type { BuildScene, PortalOptions, SceneContext, WorldConfig } from "./types.js";
 
 interface TestHooks {
+  /** Where what the visitor holds shows on the page, in pixels (the kit's `Presence.heldOnView`). */
+  heldOnView?: () => { x: number; y: number; w: number; h: number } | null;
   /** A trial's: the world's own `update` throws every frame from now on (true), or is its own again (false). */
   breakWorldUpdate?: (on: boolean) => void;
   /** A trial's: how many frames have been drawn since the world opened. */
@@ -475,7 +477,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   });
 
   // In a headset the page can't be seen, so the same controls go on a console in the scene.
-  const xrConsole = createConsole(controls, { renderer, rig });
+  // Words asked for in the headset (a row to type in, the chat panel) come on the kit's keyboard, as in the kit's own
+  // worlds: the panels make it, further down.
+  const xrConsole = createConsole(controls, { renderer, rig, ask: (o) => panels?.keyboard.ask(o) ?? Promise.resolve(null) });
   keptInSight.push(xrConsole.group);
   scene.add(xrConsole.group);
   hooks.console = xrConsole;
@@ -814,6 +818,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     onJump: () => void jump.jump(),
     // The visitor's own way to their controls, whatever this world is showing: the menu button held (NSWP-11).
     onSummon: () => xrConsole.setOpen(true),
+    // While a ray rests on the menu, a stick scrolls it and doesn't also walk or turn them.
+    sticksTaken: () => xrConsole.scrolling,
   });
   for (const [object, options] of toHold) input.grabbable(object, options);
   hooks.input = () => input!.info();
@@ -934,7 +940,13 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       }
       return dragging || stroll.going || ["KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].some((k) => keys.has(k));
     };
-    const presence = createPresence({ scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving }), ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemScripts: true, sounds, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", look: () => arrival.look(), identity: () => arrival.identity(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()) });
+    // What a held thing keeps clear of on a flat screen: the bar along the foot of the view and, on a touch screen,
+    // the thumb buttons (the kit's held-view.ts), as in the kit's own worlds.
+    const heldClearOf = (): { x: number; y: number; w: number; h: number }[] => [
+      ...hud.bounds().filter((b) => b.y + b.height >= innerHeight - 24).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })),
+      ...(itemControls?.thumbs().buttons ?? []).map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
+    ];
+    const presence = createPresence({ scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemScripts: true, sounds, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), identity: () => arrival.identity(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()) });
     presenceNow = presence;
     // What is in their hand, pressed: on the bar, by the mouse and R at a desk; in a headset by the trigger, and its
     // second press by B or Y on the hand that holds it.
@@ -952,6 +964,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     hooks.itemSecond = () => presence.play?.second();
     // Take an item in hand by its coordinate, as Hold in the bag does, for tests (as the kit's worlds have it).
     hooks.hold = (item: string) => presence.setHolding(item);
+    hooks.heldOnView = () => presence.heldOnView();
     roomPresence = presence;
     // Their bag, and the one thing in their hand. A world looks through its visitor's bag and can't change it:
     // that is done at their own client. A guest has no bag, and no tab.
