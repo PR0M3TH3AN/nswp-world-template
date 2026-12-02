@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildLayoutEvent, buildWorldEvent, cleanItemsRule, cleanLightningAddress, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, verifyEvent } from "../vendor/nswp/nswp-core.js";
+import { buildLayoutEvent, buildWorldEvent, cleanItemsRule, cleanLightningAddress, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, verifyEvent } from "../vendor/nswp/nswp-core.js";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const dist = join(root, "dist");
@@ -222,6 +222,10 @@ export function manifestFor(config, publisher) {
     // Where a tip to this world goes, if world.json names a lightning address for them (`tip`). A visitor's sign-in
     // address reads it from this file, at this world's own address.
     ...(cleanLightningAddress(w.tip) ? { tip: cleanLightningAddress(w.tip) } : {}),
+    // What this world offers to put in a visitor's bag, if world.json lists any (`items_offered`: items' coordinates,
+    // or naddrs naming items, 60 at most). A visitor's sign-in address reads it from this file and adds nothing else.
+    // It is in this file only, never in the signed announcement, so changing it needs no new signature.
+    ...(itemsOffered(w).length ? { items_offered: itemsOffered(w) } : {}),
     worlds: {
       [w.d]: {
         entry: { url: w.url, modes: w.modes ?? [] },
