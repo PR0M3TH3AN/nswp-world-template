@@ -13122,7 +13122,7 @@ function createXrInput(opts) {
         s.hand.visible = opts.models !== false && kind === "hand";
       });
     }
-    handClock += dt;
+    handClock = typeof performance === "undefined" ? handClock + dt : performance.now() / 1e3;
     for (const [slot] of held) {
       const s = slots[slot];
       if (!s) continue;

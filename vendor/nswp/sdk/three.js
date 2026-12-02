@@ -119,7 +119,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-PE476LM3.js";
+} from "./shared-H5CDYYGH.js";
 import "./shared-7DYKFTFP.js";
 import {
   addDoorControls,
