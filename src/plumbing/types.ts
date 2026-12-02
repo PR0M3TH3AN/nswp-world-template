@@ -2,7 +2,7 @@
 import type * as THREE from "three";
 import type { Arrival, Layout, PortalDestination } from "@nswp/core";
 import type { PortalGate } from "nswp-sdk/home";
-import type { FigureStyle, GrabOptions, Sounds, SoundTheme } from "nswp-sdk/three";
+import type { FigureStyle, GrabOptions, PanelContent, PanelPlace, Sounds, SoundTheme } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
 
 /** world.json */
@@ -98,6 +98,13 @@ export interface SceneContext {
    * visitor needs: most visitors have no grip.
    */
   grabbable(object: THREE.Object3D, options?: GrabOptions): void;
+  /**
+   * Hang a panel: a note, a picture or a video in a frame a visitor can
+   * move, resize and put away. Without a place it hangs in front of where
+   * they arrive. A world's own panels are there for every visitor, and are
+   * not kept by any of them.
+   */
+  panel(content: PanelContent, place?: Partial<PanelPlace>): void;
 }
 
 export interface SceneHandle {
