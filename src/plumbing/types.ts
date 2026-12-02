@@ -7,7 +7,7 @@ import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
 
 /** world.json */
 export interface WorldConfig {
-  world: { d: string; title: string; url: string; summary?: string; modes?: string[]; capabilities?: string[]; audience?: "kids" | "general" | "adult"; topics?: string[] };
+  world: { d: string; title: string; url: string; summary?: string; items_offered?: string[]; modes?: string[]; capabilities?: string[]; audience?: "kids" | "general" | "adult"; topics?: string[] };
   /**
    * The owner's own public key: the identity they sign in with (npub1…), not the key this folder signs with.
    * Naming it here lets the site admit it, which is how the owner shows this world is theirs (NSWP-07).
@@ -116,6 +116,14 @@ export interface SceneContext {
    * not kept by any of them.
    */
   panel(content: PanelContent, place?: Partial<PanelPlace>): void;
+  /**
+   * Name a thing in the world as one this world offers (an item's coordinate, or an `naddr` naming one): a click or
+   * a tap on it is one press, held and put in the visitor's bag at once, by their own sign-in address where no client
+   * writes the bag (an account is asked once, a guest isn't). Only for an item world.json's `items_offered` lists:
+   * anything else is refused, with one console line. One offer for each thing: offering it again replaces the last,
+   * and `ctx.offerItem(thing, "")` takes it away. True where it is offered now.
+   */
+  offerItem(thing: THREE.Object3D, item: string): boolean;
   /**
    * Items in play, where this world's items rule is "play" and it has rooms; null anywhere else: where a thing
    * sent came to rest and on what (`onLanded`), a say over how many of a thing are carried (`supply`, `refill`),

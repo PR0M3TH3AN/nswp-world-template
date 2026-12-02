@@ -15,10 +15,10 @@
  * and gaze-and-pinch all produce, so nothing here is specific to one headset.
  */
 import * as THREE from "three";
-import { type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState } from "@nswp/core";
+import { itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { createPortalGate, PORTAL_HEIGHT, PORTAL_WIDTH, type PortalGate } from "nswp-sdk/home";
-import { addBagControls, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, panoramaTexture, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
+import { addBagControls, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, panoramaTexture, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -372,7 +372,14 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     const achieving = addAchievementControls(controls, { achievements, signedIn: signedInHere });
     if (signerNamed()) worldSigner().onChange(() => achieving.refresh());
   }
+  // What this world offers to put in a visitor's bag (world.json's `items_offered`, which its manifest says too), and
+  // the scene's way to name a thing in the world as one of them (`ctx.offerItem`): a click or a tap on it is the one
+  // press its tile in the Bag is, held and put in their bag at once where no client writes the bag.
+  const itemsHere = itemsOffered(config.world);
+  let pressOffered: (item: string) => Promise<void> = async () => {};
+  const offerItem = offerItemFor(controls, { offered: () => itemsHere, press: (item) => pressOffered(item) });
   const ctx: SceneContext = {
+    offerItem: (thing, item) => offerItem(thing, item),
     grabbable(object, options) {
       if (input) input.grabbable(object, options);
       else toHold.push([object, options]);
@@ -1075,12 +1082,15 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     hooks.hold = (item: string) => presence.setHolding(item);
     hooks.heldOnView = () => presence.heldOnView();
     roomPresence = presence;
-    // Their bag, and the one thing in their hand. A world looks through its visitor's bag and can't change it:
-    // that is done at their own client. A guest has no bag, and no tab.
+    // Their bag, and the one thing in their hand. A world looks through its visitor's bag; changing it is done at
+    // their own client. The one exception: a thing this world offers is put in their bag by their own sign-in
+    // address (BitLogin's `bagAdd`, the kit's bag-add.ts), where no client above writes the bag: an account is asked
+    // once to let this world, a guest isn't. A visitor nobody signs for has no bag, and no tab.
     if (signerNamed()) {
       const me = () => (worldSigner().state === "unlocked" ? worldSigner().pubkey : null);
+      const adding = worldBagAdd(controls, { presenting: () => renderer.xr.isPresenting, mayAdd: () => !above.has });
       const bagging = addBagControls(controls, {
-        bag: createBag({ me, relays: config.relays }),
+        bag: createBag({ me, relays: config.relays, addOne: adding.addOne, mayAdd: adding.mayAdd }),
         items,
         me,
         rule: () => itemsRule,
@@ -1095,7 +1105,12 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
         tinted: (item, tints) => void (presence.holding === item && presence.setTints(tints)),
         keyboard: () => panels?.keyboard ?? null,
         presenting: () => renderer.xr.isPresenting,
+        // What this world offers, as tiles; added by the visitor's signer where it may.
+        offered: () => itemsHere.map((e) => offeredCoordinate(e)),
+        allowed: adding.allowed,
+        ask: adding.ask,
       });
+      pressOffered = (item) => bagging.press(item);
       worldSigner().onChange(() => bagging.refresh());
     }
     // A visitor who was in the room where they came from stays joined here: their own client says so (NSWP-03).
