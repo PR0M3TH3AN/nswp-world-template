@@ -8,7 +8,7 @@ the scene, and to leave the protocol's plumbing working.
 ## Where the protocol is written down
 
 The plumbing here implements the Nostr Spatial Web Protocol. Its formats are
-defined in eleven short documents, each with a schema and test vectors:
+defined in short documents, one for each format, each with a schema and test vectors:
 <https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/tree/main/protocol>. Start with the index (`README.md` there). Read
 `09-what-a-world-owes.md` before changing anything under `src/plumbing/`, and
 the document for a format before touching code that reads or writes it. This
@@ -445,10 +445,9 @@ understands:
 | `perf` | `mobile`, `standalone`, `desktop` | The weakest device that runs it well: a phone, a standalone headset, or a computer |
 | `category` | `game`, `experience`, `social`, `app`, `site` | What kind of place it is: one, or leave it out. `game`: something to win, beat or finish. `experience`: a place to walk through and look at. `social`: for meeting people. `app`: a tool. `site`: mostly words and pictures. Doors that lead here say it. Pick what a visitor would expect at the door |
 | `audience` | `kids`, `general`, `adult` | Who the world is for. `kids`: made for children. `general`: not made for kids. `adult`: NSFW. It is the owner's word, and it must be true: ask them rather than guess, and if what you are building for them is plainly adult, say that it needs `adult`. Never set `kids` or `general` to get a world listed |
-| `topics` | Hashtags, lowercase, without `#` | How people find the world by subject. A few true ones; not a list of every popular word |
+| `topics` | Short lowercase words, without `#` (`game`, `art`, `music`) | How people find the world by subject. A few true ones; not a list of every popular word |
 | `owner` | The owner's own public key, `npub1…` | Beside `world`, not inside it. Lets the site admit the key the owner signs in with, so they can show the world is theirs and make it their home. Only ever a public key: if the owner pastes something starting `nsec`, stop and tell them it is their secret key and must not be put in any file |
-| `capabilities` | `webxr`, `spatial-portals`, `rooms`, `home` | Removing `rooms` removes the shared room and its buttons. Do that when each visitor sees something different, such as a random level. `home` says this world can be the place its owner starts, and adds **Your doors** beside the way home |
-| `topics` | Any short lower-case words | For example `game`, `art`, `music` |
+| `capabilities` | `webxr`, `spatial-portals`, `rooms`, `home`, `voice`, `avatars` | The six this template's `world.json` says. Removing `rooms` removes the shared room and its buttons. Do that when each visitor sees something different, such as a random level. `home` says this world can be the place its owner starts, and adds **Your doors** beside the way home. `voice`: people can talk there. `avatars`: people appear as they chose to look (NSWP-05). Take one out if you take the thing out. The protocol names more (NSWP-01); claim one only if the world really does it |
 | `status` | `live`, `beta`, `maintenance`, `retired` | |
  After any change to `world.json` or `home.json`, the owner needs to run
 `npm run sign` again; tell them.
