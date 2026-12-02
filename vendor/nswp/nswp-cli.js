@@ -2974,7 +2974,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.112.0";
+var KIT_VERSION = "0.113.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -4126,6 +4126,71 @@ function ownerListTemplate(o) {
 }
 var NOT_READ = ["client", ...SITE_MARKS];
 
+// packages/core/dist/layout.js
+var ITEM_KIND = 37303;
+var LAYOUT_LIMITS = {
+  placements: 64,
+  publishedItems: 16,
+  /** Furthest a placement may be from the home's origin, in metres. */
+  reach: 50,
+  noteChars: 280,
+  /** A picture in a frame (spec §10.1). */
+  pictureBytes: 1024 * 1024
+};
+
+// packages/core/dist/bag.js
+var NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+function itemCoordinate(input) {
+  if (typeof input !== "string" || input.length > 200)
+    return "";
+  const [kind, maker, ...rest] = input.split(":");
+  const d = rest.join(":");
+  return kind === String(ITEM_KIND) && isHex64(maker) && NAME.test(d) ? `${ITEM_KIND}:${maker}:${d}` : "";
+}
+var ITEMS_OFFERED_MOST = 60;
+function offeredItem(input) {
+  if (typeof input !== "string")
+    return "";
+  const item = itemCoordinate(input);
+  if (item)
+    return item;
+  if (!input.startsWith("naddr1") || input.length > 1e3)
+    return "";
+  try {
+    const a = decodeNaddr(input);
+    return a.kind === ITEM_KIND && itemCoordinate(`${a.kind}:${a.pubkey}:${a.identifier}`) ? input : "";
+  } catch {
+    return "";
+  }
+}
+function offeredCoordinate(entry) {
+  const item = itemCoordinate(entry);
+  if (item)
+    return item;
+  try {
+    const a = decodeNaddr(entry);
+    return itemCoordinate(`${a.kind}:${a.pubkey}:${a.identifier}`);
+  } catch {
+    return "";
+  }
+}
+function itemsOffered(manifest) {
+  const list = manifest && typeof manifest === "object" ? manifest.items_offered ?? manifest.itemsOffered : void 0;
+  if (!Array.isArray(list))
+    return [];
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const entry of list.slice(0, ITEMS_OFFERED_MOST)) {
+    const e = offeredItem(entry);
+    const c = e ? offeredCoordinate(e) : "";
+    if (!c || seen.has(c))
+      continue;
+    seen.add(c);
+    out.push(e);
+  }
+  return out;
+}
+
 // packages/core/dist/manifest.js
 var KEEPERS_MOST = OWNER_LIST_LIMITS.root;
 var stringArray = (v) => Array.isArray(v) && v.every((x) => typeof x === "string");
@@ -4309,7 +4374,10 @@ function parseManifest(input, opts = {}) {
     else
       c.warn("invalid_field", "kit", 'kit must be a version such as "0.21.0"; ignoring it.');
   }
-  return c.result({ schema: typeof schema === "string" ? schema : SCHEMAS.manifest, listing, publishers, worlds: worlds2, relays, ...kit ? { kit } : {} });
+  if (input.items_offered !== void 0 && !Array.isArray(input.items_offered))
+    c.warn("invalid_field", "items_offered", "items_offered must be an array of item coordinates or naddrs.");
+  const offered = itemsOffered(input);
+  return c.result({ schema: typeof schema === "string" ? schema : SCHEMAS.manifest, listing, publishers, worlds: worlds2, relays, ...kit ? { kit } : {}, ...offered.length ? { itemsOffered: offered } : {} });
 }
 function verifyOrigin(world, manifest, manifestUrl) {
   const checks = [];
@@ -4398,18 +4466,6 @@ async function fetchManifest(urlOrOrigin, fetchImpl = fetch, timeoutMs = 8e3) {
     clearTimeout(timer);
   }
 }
-
-// packages/core/dist/layout.js
-var ITEM_KIND = 37303;
-var LAYOUT_LIMITS = {
-  placements: 64,
-  publishedItems: 16,
-  /** Furthest a placement may be from the home's origin, in metres. */
-  reach: 50,
-  noteChars: 280,
-  /** A picture in a frame (spec §10.1). */
-  pictureBytes: 1024 * 1024
-};
 
 // packages/core/dist/arrival.js
 var decoder2 = new TextDecoder();
@@ -4801,7 +4857,7 @@ var flightOk = (key, n) => typeof n === "number" && Number.isFinite(n) && (key =
 var FLIGHT_KEYS = ["speed", "stick", "spread", "lift"];
 var roundsInRange = (n, [lo, hi]) => typeof n === "number" && Number.isFinite(n) && n >= lo && n <= hi;
 var roundsOk = (r) => Number.isInteger(r.count) && r.count >= 1 && r.count <= ROUNDS_LIMITS.count && (r.reload === void 0 || roundsInRange(r.reload, ROUNDS_LIMITS.reload)) && (r.every === void 0 || roundsInRange(r.every, ROUNDS_LIMITS.every));
-var NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+var NAME2 = /^[a-z0-9][a-z0-9-]{0,63}$/;
 var CLIP = /^[\w .-]{1,64}$/;
 var ROUNDS_CLIP = /^[\w .-]{0,63}#[\w .-]{0,63}$/;
 var clipOk = (moment, name) => moment === "rounds" ? ROUNDS_CLIP.test(name) && name.length <= 64 : CLIP.test(name);
@@ -4939,7 +4995,7 @@ function readSend(t) {
 function buildItem(o) {
   const title = cleanLine(o.title, ITEM_LIMITS.title);
   const model = cleanFile(o.model?.url, o.model?.sha256);
-  if (typeof o.d !== "string" || !NAME.test(o.d) || !title || !model || !Array.isArray(o.size) || o.size.length !== 3 || !o.size.every(within))
+  if (typeof o.d !== "string" || !NAME2.test(o.d) || !title || !model || !Array.isArray(o.size) || o.size.length !== 3 || !o.size.every(within))
     return null;
   const tags = [
     ["d", o.d],
@@ -5075,7 +5131,7 @@ function parseItem(event) {
   const m = tag("model");
   const model = m && m[2] === "glb" ? cleanFile(m[1], m[3]) : null;
   const size = numbers(tag("size")?.[1], 3);
-  if (typeof d !== "string" || !NAME.test(d) || !title || !model || !size || !size.every(within))
+  if (typeof d !== "string" || !NAME2.test(d) || !title || !model || !size || !size.every(within))
     return null;
   const th = tag("thumb");
   const sc = tag("script");
