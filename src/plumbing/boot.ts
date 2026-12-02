@@ -782,6 +782,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   }
   // Sticks, grips and buttons, for visitors who have them. They add to pointing and selecting and never
   // replace it. A stick's step is the same step as a select on the floor.
+  // The room and what is in hand are made further down, where this world has rooms: the headset's input asks for
+  // them as it is then.
+  let presenceNow: Presence | null = null;
   input = createXrInput({
     renderer,
     scene,
@@ -800,6 +803,14 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     // The kit's held hands for a Quest's controllers, copied beside the page at build (scripts/lib.mjs), as its sounds are.
     handsAt: "hands/kit/",
     onMenu: () => xrConsole.setOpen(!xrConsole.open),
+    // While an item with a second press is held, B or Y on its hand is that press (Reload), and the menu is the free
+    // hand's. Something held that has none (a lantern), and with the console open, either hand's B or Y is the menu,
+    // as before. As the kit's own worlds do.
+    holding: () => (presenceNow?.play?.does?.second ? presenceNow.holdingHand : -1),
+    menuOpen: () => xrConsole.open,
+    onSecond: () => {
+      if (presenceNow?.play?.does?.second) presenceNow.play.second();
+    },
     onJump: () => void jump.jump(),
     // The visitor's own way to their controls, whatever this world is showing: the menu button held (NSWP-11).
     onSummon: () => xrConsole.setOpen(true),
@@ -924,7 +935,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       return dragging || stroll.going || ["KeyW", "KeyS", "KeyA", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].some((k) => keys.has(k));
     };
     const presence = createPresence({ scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving }), ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemScripts: true, sounds, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", look: () => arrival.look(), identity: () => arrival.identity(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()) });
-    // What is in their hand, pressed: on the bar, by the mouse and R at a desk, by the trigger in a headset.
+    presenceNow = presence;
+    // What is in their hand, pressed: on the bar, by the mouse and R at a desk; in a headset by the trigger, and its
+    // second press by B or Y on the hand that holds it.
     // For a client that draws the menu: what is in hand, the rule here for what is carried, and who is in the room.
     facts.items = itemsRule;
     facts.holding = () => presence.holding ?? "";
