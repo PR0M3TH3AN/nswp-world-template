@@ -19,7 +19,7 @@ import { checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayou
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { createPortalGate, PORTAL_HEIGHT, PORTAL_WIDTH, type PortalGate } from "nswp-sdk/home";
 import { addBagControls, createFrameGuard, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, panoramaTexture, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
-import { addDoorControls, createControls, type Controls, type DoorControls } from "nswp-sdk/ui";
+import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
 import { keepMenu, portAbove } from "nswp-sdk/menu-above";
@@ -1106,10 +1106,16 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   hooks.breakWorldUpdate = (on) => void (worldUpdateBroken = on);
   let drawn = 0;
   hooks.framesDrawn = () => drawn;
+  /**
+   * How the visitor plays now, told to the controls each frame (`controls.moving()`, `onMoving`): a scene lays itself
+   * out by it, and the kit hears a meaning's keys from that way's column of the table. As the kit's own worlds do.
+   */
+  const playingAs = (): ControlsMoving => (renderer.xr.isPresenting ? "headset" : currentForm() === "touch" ? "touch" : fps?.enabled ? "intense" : "casual");
   renderer.setAnimationLoop(() => {
     const t = (performance.now() - startedAt) / 1000;
     const dt = Math.min(t - last, 0.1);
     last = t;
+    guard("how they play", () => controls.setMoving(playingAs()));
     guard("walking", () => {
       // Steps are made from how far the visitor was moved, not from how their head sways, and not while they are in the air.
       if (state.ready && !jump.airborne) sounds.moved(Math.hypot(rig.position.x - movedFrom.x, rig.position.z - movedFrom.z));
