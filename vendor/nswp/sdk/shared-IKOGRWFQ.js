@@ -4,7 +4,7 @@ import {
   SHEET_LOOK,
   alpha,
   lengths
-} from "./shared-NWARDJMF.js";
+} from "./shared-ZKITYPVH.js";
 import {
   escapeDoes,
   escapeHeld,
@@ -19,7 +19,7 @@ import {
   loadPicture,
   rgb,
   sayStays
-} from "./shared-EC76EFDS.js";
+} from "./shared-NKEUYZUH.js";
 import {
   onClientSignIn,
   setMenuPlace,
