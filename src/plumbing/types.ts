@@ -1,8 +1,8 @@
 /** What your scene is given, and what it hands back. */
 import type * as THREE from "three";
-import type { Arrival, Layout, PortalDestination } from "@nswp/core";
+import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@nswp/core";
 import type { PortalGate } from "nswp-sdk/home";
-import type { FigureStyle, GrabOptions, PanelContent, PanelPlace, Sounds, SoundTheme } from "nswp-sdk/three";
+import type { Achievements, FigureStyle, GrabOptions, PanelContent, PanelPlace, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
 
 /** world.json */
@@ -48,6 +48,17 @@ export interface WorldConfig {
    * the keys the HUD answers to: `{ "menu": "p", "hotbar": false }`.
    */
   controls?: { presence?: Presence; corner?: Corner; keys?: Partial<UiKeys> };
+  /**
+   * The boards this world keeps score on, if it keeps score at all (NSWP-15): `{ "id": "lap", "title": "Fastest
+   * lap", "order": "low", "format": "time" }`. Left out, there is no Scores tab. Say `scores` in
+   * `world.capabilities` with it.
+   */
+  boards?: Board[];
+  /**
+   * What this world marks, if it marks anything (NSWP-16): `{ "id": "first-lap", "title": "First lap" }`. Left
+   * out, there is no Achievements tab. Say `achievements` in `world.capabilities` with it.
+   */
+  achievements?: Achievement[];
 }
 
 export interface PortalOptions {
@@ -105,6 +116,23 @@ export interface SceneContext {
    * not kept by any of them.
    */
   panel(content: PanelContent, place?: Partial<PanelPlace>): void;
+  /**
+   * Items in play, where this world's items rule is "play" and it has rooms; null anywhere else: where a thing
+   * sent came to rest and on what (`onLanded`), a say over how many of a thing are carried (`supply`, `refill`),
+   * and this world's own bodies holding and firing an item (`bodyHolds`, `sendFor`). Nothing of it is said to the
+   * room, and nothing here fires what a visitor holds.
+   */
+  play: WorldPlay | null;
+  /**
+   * This world's scores (NSWP-15), where world.json names `boards`; null where it names none.
+   * `ctx.scores.record(board, score)` keeps a visitor's best on the device; posting it is theirs, from the Scores tab.
+   */
+  scores: Scores | null;
+  /**
+   * This world's achievements (NSWP-16), where world.json names some; null where it names none.
+   * `ctx.achievements.earn(id)` keeps what a visitor earned on the device; showing it is theirs to do.
+   */
+  achievements: Achievements | null;
 }
 
 export interface SceneHandle {

@@ -15,10 +15,10 @@
  * and gaze-and-pinch all produce, so nothing here is specific to one headset.
  */
 import * as THREE from "three";
-import { checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState } from "@nswp/core";
+import { type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { createPortalGate, PORTAL_HEIGHT, PORTAL_WIDTH, type PortalGate } from "nswp-sdk/home";
-import { addBagControls, createFrameGuard, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, panoramaTexture, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
+import { addBagControls, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, panoramaTexture, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -336,6 +336,37 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       })();
     }
   };
+  // What this world does with the things visitors carry (NSWP-17). Left out of world.json they work here, as in any
+  // world that says nothing; `"items": "none"` turns them off; `"play"` says they are the game. A bag shows the things
+  // in it, each drawn from its own model, so the items are made for the Bag tab in a world with no items too.
+  const itemsRule = cleanItemsRule((config.world as { items?: unknown }).items);
+  const items = createItems({ relays: config.relays });
+  // Items in play, for the scene's own code (the kit's world-play.ts), where items are in play and there are rooms:
+  // made before the room that runs them, so a scene can listen from its first line; each call asks for the play as it
+  // is then, and what comes to rest is handed on by the room.
+  let playNow: Play | null = null;
+  const landedFns = new Set<(l: Landed) => void>();
+  let meNow: () => string | null = () => null;
+  const scenePlay: WorldPlay | null = itemsRule === "play" && config.world.capabilities?.includes("rooms") ? worldPlay(() => playNow, { items, listen: (fn) => void landedFns.add(fn), me: () => meNow() }) : null;
+  // Scores and achievements, where world.json names boards or achievements (NSWP-15, NSWP-16): kept on the device as
+  // they are earned, and posted or shown only at the visitor's own press. As the kit's own worlds keep them.
+  const worldId = `${WORLD_KIND}:${site.publisher ?? ""}:${config.world.d}`;
+  const counted = () => (signedInHere() && worldSigner().more.includes("follows") ? (worldPeople().follows() ?? []) : []);
+  const scores: Scores | null = config.boards?.length
+    ? createScores({ world: worldId, worldUrl: location.origin, boards: config.boards, relays: config.relays, hand: { pubkey: () => (signedInHere() ? worldSigner().pubkey : null), sign: (world, board, score, said) => worldSigner().score(world, board, score, said) }, counted })
+    : null;
+  const achievements: Achievements | null = config.achievements?.length
+    ? createAchievements({ world: worldId, worldUrl: location.origin, list: config.achievements, relays: config.relays, hand: { pubkey: () => (signedInHere() ? worldSigner().pubkey : null), sign: (world, id, title) => worldSigner().achieve(world, id, title) }, counted })
+    : null;
+  // Their tabs: the boards, with the way to post and who else is on each; and what this visitor has earned here.
+  if (scores) {
+    const scoring = addScoreControls(controls, { scores, signedIn: signedInHere });
+    if (signerNamed()) worldSigner().onChange(() => scoring.refresh());
+  }
+  if (achievements) {
+    const achieving = addAchievementControls(controls, { achievements, signedIn: signedInHere });
+    if (signerNamed()) worldSigner().onChange(() => achieving.refresh());
+  }
   const ctx: SceneContext = {
     grabbable(object, options) {
       if (input) input.grabbable(object, options);
@@ -354,6 +385,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     controls,
     sounds,
     arrival: context,
+    play: scenePlay,
+    scores,
+    achievements,
     addPortal(to: PortalDestination | { coordinate: string }, opts: PortalOptions = {}) {
       let destination: PortalDestination;
       if ("coordinate" in to) {
@@ -688,6 +722,42 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     moved = 0;
     downAt = performance.now();
   });
+  /**
+   * A thing the scene said a meaning of (`ctx.controls.means`, `things`) under the pointer: the meaning, the scene's
+   * words for it, the thing, and where it was met. Only the things are looked at, as doors are. As the kit's worlds.
+   */
+  const meantAt = (): { meaning: Meaning; says?: string; thing: THREE.Object3D; point: THREE.Vector3 } | null => {
+    const list = controls.meantThings().filter((m): m is MeantThing & { thing: THREE.Object3D } => m.thing instanceof THREE.Object3D);
+    if (!list.length) return null;
+    const hit = raycaster.intersectObjects(
+      list.map((m) => m.thing),
+      true,
+    )[0];
+    for (let o: THREE.Object3D | null = hit?.object ?? null; o; o = o.parent) {
+      const m = list.find((x) => x.thing === o);
+      if (m) return { meaning: m.meaning, ...(m.says ? { says: m.says } : {}), thing: m.thing, point: hit!.point.clone() };
+    }
+    return null;
+  };
+  /** A meaning clicked on a thing out of reach: walked to first, then meant, if they got there. */
+  let meaningAfterWalk: { meaning: Meaning; thing: THREE.Object3D } | null = null;
+  const meantThingAt = new THREE.Vector3();
+  const farFromThing = (thing: THREE.Object3D) => {
+    thing.getWorldPosition(meantThingAt);
+    camera.getWorldPosition(headAt);
+    return Math.hypot(meantThingAt.x - headAt.x, meantThingAt.z - headAt.z);
+  };
+  /** A click or a tap on a thing: its meaning, at once where it reaches (fire reaches anywhere), else walked to first. */
+  const meanThere = (m: { meaning: Meaning; thing: THREE.Object3D }) => {
+    meaningAfterWalk = null;
+    const far = farFromThing(m.thing);
+    if (m.meaning === "fire" || far <= MEAN_REACH) return controls.meanOn(m.meaning, m.thing);
+    // Stopped just inside the reach, facing it: the same walk a press on the floor makes. Not nearer: a thing low
+    // down, close by, is under the foot of the view, where the bar is.
+    const back = (MEAN_REACH * 0.9) / far;
+    stroll.to(meantThingAt.x + (headAt.x - meantThingAt.x) * back, meantThingAt.z + (headAt.z - meantThingAt.z) * back);
+    meaningAfterWalk = m;
+  };
   addEventListener("pointerup", (e) => {
     dragging = false;
     if (panelDrag) {
@@ -698,11 +768,16 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       return;
     }
     if (moved > 6 || renderer.xr.isPresenting || gameControls() || e.target !== renderer.domElement) return;
+    // Any other press puts aside a meaning they were walking to give.
+    meaningAfterWalk = null;
     setPointer(e);
     raycaster.setFromCamera(pointer, camera);
     // A panel is in front of whatever is behind it.
     const onPanel = panels?.pick(raycaster);
     if (onPanel) return void panels!.press(onPanel);
+    // A thing the scene said a meaning of: a click or a tap means it (take it, press it, fire at it), on that thing.
+    const meant = meantAt();
+    if (meant) return meanThere(meant);
     // A tile tapped with a finger, which has nothing to hover with: it says what it means until the next press, as
     // it would while a mouse rested on it. It is pointed at, not pressed, so nobody walks.
     const tapped = e.pointerType === "touch" ? offerAt() : null;
@@ -936,10 +1011,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     // What this world does with the things visitors carry (NSWP-17). Left out of world.json they work here, as
     // in any world that says nothing; `"items": "none"` turns them off, and then nothing carried is drawn here
     // and no model is fetched for the world; `"play"` says they are the game.
-    const itemsRule = cleanItemsRule((config.world as { items?: unknown }).items);
     // A bag shows the things in it, each drawn from its own model (NSWP-17, "A bag shows the things themselves"):
     // so a model is fetched for the Bag tab in a world with no items too, and for nothing else there.
-    const items = createItems({ relays: config.relays });
     // Where items are drawn, an item's own logic runs too, in its locked box (`item-box.html`, written by the build).
     // Where they arrived: if they join and find themselves inside someone, the kit steps them to the first clear
     // place of the entry point they came by, once, while they are still (NSWP-01, "Places to arrive").
@@ -958,8 +1031,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       ...hud.bounds().filter((b) => b.y + b.height >= innerHeight - 24).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })),
       ...(itemControls?.thumbs().buttons ?? []).map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
     ];
-    const presence = createPresence({ scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemScripts: true, sounds, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), identity: () => arrival.identity(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()) });
+    const presence = createPresence({ scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemScripts: true, sounds, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), identity: () => arrival.identity(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()), onLanded: (l) => { for (const fn of [...landedFns]) fn(l); } });
     presenceNow = presence;
+    playNow = presence.play;
+    meNow = () => presence.session?.self.pubkey ?? null;
     // What is in their hand, pressed: on the bar, by the mouse and R at a desk; in a headset by the trigger, and its
     // second press by B or Y on the hand that holds it.
     // For a client that draws the menu: what is in hand, the rule here for what is carried, and who is in the room.
@@ -1002,7 +1077,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       worldSigner().onChange(() => bagging.refresh());
     }
     // A visitor who was in the room where they came from stays joined here: their own client says so (NSWP-03).
-    ({ refresh, travelling } = addRoomControls(controls, presence, { onState: (s) => (state.room = s), arrived: context, panels, sounds, presenting: () => renderer.xr.isPresenting, ...(config.sharedMusic === false ? { sharedMusic: false } : {}) }));
+    // What someone has done here goes on their card, where this world keeps score or marks anything.
+    const about = scores || achievements ? worldPersonLines({ scores, achievements }) : null;
+    about?.onChange(() => refresh());
+    ({ refresh, travelling } = addRoomControls(controls, presence, { about, onState: (s) => (state.room = s), arrived: context, panels, sounds, presenting: () => renderer.xr.isPresenting, ...(config.sharedMusic === false ? { sharedMusic: false } : {}) }));
     // What the people this visitor follows thought of where each door leads, on the door's sign (NSWP-13). Their
     // own rating always counts; the people they follow do where they have let this world see who that is. Asked of
     // relays by world, never by person; for a guest nothing is asked or shown. Only for a door whose address
@@ -1120,6 +1198,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const movedFrom = rig.position.clone();
   let hoverKept: [number, number] | null = null;
   let hoverTick = 0;
+  /** The thing a scene named that the pointer was last found on (looked for every third frame), and the count. */
+  let thingKept: ReturnType<typeof meantAt> = null;
+  let thingTick = 0;
   // A jump, the same however they are moving: Space, the Jump control where there is no keyboard, A or X in a headset.
   const floorY = rig.position.y;
   const jump = addJump(controls, { presenting: () => renderer.xr.isPresenting, sounds, hud, busy: () => !!panels?.keyboard.open });
@@ -1163,6 +1244,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     // Set by the steps below (as casts, so the checker doesn't take them for null after a step that set them).
     let aimed = null as PortalGate | null;
     let tile = null as { gate: PortalGate; offer: Offer } | null;
+    let thingAimed = null as ReturnType<typeof meantAt>;
     reticle.visible = false;
     // Hands, getting about and the menu button (the headset's input guards its own parts too).
     guard("hands and the menu button", () => input!.update(dt));
@@ -1230,11 +1312,16 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
         panelAimed = panels!.pick(raycaster);
         aimed = panelAimed ? null : gateFor(raycaster.intersectObjects(targets(), false)[0]?.object);
         tile = panelAimed || aimed ? null : (offerAt() ?? tappedTile);
+        // A thing the scene named, under a pointer that hovers: its words beside the controls. Looked for every third
+        // frame, as the floor's ring is: a big world may name hundreds of things.
+        if (fps!.enabled || panelAimed || aimed || tile || currentForm() === "touch") thingKept = null;
+        else if (thingTick++ % 3 === 0) thingKept = meantAt();
+        thingAimed = thingKept;
         // Moving the intense way, the pointer's picture is the kit's to hide: the middle of the view is what points.
-        if (!fps!.enabled) renderer.domElement.style.cursor = aimed || panelAimed ? "pointer" : "grab";
+        if (!fps!.enabled) renderer.domElement.style.cursor = aimed || panelAimed || thingAimed ? "pointer" : "grab";
         // The casual way, with a pointer that hovers: a ring on the floor where a press would take them. With a finger
         // there is nothing to hover with, so only where they are going is marked.
-        const mayHover = !fps!.enabled && !dragging && !panelAimed && !aimed && Math.abs(pointer.x) <= 1 && Math.abs(pointer.y) <= 1 && currentForm() !== "touch";
+        const mayHover = !fps!.enabled && !dragging && !panelAimed && !aimed && !thingAimed && Math.abs(pointer.x) <= 1 && Math.abs(pointer.y) <= 1 && currentForm() !== "touch";
         if (!mayHover) hoverKept = null;
         else if (hoverTick++ % 3 === 0) {
           // Looked for every third frame: finding what is in the way means looking at everything in the place.
@@ -1257,6 +1344,13 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       for (const g of gates) g.aimed = g === aimed ? 1 : 0;
       for (const g of ownGates) g.update(t, dt);
     });
+    guard("a meaning walked to", () => {
+      // Clicked on out of reach, walked to: meant once they have stopped there, and put aside if they didn't get there.
+      if (!meaningAfterWalk || stroll.going) return;
+      const m = meaningAfterWalk;
+      meaningAfterWalk = null;
+      if (farFromThing(m.thing) <= MEAN_REACH + 0.25) controls.meanOn(m.meaning, m.thing);
+    });
     guard("the menu", () => {
       xrConsole.update(dt, camera, renderer.xr.isPresenting);
       if (panels!.keyboard.open) xrConsole.group.visible = false;
@@ -1267,6 +1361,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       // A tile pointed at says what it means: in the card on a flat screen, and in front of its door in a headset.
       for (const g of gates) g.offers.point(tile && tile.gate === g ? tile.offer : null, renderer.xr.isPresenting);
       if (tile) controls.setTarget(`${tile.offer.name}: ${String(tile.gate.group.userData.label ?? "A doorway")}`, [tile.offer.words]);
+      // A thing the scene named a meaning of: its words ("Take the ball"), or the meaning's own.
+      else if (thingAimed) controls.setTarget(thingAimed.says ?? meaningWord(thingAimed.meaning), []);
       else controls.setTarget(aimed ? `${sign}${aimed.destination.url ? `, at ${new URL(aimed.destination.url).host}` : ""}` : "");
     });
     guard("people", () => presenceUpdate(dt));
@@ -1286,11 +1382,6 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   worldOpened();
 }
 
-/**
- * What a visitor is told, once a visit, when a part of the world's frame fails and is left out (the rest goes on): the
- * same words as the kit's own worlds (NSWP `sites/shared/world.ts`, `WORLD_PART_STOPPED`).
- */
-const WORLD_PART_STOPPED = "Part of this world stopped working. The menu and the way out still work.";
 
 /**
  * A portal placed by a world's coordinate knows the world's key, not its name
@@ -1334,3 +1425,9 @@ async function namePortals(gates: PortalGate[], relays: string[], state: Record<
     /* relays unreachable: the signs keep their short names */
   }
 }
+
+/** A meaning as a word to show where a scene gave none: "Take", "Let go". */
+const meaningWord = (meaning: string): string => {
+  const w = meaning.replace("-", " ");
+  return w[0]!.toUpperCase() + w.slice(1);
+};

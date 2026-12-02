@@ -48,6 +48,19 @@ if (v.errors.length === 0) ok("world.json and home.json are valid");
   for (const i of issues) (i.level === "error" ? bad : warn)(`world.json: ${i.message}`);
   if (!issues.length) ok(`every entry point in world.json has its places to arrive (${Object.keys(files.config.entryPoints ?? {}).length})`);
 }
+// Scores and achievements (NSWP-15, NSWP-16): what world.json names and what its announcement says agree.
+{
+  const caps = files.config.world.capabilities ?? [];
+  const pairs = [
+    ["scores", "boards", (files.config.boards ?? []).length],
+    ["achievements", "achievements", (files.config.achievements ?? []).length],
+  ];
+  for (const [cap, field, count] of pairs) {
+    if (count && !caps.includes(cap)) bad(`world.json names ${field} (${count}) but its capabilities don't say "${cap}": add it, so doors and lobbies say this world keeps them.`);
+    else if (!count && caps.includes(cap)) bad(`world.json says "${cap}" in its capabilities but names no ${field}: name them, or take "${cap}" out.`);
+    else if (count) ok(`world.json's ${field} (${count}) and its "${cap}" capability agree`);
+  }
+}
 const placeholder = new URL(files.config.world.url).hostname === "example.com";
 if (placeholder) warn("world.json still has the placeholder address (example.com). Set `url` before you announce this world.");
 
