@@ -187,6 +187,9 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   // ctx.scene, ctx.camera, ctx.renderer: plain Three.js objects.
   // ctx.rig: move this to move the visitor. Never move the camera itself.
   // ctx.layout: home.json, parsed. ctx.config: world.json. ctx.arrival: how they arrived, or null.
+  // ctx.panel(content, place?): hang a note, a picture or a video of the world's own, for every visitor.
+  // ctx.play: items in play (where a shot came to rest, supply, the world's own bodies), or null.
+  // ctx.scores and ctx.achievements: where world.json names `boards` and `achievements`, or null.
   return {
     update(t, dt) { /* every frame; t and dt are in seconds */ },
     canStand(x, z) { return true; }, // false inside walls and past edges
@@ -215,6 +218,20 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   a single pinch, so everything must also work by pointing and selecting.
   Don't load a controller's or a hand's 3D model from another site: it tells
   that site which headset each visitor owns.
+- **Games.** Say what a player can mean with `ctx.controls.means([...])`
+  (never name a key): the kit hears it from every way of playing, and a
+  click or a tap on a thing you name (`things`) means it on that thing. With
+  `"items": "play"` in `world.json` and rooms, `ctx.play` tells you where a
+  shot came to rest (`onLanded`), lets you say how many a visitor carries
+  (`supply`) and gives your own bodies an item (`bodyHolds`, `sendFor`).
+  Nothing of it is said to the room. A round is yours: `ctx.controls.setPlaying(true)`
+  while it runs. Name `boards` (NSWP-15) or `achievements` (NSWP-16) in
+  `world.json`, with `scores` or `achievements` in its capabilities, and
+  `ctx.scores.record(board, n)` and `ctx.achievements.earn(id)` keep them;
+  posting is the visitor's own press. A score is kept against the world's
+  own coordinate, so only once the world is signed. The guides:
+  [controls](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/docs/controls-in-every-mode.md),
+  [a game with items](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/docs/a-game-with-items.md).
 - **Units and axes.** Metres. Y is up. A visitor arrives at `main-entrance` in
   `world.json` (by default `[0, 0, 4]`) facing −Z, with their eyes about 1.6 m
   up. Put the things they should see first in front of them, at negative Z.
