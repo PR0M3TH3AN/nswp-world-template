@@ -4,7 +4,7 @@ import {
 } from "./shared-IDHRIH3X.js";
 import {
   resumeFullscreen
-} from "./shared-HAQNLFU3.js";
+} from "./shared-N3XJFG6I.js";
 import {
   arriveAs,
   arriveWith,
@@ -116,6 +116,12 @@ function createDevicesOut(opts = {}) {
 var shared = null;
 function devicesOut() {
   return shared ??= createDevicesOut();
+}
+
+// packages/sdk/src/leaving.ts
+var onPurposeUntil = 0;
+function leavingOnPurpose() {
+  onPurposeUntil = Date.now() + 5e3;
 }
 
 // packages/sdk/src/file-hosts.ts
@@ -3701,6 +3707,7 @@ function watchBrought() {
       return;
     }
     takeBrought();
+    leavingOnPurpose();
     location.reload();
   });
 }
@@ -3930,7 +3937,9 @@ var portal = {
     }
     const airlock = portal.airlockFor(opts);
     if (airlock) {
-      location.assign(await toLocal(buildAirlockUrl(airlock, dest, carried(opts, immersive))));
+      const to = await toLocal(buildAirlockUrl(airlock, dest, carried(opts, immersive)));
+      leavingOnPurpose();
+      location.assign(to);
       return;
     }
     showFallback(dest);
@@ -3950,7 +3959,9 @@ var portal = {
       } catch {
       }
     }
-    location.assign(await toLocal(buildWayUrl(airlock, carried(opts, immersive))));
+    const way = await toLocal(buildWayUrl(airlock, carried(opts, immersive)));
+    leavingOnPurpose();
+    location.assign(way);
     return true;
   },
   /**
@@ -4004,7 +4015,9 @@ var portal = {
       } catch {
       }
     }
-    location.assign(await toLocal(buildAirlockUrl(airlock, here, { ...carried(opts, immersive), who: what === "look" ? "look" : true })));
+    const to = await toLocal(buildAirlockUrl(airlock, here, { ...carried(opts, immersive), who: what === "look" ? "look" : true }));
+    leavingOnPurpose();
+    location.assign(to);
     return true;
   },
   /**
@@ -4023,7 +4036,9 @@ var portal = {
       } catch {
       }
     }
-    location.assign(await toLocal(buildWayUrl(airlock, { ...carried(opts, immersive), doors: true })));
+    const doors = await toLocal(buildWayUrl(airlock, { ...carried(opts, immersive), doors: true }));
+    leavingOnPurpose();
+    location.assign(doors);
     return true;
   }
 };
@@ -4059,7 +4074,10 @@ function showFallback(dest) {
   go.disabled = !chk?.ok;
   cancel.onclick = () => host.remove();
   go.onclick = () => {
-    if (chk?.ok) void toLocal(buildArrivalUrl(chk.value.url, dest.entryPoint ? { entry: dest.entryPoint } : {})).then((to) => location.assign(to));
+    if (chk?.ok) void toLocal(buildArrivalUrl(chk.value.url, dest.entryPoint ? { entry: dest.entryPoint } : {})).then((to) => {
+      leavingOnPurpose();
+      location.assign(to);
+    });
   };
   row.append(cancel, go);
   card.append(h, where, row);
@@ -4072,6 +4090,7 @@ export {
   DEVICES_OUT_EVERY_MS,
   createDevicesOut,
   devicesOut,
+  leavingOnPurpose,
   bytesToHex,
   sha256,
   filesAnywhere,

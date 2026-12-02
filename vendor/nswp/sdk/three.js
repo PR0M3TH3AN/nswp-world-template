@@ -10,6 +10,7 @@ import {
   GATE_TIMES,
   HELD_CLOSED,
   HELD_HOLD,
+  HELD_HOLD_TOUCH,
   HELD_ONE_HAND,
   INTENSE_COMFORT,
   ITEM_BUDGET,
@@ -18,10 +19,13 @@ import {
   JUMP_SPEED,
   LIBRARY_LIMITS,
   OWN_PAGE_WORDS,
+  PAD_SIZES,
   PANEL_LIMITS,
   PANEL_LOOKS,
   PERSON_FACES,
   PORTAL_WATER,
+  RUN_PAST,
+  STICK_REST,
   TAP_MS,
   VR_WAY_TABS,
   WORLD_BODIES_MOST,
@@ -68,6 +72,7 @@ import {
   createProfiles,
   createSaves,
   createScores,
+  createTouchPad,
   createWorldSigner,
   createXrInput,
   doorArcStep,
@@ -124,8 +129,8 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-FX2UR2PW.js";
-import "./shared-7DYKFTFP.js";
+} from "./shared-UQ7HCRLN.js";
+import "./shared-UY2A5J65.js";
 import {
   addDoorControls,
   vouchedWords
@@ -147,12 +152,12 @@ import {
   createSounds,
   saveFile
 } from "./shared-3TYMYWOX.js";
-import "./shared-B3ONC7QB.js";
+import "./shared-IVUVWAQ5.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
   resumeFullscreen
-} from "./shared-HAQNLFU3.js";
+} from "./shared-N3XJFG6I.js";
 import {
   DOUBLE_TAP,
   DRAG_LOOK,
@@ -188,7 +193,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-FK7UAYWC.js";
+} from "./shared-HDZW2R4D.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -199,9 +204,10 @@ import {
   loadPicture,
   loadPictureDots,
   onPicturesChange,
+  padMeanings,
   setShowsPictures,
   showsPictures
-} from "./shared-BZL2I7XC.js";
+} from "./shared-C7OWCKOX.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -245,6 +251,7 @@ export {
   GATE_TIMES,
   HELD_CLOSED,
   HELD_HOLD,
+  HELD_HOLD_TOUCH,
   HELD_ONE_HAND,
   INTENSE_COMFORT,
   ITEM_BUDGET,
@@ -260,6 +267,7 @@ export {
   MEAN_REACH,
   OFFER_WORDS,
   OWN_PAGE_WORDS,
+  PAD_SIZES,
   PANEL_LIMITS,
   PANEL_LOOKS,
   PATH_MOST,
@@ -268,7 +276,9 @@ export {
   PITCH_LIMIT,
   PORTAL_WATER,
   RUN,
+  RUN_PAST,
   SPRINT,
+  STICK_REST,
   TAP_MS,
   TAP_REACH,
   TILT_LIMIT,
@@ -338,6 +348,7 @@ export {
   createStay,
   createStepPace,
   createStroll,
+  createTouchPad,
   createVoice,
   createWorldSigner,
   createXrInput,
@@ -381,6 +392,7 @@ export {
   ordinal,
   outOfVr,
   overHatLimits,
+  padMeanings,
   paintHealth,
   panoramaTexture,
   prefersFullscreen,
