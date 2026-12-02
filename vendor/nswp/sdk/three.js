@@ -5,6 +5,7 @@ import {
   DOCENT_LIMITS,
   DOOR_REACH,
   DOOR_SPACING,
+  FRAME_GUARD_SAYS,
   FROM_YOUR_PHONE,
   GATE_TIMES,
   HELD_CLOSED,
@@ -49,6 +50,7 @@ import {
   createDoorRatings,
   createFigure,
   createFloorMarks,
+  createFrameGuard,
   createItemPreviews,
   createItems,
   createJump,
@@ -119,7 +121,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-H5CDYYGH.js";
+} from "./shared-QHFUK76D.js";
 import "./shared-7DYKFTFP.js";
 import {
   addDoorControls,
@@ -142,7 +144,7 @@ import {
   createSounds,
   saveFile
 } from "./shared-3TYMYWOX.js";
-import "./shared-ZKITYPVH.js";
+import "./shared-3IAZZTYG.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
@@ -183,7 +185,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-EDHWUZEY.js";
+} from "./shared-KQK7O47O.js";
 import {
   PICTURE_LIMITS,
   createControls,
@@ -192,7 +194,7 @@ import {
   onPicturesChange,
   setShowsPictures,
   showsPictures
-} from "./shared-NKEUYZUH.js";
+} from "./shared-RNHRCQVI.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -230,6 +232,7 @@ export {
   DRAG_LOOK,
   FACE_RATE,
   FOV_STEPS,
+  FRAME_GUARD_SAYS,
   FROM_YOUR_PHONE,
   GATE_TIMES,
   HELD_CLOSED,
@@ -302,6 +305,7 @@ export {
   createFigure,
   createFloorMarks,
   createFps,
+  createFrameGuard,
   createItemPreviews,
   createItems,
   createJump,
