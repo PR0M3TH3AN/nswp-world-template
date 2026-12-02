@@ -8,7 +8,7 @@ import {
   createAlloy,
   createPortalWindow,
   textSprite
-} from "./shared-3G3RBHBE.js";
+} from "./shared-PE476LM3.js";
 import "./shared-7DYKFTFP.js";
 import {
   OFFER_ICONS
