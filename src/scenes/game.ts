@@ -81,6 +81,18 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   ctx.controls.setCorner("top-right");
   ctx.controls.setKeys({ hotbar: false });
 
+  // A thing this world offers to take away (world.json's `items_offered`, the dart blaster to start with): a click or
+  // a tap on it puts it in the visitor's hand and their bag at once (`ctx.offerItem`). The first one offered, on a
+  // crate between the benches.
+  const offered = ctx.config.world.items_offered?.[0];
+  if (offered) {
+    const crate = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), new THREE.MeshStandardMaterial({ color: accent, roughness: 0.6 }));
+    crate.name = "offered-crate";
+    crate.position.set(0, 0.25, 2.5);
+    scene.add(crate);
+    ctx.offerItem(crate, offered);
+  }
+
   const head = new THREE.Vector3();
   let found = 0;
   return {
