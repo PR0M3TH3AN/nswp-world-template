@@ -125,7 +125,7 @@ again after changing this, so doors elsewhere say the same.
   ordinary meshes, and nothing of yours has to be an item.
 - **A person is reached only if their own device says so.** With no rule of your own, it takes from their health
   (five, back by itself). A visitor can mute one person's items from that person's card.
-- **Fire and Reload** are on the bar, on the mouse and R at a desk, and on the trigger in a headset.
+- **Fire and Reload** are on the bar, on the mouse and R at a desk. In a headset, Fire is the trigger, and Reload is B or Y on the hand that holds it.
 
 The locked box needs your host to serve `item-box.html` under its own rules and without your site's. The build
 writes that for Vercel (`vercel.json`) and Cloudflare Pages (`_headers`). On a host that can't, the box doesn't
@@ -208,8 +208,10 @@ To take it in:
 npm run update
 ```
 
-It replaces what the template owns (`vendor/`, `src/plumbing/`, `scripts/`)
-and leaves everything of yours alone. Then `npm install`, `npm run check`,
+It replaces what the template owns (`vendor/`, `src/plumbing/`, `scripts/`).
+Of yours it changes only `package.json`: the tools the template needs are
+brought up to its versions, and a command the template has that yours lacks
+is added. A command you have is never changed. Then `npm install`, `npm run check`,
 look at your world, and build and upload as usual.
 
 On GitHub, a job does this for you once a week and opens a pull request when
@@ -231,9 +233,9 @@ writes `look.png`, the view from where visitors arrive (it needs Google Chrome
 installed). `npm run look -- --around` writes one picture each way. It is for
 an AI assistant that can't open a browser, and for a quick check of your own.
 
-## Two rules
+## Three rules
 
-Whatever you build, keep these. `npm run check` looks for both.
+Whatever you build, keep these. `npm run check` looks for all three.
 
 1. **Anything that takes a visitor to another site is a portal.** A portal
    sends them through their own Airlock, a plain page that shows the real
@@ -247,6 +249,8 @@ Whatever you build, keep these. `npm run check` looks for both.
    names no sign-in address sees "You are a guest here. Sign in" in its
    place, which takes them to their own client and brings them back. That
    row is all a world does about signing in.
+3. **Load no code from another site.** Keep every script in this folder, so
+   nothing foreign can read how a visitor arrived.
 
 ## Put it online
 
@@ -478,7 +482,7 @@ their game through, so look yourself before you publish.
 
 ## The protocol
 
-The rules this world follows are written down as eleven short documents:
+The rules this world follows are written down as short documents, one for each format:
 [the NSWP protocol documents](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/tree/main/protocol). You don't need them to build a scene. Read
 them if you want to know what a door, an arrival or a look is on the wire, or
 to build a world without this template:
