@@ -18,7 +18,7 @@ import * as THREE from "three";
 import { checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { createPortalGate, PORTAL_HEIGHT, PORTAL_WIDTH, type PortalGate } from "nswp-sdk/home";
-import { addBagControls, createFrameGuard, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, panoramaTexture, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
+import { addBagControls, createFrameGuard, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, panoramaTexture, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -266,6 +266,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // Hands in a headset are set up further down, once there is something to point with.
   let input: XrInput | null = null;
   const toHold: [THREE.Object3D, GrabOptions | undefined][] = [];
+  const toHang: [PanelContent, Partial<PanelPlace> | undefined][] = [];
+  /** The panels, once made further down: a scene asks for a panel while it is built, before they are. */
+  let hangIn: Panels | null = null;
   /**
    * What a door looks into: a 360° picture of the world it leads to, seen through the doorway (spec §5.8). Only
    * a picture this site ships itself is ever shown (doors/, made by `npm run doors`), so nothing is asked of the
@@ -337,6 +340,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     grabbable(object, options) {
       if (input) input.grabbable(object, options);
       else toHold.push([object, options]);
+    },
+    panel(content, place) {
+      if (hangIn) hangIn.open(content, { ...(place ? { place } : {}), keep: false });
+      else toHang.push([content, place]);
     },
     scene,
     camera,
@@ -806,6 +813,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     },
     // The kit's held hands for a Quest's controllers, copied beside the page at build (scripts/lib.mjs), as its sounds are.
     handsAt: "hands/kit/",
+    // The light on the controllers and hands: this world's own accent, as in the kit's own worlds.
+    accent: layout.room.accent,
     onMenu: () => xrConsole.setOpen(!xrConsole.open),
     // While an item with a second press is held, B or Y on its hand is that press (Reload), and the menu is the free
     // hand's. Something held that has none (a lantern), and with the console open, either hand's B or Y is the menu,
@@ -830,6 +839,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   panels = createPanels({ scene, camera, accent: controls.theme.accent, input, keep: `nswp-world:${location.pathname}:panels`, session: () => renderer.xr.getSession() });
   addPanelControls(controls, panels, { presenting: () => renderer.xr.isPresenting, kept: true });
   hooks.panels = panels;
+  // A scene's own panels, asked for before the panels were made: there for every visitor, kept by none of them.
+  hangIn = panels;
+  for (const [content, place] of toHang) panels.open(content, { ...(place ? { place } : {}), keep: false });
   if (brought) {
     // The terminal's own code is fetched only now, and only for the owner who brought one.
     const { addBroughtTerminals } = await import("nswp-sdk/terminal");
