@@ -3,12 +3,12 @@ import {
 } from "./shared-EGXGKKYY.js";
 import {
   visitorsOwnRow
-} from "./shared-EDHWUZEY.js";
+} from "./shared-KQK7O47O.js";
 import {
   KIT_QUESTION_TABS,
   SUMMON_KEY,
   loadPicture
-} from "./shared-NKEUYZUH.js";
+} from "./shared-RNHRCQVI.js";
 import {
   changeSettings,
   currentSettings,
