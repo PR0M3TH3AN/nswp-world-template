@@ -13,6 +13,8 @@ declare module "virtual:site" {
     places: Record<string, string>;
     /** What each door's place does with the things visitors carry, by the door's coordinate: "allowed" or "play", as its own announcement said. */
     carried: Record<string, string>;
+    /** Each door's place's own lists of the items it takes, by the door's coordinate (NSWP-17, "A world's lists"), where its announcement named any: so its sign says "Only some items here". */
+    listed?: Record<string, { items_only?: string[]; items_refused?: string[] }>;
     /** What each door's place offers, by the door's coordinate: the modes and capabilities its own announcement named, and the listings it says it is entered by, where it names any. Absent for a door not asked about since this was kept. */
     offered: Record<string, { modes: string[]; capabilities: string[]; access?: string[] }>;
     /** What each door's place is called, by the door's coordinate, as its own announcement said when `npm run doors` last asked. */

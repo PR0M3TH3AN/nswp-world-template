@@ -112,6 +112,21 @@ world unless you turn them off, in `world.json`:
 - **`"play"`:** the same today. It says items are part of the game here, and a door to your world warns people
   before they come in.
 
+You can also say which items your world takes, beside `"items"`:
+
+```json
+"world": { "items_refused": ["37303:<maker's key>:<item's name>"], "items_only": ["<a maker's key>"] }
+```
+
+- **`"items_only"`:** only the items, or every item of the makers, it names work here.
+- **`"items_refused"`:** every item works here but those it names.
+- **Both:** a refusal beats an allowing. `"none"` still refuses everything.
+
+An item your world refuses isn't drawn on anyone and does nothing; its holder sees "Not allowed here" on it in the Bag,
+and it stays in their bag. Doors to your world say "Only some items here". Each list names at most 64 entries, each an
+item's coordinate or a maker's 64-hex key. `npm run check` and `npm run sign` refuse anything else, and refuse a world
+that offers (`items_offered`) something it refuses.
+
 Each person who sees a held item fetches it from wherever its maker keeps it, checks it is the file its maker
 signed, and counts it against a size limit. One that fails is drawn as a plain block of the right size. Your world
 can't change anyone's bag, and a visitor can turn every item off for themselves in the Bag tab. Sign and announce

@@ -79,6 +79,9 @@ for (const key of wanted.keys()) {
     ...(world.category ? { category: world.category } : {}),
     ...(world.url ? { url: world.url } : {}),
     ...(world.items ? { items: world.items } : {}),
+    // And its own lists of the items it takes, where it named any: its door then says "Only some items here".
+    ...(world.items_only ? { items_only: world.items_only } : {}),
+    ...(world.items_refused ? { items_refused: world.items_refused } : {}),
     modes: world.modes,
     capabilities: world.capabilities,
     // The listings it is entered by, where it names any: "paid to enter" is lit only for a real one, and the kit decides which are.
