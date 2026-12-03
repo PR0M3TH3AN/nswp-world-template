@@ -43,6 +43,12 @@ export interface WorldConfig {
    */
   sharedMusic?: boolean;
   /**
+   * Whether this world's page may run WebAssembly, for an engine shipped as WebAssembly (Godot, a voice or a physics
+   * engine). The site's own setting, read by the build into the page's rules (`'wasm-unsafe-eval'`), and not part of
+   * the signed announcement. Off unless true.
+   */
+  webassembly?: boolean;
+  /**
    * How much room the controls take. `presence` is "full" (the whole HUD),
    * "quiet" (one mark in `corner`) or "hidden". `keys` changes or switches off
    * the keys the HUD answers to: `{ "menu": "p", "hotbar": false }`.
