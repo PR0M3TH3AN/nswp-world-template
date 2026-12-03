@@ -12,10 +12,10 @@ import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-4NTVALON.js";
+} from "./shared-3DTABSDV.js";
 import {
   ICONS
-} from "./shared-Z37OFDIX.js";
+} from "./shared-IPC5OEYF.js";
 import {
   fullscreenAction,
   watchEscape
@@ -31,11 +31,11 @@ import {
   deskMovingSwitch,
   modelsSwitch,
   picturesSwitch
-} from "./shared-TIBJYWHN.js";
+} from "./shared-EJJNLC35.js";
 import {
   STANDARD_TABS,
   standardTab
-} from "./shared-BXKSC3NA.js";
+} from "./shared-IEKK2QR7.js";
 import {
   arriveWith,
   changeSettings,
