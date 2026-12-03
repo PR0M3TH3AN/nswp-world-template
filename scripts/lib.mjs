@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildLayoutEvent, buildWorldEvent, cleanItemsRule, cleanLightningAddress, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, verifyEvent } from "../vendor/nswp/nswp-core.js";
+import { buildLayoutEvent, buildWorldEvent, cleanItemLists, cleanItemsRule, cleanLightningAddress, itemListsIssue, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, verifyEvent } from "../vendor/nswp/nswp-core.js";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const dist = join(root, "dist");
@@ -97,6 +97,8 @@ export function readDoors() {
   const places = {};
   /** What each place does with the things visitors carry, where its announcement said: "allowed" or "play". */
   const carried = {};
+  /** Each place's own lists of the items it takes, where its announcement named any (NSWP-17, "A world's lists"). */
+  const listed = {};
   /**
    * What each place offers, as its announcement said when `npm run doors` last asked: the modes and capabilities it
    * names, word for word, and the listings it says it is entered by. A door noted before this was kept has none,
@@ -107,7 +109,7 @@ export function readDoors() {
   const titles = {};
   const files = [];
   const problems = [];
-  if (!existsSync(path)) return { doors, kinds, places, carried, offered, titles, files, problems, watch: [] };
+  if (!existsSync(path)) return { doors, kinds, places, carried, listed, offered, titles, files, problems, watch: [] };
   let index = {};
   try {
     index = JSON.parse(readFileSync(path, "utf8"));
@@ -118,6 +120,8 @@ export function readDoors() {
     if (typeof entry?.category === "string" && /^[a-z]{1,20}$/.test(entry.category)) kinds[coordinate] = entry.category;
     // Whatever the place said, turned off included: a door says "No items here" too.
     if (entry?.items === "none" || entry?.items === "allowed" || entry?.items === "play") carried[coordinate] = entry.items;
+    // And its own lists, as a reader takes them: its sign then says "Only some items here".
+    if (entry?.items_only !== undefined || entry?.items_refused !== undefined) listed[coordinate] = cleanItemLists(entry).lists;
     if (typeof entry?.url === "string" && /^https:\/\/[^\s]{1,300}$/.test(entry.url)) places[coordinate] = entry.url;
     if (typeof entry?.title === "string" && entry.title.trim()) titles[coordinate] = entry.title.replace(/\s+/g, " ").trim().slice(0, 80);
     const words = (list, shape = /^[a-z0-9-]{1,40}$/) => (Array.isArray(list) ? list.filter((w) => typeof w === "string" && shape.test(w)).slice(0, 40) : null);
@@ -133,7 +137,7 @@ export function readDoors() {
       if (!files.includes(`${hash}.webp`)) files.push(`${hash}.webp`);
     }
   }
-  return { doors, kinds, places, carried, offered, titles, files, problems, watch: [path] };
+  return { doors, kinds, places, carried, listed, offered, titles, files, problems, watch: [path] };
 }
 
 /** Where this world's publisher key is kept. Never inside the repository. */
@@ -176,6 +180,10 @@ export function validate({ config, home, pictures }) {
     warnings.push(...r.warnings.map((w) => `${name}: ${w.message}`));
   }
   if (!config.entryPoints?.["main-entrance"]) errors.push('world.json: entryPoints needs a "main-entrance".');
+  // Its own lists of the items it takes (NSWP-17, "A world's lists"): signed only as a reader takes them, and never
+  // refusing what it offers itself. The kit's `nswp sign-world` refuses the same.
+  const listedIssue = itemListsIssue(config.world);
+  if (listedIssue) errors.push(`world.json: ${listedIssue}`);
   // Who the world is for is the builder's to say, and a site that keeps adult worlds out reads it.
   if (config.world?.audience === undefined) warnings.push('world.json: say who this world is for with "audience": "kids", "general" (not made for kids) or "adult" (NSFW). Without it, sites that are careful may not list it.');
   else if (!["kids", "general", "adult"].includes(config.world.audience)) errors.push('world.json: "audience" is "kids", "general" or "adult".');
@@ -264,7 +272,7 @@ const nswpPlugin = {
       const shown = readDoors();
       return {
         warnings: [...state.pictures.problems, ...shown.problems].map((text) => ({ text })),
-        contents: JSON.stringify({ layout: templates(state).layout, publisher: state.signed.world?.pubkey ?? null, doors: shown.doors, kinds: shown.kinds, places: shown.places, carried: shown.carried, offered: shown.offered, titles: shown.titles }),
+        contents: JSON.stringify({ layout: templates(state).layout, publisher: state.signed.world?.pubkey ?? null, doors: shown.doors, kinds: shown.kinds, places: shown.places, carried: shown.carried, listed: shown.listed, offered: shown.offered, titles: shown.titles }),
         loader: "json",
         watchFiles: [join(root, "home.json"), join(root, "world.json"), join(root, "src", "index.html"), join(root, "signed", "world.event.json"), ...state.pictures.files.map((f) => join(PICTURES, f)), ...shown.watch],
         watchDirs: existsSync(PICTURES) ? [PICTURES] : [],

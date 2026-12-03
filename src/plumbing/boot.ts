@@ -15,7 +15,7 @@
  * and gaze-and-pinch all produce, so nothing here is specific to one headset.
  */
 import * as THREE from "three";
-import { itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState } from "@nswp/core";
+import { cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { createPortalGate, PORTAL_HEIGHT, PORTAL_WIDTH, type PortalGate } from "nswp-sdk/home";
 import { addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, panoramaTexture, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
@@ -307,7 +307,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
         // What kind of place it leads to, on its sign: its own word, noted when `npm run doors` last asked.
         gate.setCategory(site.kinds?.[coordinate]);
         // And whether items are part of play there (NSWP-17): told on the sign, before anyone goes in.
-        gate.setItems(site.carried?.[coordinate]);
+        // Its rule, and its own lists where it named any: "Only some items here" (NSWP-17, "A world's lists").
+        gate.setItems({ items: site.carried?.[coordinate], ...site.listed?.[coordinate] });
         // And what it offers (NSWP-01): the kit's tiles beside the door, lit for what its announcement said and dark
         // for what it didn't. A door nobody has asked about has none.
         const said = site.offered?.[coordinate];
@@ -354,6 +355,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // world that says nothing; `"items": "none"` turns them off; `"play"` says they are the game. A bag shows the things
   // in it, each drawn from its own model, so the items are made for the Bag tab in a world with no items too.
   const itemsRule = cleanItemsRule((config.world as { items?: unknown }).items);
+  // This world's own lists of the items it takes (`items_only`, `items_refused` in world.json; NSWP-17, "A world's
+  // lists"): an item they refuse is drawn on nobody here, does nothing, and says "Not allowed here" in its holder's Bag.
+  const itemLists = cleanItemLists(config.world).lists;
   const items = createItems({ relays: config.relays });
   // Items in play, for the scene's own code (the kit's world-play.ts), where items are in play and there are rooms:
   // made before the room that runs them, so a scene can listen from its first line; each call asks for the play as it
@@ -384,7 +388,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // What this world offers to put in a visitor's bag (world.json's `items_offered`, which its manifest says too), and
   // the scene's way to name a thing in the world as one of them (`ctx.offerItem`): a click or a tap on it is the one
   // press its tile in the Bag is, held and put in their bag at once where no client writes the bag.
-  const itemsHere = itemsOffered(config.world);
+  // Never what it refuses itself (`npm run check` and `npm run sign` refuse a world.json that offers one).
+  const itemsHere = itemsOffered(config.world).filter((e) => itemAllowed({ items: itemsRule, ...itemLists }, offeredCoordinate(e)));
   let pressOffered: (item: string) => Promise<void> = async () => {};
   const offerItem = offerItemFor(controls, { offered: () => itemsHere, press: (item) => pressOffered(item) });
   const ctx: SceneContext = {
@@ -1128,7 +1133,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       ...hud.bounds().filter((b) => b.y + b.height >= innerHeight - 24).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })),
       ...(itemControls?.thumbs().buttons ?? []).map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
     ];
-    const presence = createPresence({ scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemScripts: true, sounds, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), identity: () => arrival.identity(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()), onLanded: (l) => { for (const fn of [...landedFns]) fn(l); } });
+    const presence = createPresence({ scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemLists: () => itemLists, itemScripts: true, sounds, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), identity: () => arrival.identity(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()), onLanded: (l) => { for (const fn of [...landedFns]) fn(l); } });
     presenceNow = presence;
     playNow = presence.play;
     meNow = () => presence.session?.self.pubkey ?? null;
@@ -1174,6 +1179,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
         items,
         me,
         rule: () => itemsRule,
+        itemLists: () => itemLists,
         place: () => config.world.title,
         holding: () => presence.holding,
         hold: async (item, tints) => {
