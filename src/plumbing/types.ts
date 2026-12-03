@@ -2,7 +2,7 @@
 import type * as THREE from "three";
 import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@nswp/core";
 import type { PortalGate } from "nswp-sdk/home";
-import type { Achievements, FigureStyle, GrabOptions, PanelContent, PanelPlace, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
+import type { Achievements, DoorHall, FigureStyle, GrabOptions, PanelContent, PanelPlace, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
 
 /** world.json */
@@ -101,6 +101,19 @@ export interface SceneContext {
   addPortal(destination: PortalDestination | { coordinate: string }, opts?: PortalOptions): PortalGate;
   /** Hand over portals made elsewhere (the home's own, say) so visitors can go through them. */
   usePortals(gates: PortalGate[]): void;
+  /**
+   * Take portals back: nobody can go through them, point at them or find them in Travel any more. For doors that
+   * come and go. It doesn't take them out of the scene or dispose of them: that is yours (`gate.dispose()`).
+   */
+  dropPortals(gates: PortalGate[]): void;
+  /**
+   * A hall of doors this world stands (`createDoorHall` from `nswp-sdk/three`): its doorways are walked into,
+   * pointed at and taken through the visitor's Airlock as this world's own are, and listed in a menu section of
+   * their own ("Doors here", or `section`). The visitor may walk its corridor past where the scene ends. What is
+   * said of each place is only what the kit checked itself (`followHall`). Place it (`hall.group`) and add it to the
+   * scene yourself; the plumbing steps it each frame.
+   */
+  useHall(hall: DoorHall, opts?: { section?: string }): void;
   /**
    * Make something a visitor in a headset can pick up, with a controller's
    * grip or a pinch of tracked fingers: `ctx.grabbable(mesh, { release:

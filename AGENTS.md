@@ -34,7 +34,8 @@ disagree, the documents are right and this file has a bug.
 ## Rules that must survive any change
 
 1. **Every way out is a portal.** Anything that takes a visitor to another site
-   goes through `ctx.addPortal()` or a portal handed to `ctx.usePortals()`. Do
+   goes through `ctx.addPortal()`, a portal handed to `ctx.usePortals()` or a
+   hall of doors handed to `ctx.useHall()`. Do
    not write `location.href = …`, `location.assign()`, `window.open()` or a
    link to another site. A portal sends the visitor through their own Airlock,
    which shows the real address and waits for them to agree. That page is the
@@ -192,6 +193,9 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   //   tap on it puts it in the visitor's hand and their bag at once. ctx.offerItem(thing, "") takes it away.
   // ctx.play: items in play (where a shot came to rest, supply, the world's own bodies), or null.
   // ctx.scores and ctx.achievements: where world.json names `boards` and `achievements`, or null.
+  // ctx.dropPortals(gates): take back doors handed over or added, for doors that come and go.
+  // ctx.useHall(hall, { section }): a hall of doors (createDoorHall from nswp-sdk/three), placed and added to the
+  //   scene by you; its doorways are this world's doors, listed in "Doors here", walkable past where the scene ends.
   return {
     update(t, dt) { /* every frame; t and dt are in seconds */ },
     canStand(x, z) { return true; }, // false inside walls and past edges
