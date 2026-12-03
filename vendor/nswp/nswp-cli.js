@@ -2974,7 +2974,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.115.0";
+var KIT_VERSION = "0.116.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -4562,6 +4562,20 @@ async function fetchManifest(urlOrOrigin, fetchImpl = fetch, timeoutMs = 8e3) {
     clearTimeout(timer);
   }
 }
+
+// packages/core/dist/avatar.js
+var LOOK_PARTS = {
+  build: ["medium", "slight", "broad"],
+  head: ["round", "square", "tall", "wedge", "flat", "faceted"],
+  face: ["band", "split", "dots", "tee", "slit", "wide"],
+  accessory: ["none", "antenna", "halo", "hat", "crest", "fins"],
+  body: ["cloak", "coat", "plate", "robe"],
+  shoulders: ["none", "pads", "mantle", "collar"],
+  pattern: ["plain", "halves", "stripe", "bands", "yoke"],
+  finish: ["matte", "gloss", "sheen"]
+};
+var LOOK_COLORS = ["color", "accent", "light"];
+var LOOK_FIELDS = [...LOOK_COLORS, ...Object.keys(LOOK_PARTS), "eye", "chest"];
 
 // packages/core/dist/arrival.js
 var decoder2 = new TextDecoder();
