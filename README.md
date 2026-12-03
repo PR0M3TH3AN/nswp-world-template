@@ -30,6 +30,26 @@ Open the address it prints. Drag to look around, walk with W, A, S, D, and
 click a portal to go through it. Add `?xr=emulate` to the address to try VR
 with a pretend headset.
 
+### On your own phone and headset, before it is online
+
+`npm run dev` answers this computer only, over plain http, where no other
+device could sign in, use the microphone or enter VR. To try your world on
+your own phone or headset first, build it (`npm run build`), then serve its
+`dist/` on your network over https with the kit's local server, from a
+checkout of the kit's repository
+([Nostr-Spatial-Web-Protocol--NSWP-](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-)):
+
+```bash
+npm run serve:local -- --lan --https --site ../my-world/dist
+```
+
+It serves your world under the content rules its own build wrote, at one
+https address that every device on your network uses. Its first run makes a
+certificate on your computer, whose fingerprint each device asks you to
+check once. Its
+[`docs/local-server.md`](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/docs/local-server.md)
+("Your own world, on your phone and headset") says the rest.
+
 ## Make it yours
 
 Three files hold everything that is yours. The world rebuilds as you save.
