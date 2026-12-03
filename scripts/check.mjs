@@ -197,6 +197,10 @@ if (!signed.world) {
   if (!missing) ok(`the kit's own files are served from this world: the Docent (docent/kit/), the held hands and the sounds`);
 }
 
+// 5d. Items being tried (`npm run try-item`) are for this machine alone: never in what is deployed.
+if (existsSync(join(dist, "try"))) bad("dist/try/ is there: items being tried would be served to everyone. Run `npm run build`, which leaves try/ out.");
+else ok("no item being tried is in dist/");
+
 // 6. The picture a door to this world shows, which a world must have (NSWP-04).
 if (doorPictureOwed(files.config.world)) {
   if (signed.world) bad("This world has no 360° picture, and a world must have one: it is what a door to it shows. Run `npm run preview`, then `npm run sign`.");

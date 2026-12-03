@@ -176,6 +176,41 @@ The locked box needs your host to serve `item-box.html` under its own rules and 
 writes that for Vercel (`vercel.json`) and Cloudflare Pages (`_headers`). On a host that can't, the box doesn't
 start: items are then shapes in your world, and nothing else is affected.
 
+### Making an item of your own
+
+An item is a signed description that points at its files: a model, and optionally sounds and a small script. The
+kit's guide, [making an item](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/docs/making-an-item.md),
+goes from a model file to a description with `node vendor/nswp/nswp-cli.js make-item`. Then:
+
+1. **Try it, before anyone else can see it.** With `npm run dev` running:
+
+   ```bash
+   npm run try-item -- lantern.item.json --files public/items
+   ```
+
+   It checks the description as a reader will, and says each word that stops it, and why. Then it copies the files it
+   names into `try/`, each checked against its SHA-256 (`--files` is the folder they are in, as `make-item --files`
+   put them; left out, the description's own folder). Your world's Bag shows it as "Try: …", seen only by you, and one
+   press holds it. It works only on this machine, it is never put in a bag or shown to anyone else in the room, and
+   `npm run build` leaves `try/` out. `npm run try-item -- --clear` tries nothing.
+
+2. **Sign it**, once it is right:
+
+   ```bash
+   npm run sign-item -- lantern.item.json
+   ```
+
+   It signs with this world's own key (the one `npm run sign` uses), or with another key of yours given as
+   `--key-file <file>`. It writes `signed/items/<name>.event.json`, and says the item's address (`naddr1…`), which is
+   what a visitor's Bag takes. It needs no network and publishes nothing.
+
+   **The key is who made it, everywhere.** Every item signed with one key reads as one maker's, in every world and
+   every bag: signed with this world's key, it reads as made by this world. A world that refuses a maker refuses all
+   of that maker's items. That can't be changed later, so keep a key of its own for items if they aren't the world's.
+
+3. **Publishing it is yours to do, by hand.** `node vendor/nswp/nswp-cli.js publish signed/items/<name>.event.json`
+   sends it to public relays, for good. Its files must be online at the addresses it names first.
+
 ### Your own scene (`src/scene.ts`)
 
 `src/scene.ts` is one line that picks a scene. Two come with the template:

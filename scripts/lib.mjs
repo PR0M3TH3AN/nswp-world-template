@@ -1,6 +1,6 @@
 // Shared by the scripts: reading the world's files, and building the site.
 import { build as esbuild, context } from "esbuild";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
@@ -438,6 +438,15 @@ export async function serveSite(port) {
     ],
   });
   await ctx.watch();
+  // Items being tried (`npm run try-item`): try/ served at /try/ by this server alone, and copied again whenever its
+  // list changes. `npm run build` never takes it.
+  const tried = join(root, "try");
+  const copyTried = () => {
+    rmSync(join(dist, "try"), { recursive: true, force: true });
+    if (existsSync(tried)) cpSync(tried, join(dist, "try"), { recursive: true });
+  };
+  copyTried();
+  watchFile(join(tried, "items.json"), { interval: 1000 }, copyTried);
   const server = await ctx.serve({ servedir: dist, port, host: "127.0.0.1" });
-  return { ...state, port: server.port ?? port, stop: () => ctx.dispose() };
+  return { ...state, port: server.port ?? port, stop: () => (unwatchFile(join(tried, "items.json")), ctx.dispose()) };
 }

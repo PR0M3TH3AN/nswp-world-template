@@ -15,7 +15,7 @@
  * and gaze-and-pinch all produce, so nothing here is specific to one headset.
  */
 import * as THREE from "three";
-import { cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState } from "@nswp/core";
+import { cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { createPortalGate, PORTAL_HEIGHT, PORTAL_WIDTH, type PortalGate } from "nswp-sdk/home";
 import { addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
@@ -356,7 +356,11 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // This world's own lists of the items it takes (`items_only`, `items_refused` in world.json; NSWP-17, "A world's
   // lists"): an item they refuse is drawn on nobody here, does nothing, and says "Not allowed here" in its holder's Bag.
   const itemLists = cleanItemLists(config.world).lists;
-  const items = createItems({ relays: config.relays });
+  // Items being tried before they are signed (`npm run try-item`): only on this machine (`isTryingHost`), from the
+  // try/ folder that `npm run dev` serves and `npm run build` leaves out. The Bag shows each as "Try: …", seen only by
+  // you; one is never put in a bag or said to the room (NSWP-17, "Trying an item before it is published").
+  const trying = isTryingHost(location.hostname) ? await triedHere() : [];
+  const items = createItems({ relays: config.relays, ...(trying.length ? { trying } : {}) });
   // Items in play, for the scene's own code (the kit's world-play.ts), where items are in play and there are rooms:
   // made before the room that runs them, so a scene can listen from its first line; each call asks for the play as it
   // is then, and what comes to rest is handed on by the room.
@@ -1563,3 +1567,34 @@ const meaningWord = (meaning: string): string => {
   const w = meaning.replace("-", " ");
   return w[0]!.toUpperCase() + w.slice(1);
 };
+
+/**
+ * The descriptions `npm run try-item` put in try/items.json, each file named on this page's own host (the kit fetches
+ * it from this page, at its path). None where there is no such file: anywhere `npm run dev` isn't serving one.
+ */
+async function triedHere(): Promise<ItemInput[]> {
+  try {
+    const res = await fetch("/try/items.json", { cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(3000) });
+    if (!res.ok) return [];
+    const words = (await res.json()) as unknown;
+    if (!Array.isArray(words)) return [];
+    const here = (v: unknown): void => {
+      if (Array.isArray(v)) return v.forEach(here);
+      if (!v || typeof v !== "object") return;
+      const o = v as Record<string, unknown>;
+      if (typeof o.url === "string") {
+        try {
+          const u = new URL(o.url);
+          if (u.pathname.startsWith("/try/")) (u.hostname = location.hostname), (u.port = ""), (o.url = u.href);
+        } catch {
+          /* the kit says why it isn't an item */
+        }
+      }
+      Object.values(o).forEach(here);
+    };
+    here(words);
+    return words as ItemInput[];
+  } catch {
+    return [];
+  }
+}

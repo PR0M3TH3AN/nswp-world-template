@@ -14,6 +14,8 @@
     "check:live": "node vendor/nswp/nswp-cli.js check",
     "keygen": "node scripts/sign.mjs --keygen",
     "sign": "node scripts/sign.mjs",
+    "try-item": "node scripts/try-item.mjs",
+    "sign-item": "node scripts/sign-item.mjs",
     "announce": "node scripts/announce.mjs",
     "preview": "node scripts/preview.mjs",
     "doors": "node scripts/doors.mjs",
