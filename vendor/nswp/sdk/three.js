@@ -150,7 +150,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-6HUXE5S4.js";
+} from "./shared-HQSG3XDH.js";
 import "./shared-TBEWA44Q.js";
 import {
   addDoorControls,
