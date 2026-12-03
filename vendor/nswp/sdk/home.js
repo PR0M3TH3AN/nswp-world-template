@@ -3,6 +3,7 @@ import {
   MeshBuilder,
   OFFER_COLUMN_X,
   OFFER_TILE,
+  OFFER_TILES_KEPT,
   PORTAL_HEIGHT,
   PORTAL_WIDTH,
   addArchFrame,
@@ -32,8 +33,9 @@ import {
   metalTone,
   mouldingPaint,
   mouldingProfile,
+  offerTilesInfo,
   wireFrameGeometry
-} from "./shared-YU5ECOCI.js";
+} from "./shared-5HIYNYPR.js";
 import "./shared-2HYBSUQF.js";
 import {
   OFFER_ICONS
@@ -53,6 +55,7 @@ export {
   OFFER_COLUMN_X,
   OFFER_ICONS,
   OFFER_TILE,
+  OFFER_TILES_KEPT,
   PORTAL_HEIGHT,
   PORTAL_WIDTH,
   addArchFrame,
@@ -82,5 +85,6 @@ export {
   metalTone,
   mouldingPaint,
   mouldingProfile,
+  offerTilesInfo,
   wireFrameGeometry
 };
