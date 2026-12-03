@@ -2974,7 +2974,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.118.0";
+var KIT_VERSION = "0.119.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -3830,6 +3830,51 @@ function itemListsIssue(input) {
   return null;
 }
 
+// packages/core/dist/stock.js
+var STOCK_TAG = "stock";
+var entryOf2 = (input) => {
+  if (typeof input !== "string")
+    return "";
+  if (/^[0-9a-f]{64}$/.test(input))
+    return input;
+  const m = /^(3[0-9]{4}):([0-9a-f]{64}):([^\s:]{1,200})$/.exec(input);
+  return m ? input : "";
+};
+function cleanStock(world) {
+  const said2 = world && typeof world === "object" ? world.stock : void 0;
+  if (said2 === void 0)
+    return { skipped: 0, over: 0 };
+  const list = Array.isArray(said2) ? said2 : [];
+  const stock = [];
+  let skipped = 0;
+  for (const e of list.slice(0, ITEMS_LISTED_MOST)) {
+    const entry = entryOf2(e);
+    if (!entry)
+      skipped++;
+    else if (!stock.includes(entry))
+      stock.push(entry);
+  }
+  return { stock, skipped, over: Math.max(0, list.length - ITEMS_LISTED_MOST) };
+}
+function stockIssue(input) {
+  const said2 = input ?? {};
+  if (said2.stock === void 0)
+    return null;
+  if (!Array.isArray(said2.stock))
+    return `"stock" must be a list of things' coordinates (<kind>:<maker>:<name>) and makers' keys (64 lowercase hex).`;
+  if (said2.stock.length > ITEMS_LISTED_MOST)
+    return `"stock" names ${said2.stock.length}; a world may stock at most ${ITEMS_LISTED_MOST}. A maker's key names everything they sell at once.`;
+  const { stock = [], skipped } = cleanStock(said2);
+  if (skipped)
+    return `${skipped} entr${skipped === 1 ? "y" : "ies"} in "stock" ${skipped === 1 ? "isn't" : "aren't"} a thing's coordinate (<kind>:<maker>:<name>) or a maker's key (64 lowercase hex).`;
+  if (cleanItemsRule(said2.items) === "none" && stock.some((e) => e.startsWith(`${ITEM_KIND}:`)))
+    return `it stocks items, and its "items" rule is "none". A world can't stock what it refuses.`;
+  const refused = stock.filter((e) => e.startsWith(`${ITEM_KIND}:`) && !itemAllowed(said2, e));
+  if (refused.length)
+    return `it stocks ${refused.join(", ")}, which its own "items" rule or lists refuse. A world can't stock what it refuses.`;
+  return null;
+}
+
 // packages/core/dist/world.js
 function buildWorldEvent(w) {
   const tags = [
@@ -3877,6 +3922,8 @@ function buildWorldEvent(w) {
     tags.push(["items-only", e]);
   for (const e of w.items_refused ?? [])
     tags.push(["items-refused", e]);
+  for (const e of w.stock ?? [])
+    tags.push([STOCK_TAG, e]);
   if (w.status)
     tags.push(["status", w.status]);
   if (w.manifest)
@@ -4085,6 +4132,12 @@ function parseWorldEvent(input, opts = {}) {
     c.warn("items_list_entry_skipped", "tags.items-only", `${itemLists.skipped} entr${itemLists.skipped === 1 ? "y" : "ies"} in its lists of items ${itemLists.skipped === 1 ? "isn't" : "aren't"} an item's coordinate or a maker's key; skipped.`);
   if (itemLists.over)
     c.warn("items_list_too_long", "tags.items-only", `Its lists of items name more than ${ITEMS_LISTED_MOST} each; the ${itemLists.over} past that are left out.`);
+  const stockSaid = getTags({ tags }, STOCK_TAG);
+  const stocked = stockSaid.length ? cleanStock({ stock: stockSaid.map((t) => t[1] ?? "") }) : { skipped: 0, over: 0 };
+  if (stocked.skipped)
+    c.warn("stock_entry_skipped", "tags.stock", `${stocked.skipped} entr${stocked.skipped === 1 ? "y" : "ies"} in what it stocks ${stocked.skipped === 1 ? "isn't" : "aren't"} a thing's coordinate or a maker's key; skipped.`);
+  if (stocked.over)
+    c.warn("stock_too_long", "tags.stock", `It stocks more than ${ITEMS_LISTED_MOST}; the ${stocked.over} past that are left out.`);
   if (audience === "adult" && contentWarning === void 0)
     c.warn("adult_without_warning", "tags.audience", "An adult world should also carry a content-warning, which other clients read.");
   if (audience === "kids" && contentWarning !== void 0)
@@ -4164,6 +4217,8 @@ function parseWorldEvent(input, opts = {}) {
     world.items_only = itemLists.lists.items_only;
   if (itemLists.lists.items_refused)
     world.items_refused = itemLists.lists.items_refused;
+  if (stocked.stock?.length)
+    world.stock = stocked.stock;
   if (manifest)
     world.manifest = manifest;
   if (access.length)
@@ -6380,6 +6435,11 @@ function signWorld(inputPath) {
   const listed = itemListsIssue(input);
   if (listed) {
     console.log(`${BAD} ${input.d}: ${listed}`);
+    return 1;
+  }
+  const stocked = stockIssue(input);
+  if (stocked) {
+    console.log(`${BAD} ${input.d}: ${stocked}`);
     return 1;
   }
   const event = finalizeEvent(buildWorldEvent(input), readKey(keyFile));
