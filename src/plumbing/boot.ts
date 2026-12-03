@@ -1106,8 +1106,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     let refresh = () => {};
     // A visitor is drawn to the others as they chose to arrive: by name,
     // wearing their look, or plain. Going by name means their own client signed
-    // a pass for this site (NSWP-10); this world never sees their key. A scene
-    // can dress everyone its own way with `figureStyle`.
+    // a pass for this site (NSWP-10); this world never sees their key. Everyone
+    // is the kit's Docent in their look; a scene fits their colours to its own
+    // with `figureStyle.palette`.
     // What this world does with the things visitors carry (NSWP-17). Left out of world.json they work here, as
     // in any world that says nothing; `"items": "none"` turns them off, and then nothing carried is drawn here
     // and no model is fetched for the world; `"play"` says they are the game.
