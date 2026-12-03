@@ -35,7 +35,7 @@ import {
   mouldingProfile,
   offerTilesInfo,
   wireFrameGeometry
-} from "./shared-OZ64OVTA.js";
+} from "./shared-6HUXE5S4.js";
 import "./shared-TBEWA44Q.js";
 import {
   OFFER_ICONS
