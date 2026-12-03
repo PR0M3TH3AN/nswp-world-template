@@ -1,4 +1,4 @@
 # CLAUDE
 
-Read [`AGENTS.md`](AGENTS.md). It is the single set of instructions for this
-folder, and nothing here adds to it.
+Read [`RULES.md`](RULES.md), then [`AGENTS.md`](AGENTS.md). They are the instructions for this folder, and nothing here
+adds to them. Where the two differ, `RULES.md` wins.

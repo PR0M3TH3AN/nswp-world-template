@@ -103,9 +103,12 @@ if (existsSync(LOCK)) {
   const shipped = JSON.parse(readFileSync(LOCK, "utf8"));
   const now = plumbingHashes();
   const changed = [...new Set([...Object.keys(shipped), ...Object.keys(now)])].filter((f) => shipped[f] !== now[f]);
-  if (changed.length) warn(`src/plumbing/ differs from the template (${changed.join(", ")}). That's allowed. The rules in AGENTS.md are then yours to keep by hand.`);
+  if (changed.length) warn(`src/plumbing/ differs from the template (${changed.join(", ")}). That's allowed. The rules in RULES.md are then yours to keep by hand.`);
   else ok("src/plumbing/ is as the template shipped it");
 }
+
+// The kit's rules are read first: AGENTS.md (the owner's) says so. Information only, never a failure.
+if (existsSync(join(root, "RULES.md")) && existsSync(join(root, "AGENTS.md")) && !readFileSync(join(root, "AGENTS.md"), "utf8").includes("RULES.md")) warn("AGENTS.md doesn't name RULES.md: add `Read RULES.md first.` at its top.");
 
 // 4. The vendored protocol library is untouched.
 try {

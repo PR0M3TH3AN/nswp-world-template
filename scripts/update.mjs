@@ -11,13 +11,15 @@
 //
 // What is replaced is what the template owns, and you were never meant to edit:
 //
+//   RULES.md                         the kit's rules, which an assistant reads first (AGENTS.md is yours)
 //   vendor/                          the NSWP library, SDK and command-line tool
 //   src/plumbing/                    what reads the arrival, draws the controls and runs the doors
 //   scripts/                         these tools
 //   .github/workflows/update-kit.yml the job that runs this for you
 //
-// What is yours is never touched: world.json, home.json, src/main.ts,
-// src/scenes/, pictures/, sounds/, your README. package.json is yours too: only
+// What is yours is never touched: AGENTS.md, world.json, home.json, src/main.ts,
+// src/scenes/, pictures/, sounds/, your README. CLAUDE.md is replaced only while
+// it is still the template's own, word for word: one you changed is yours. package.json is yours too: only
 // the versions of the tools the template needs are brought up to the template's.
 //
 // It needs git, and this folder to be a git repository. To take the kit from
@@ -32,7 +34,27 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const UPSTREAM = process.env.NSWP_TEMPLATE || "https://github.com/PR0M3TH3AN/nswp-world-template.git";
 const BRANCH = process.env.NSWP_TEMPLATE_BRANCH || "main";
 /** What the template owns. Everything else in the folder is the world's own. */
-export const OWNED = ["vendor", "src/plumbing", "scripts", ".github/workflows/update-kit.yml"];
+export const OWNED = ["RULES.md", "vendor", "src/plumbing", "scripts", ".github/workflows/update-kit.yml"];
+/**
+ * Every CLAUDE.md the template has shipped, word for word: one of these is still the template's, and an update may
+ * replace it with the newest. Anything else is the owner's, and is left as it is.
+ */
+export const TEMPLATE_CLAUDE = [
+  "# CLAUDE\n\nRead [`AGENTS.md`](AGENTS.md). It is the single set of instructions for this\nfolder, and nothing here adds to it.\n",
+];
+/** What an update does with this world's CLAUDE.md: "same" (nothing to do), "replaced" (it was the template's own), or "theirs" (the owner's own, left). */
+export function claudeChange(mine, theirs) {
+  if (theirs === null || mine === theirs) return "same";
+  return mine === null || TEMPLATE_CLAUDE.includes(mine) ? "replaced" : "theirs";
+}
+/** What an update says of the kit's rules and CLAUDE.md: once, when it brought RULES.md in, and of CLAUDE.md each time it acts. */
+export function rulesNotes(hadRules, claude) {
+  return [
+    ...(hadRules ? [] : ["- This world's AGENTS.md has the kit's rules as they were. They are in RULES.md now, and RULES.md wins wherever the two differ. Your AGENTS.md was left as it is."]),
+    ...(claude === "replaced" ? ["- `CLAUDE.md` was still the template's own, so it is the newest: read `RULES.md`, then `AGENTS.md`."] : []),
+    ...(claude === "theirs" && !hadRules ? ["- Your `CLAUDE.md` is your own, so it was left as it is: add `Read RULES.md first.` at its top."] : []),
+  ];
+}
 const checkOnly = process.argv.includes("--check");
 
 const git = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -96,10 +118,22 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const dirty = git("status", "--porcelain", "--", ...OWNED);
   if (dirty) stop(`These would be replaced, and have changes that aren't committed:\n${dirty}\nCommit them or put them back (git checkout -- <path>), then run this again.`);
 
+  // Whether the kit's rules were here before: a world from before RULES.md is told once what it is.
+  const hadRules = existsSync(join(root, "RULES.md"));
   for (const path of OWNED) {
     tryGit("rm", "-r", "-q", "--ignore-unmatch", "--", path);
     if (tryGit("cat-file", "-e", `FETCH_HEAD:${path}`) !== null) git("checkout", "FETCH_HEAD", "--", path);
   }
+  // CLAUDE.md, only while it is still the template's own word for word. Read untrimmed: a file's last line counts.
+  const claudeAt = join(root, "CLAUDE.md");
+  let theirClaude = null;
+  try {
+    theirClaude = execFileSync("git", ["-C", root, "show", "FETCH_HEAD:CLAUDE.md"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    /* a template with none */
+  }
+  const claude = claudeChange(existsSync(claudeAt) ? readFileSync(claudeAt, "utf8") : null, theirClaude);
+  if (claude === "replaced") writeFileSync(claudeAt, theirClaude);
 
   // The tools the template needs, at the versions it needs them. Everything else in package.json is the world's.
   const pkgPath = join(root, "package.json");
@@ -115,7 +149,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     `This takes in the NSWP kit from the template (${UPSTREAM}, ${theirs.slice(0, 7)}).`,
     "",
     `- The kit: ${said(mineKit)} → ${said(theirKit)}`,
-    "- Replaced: `vendor/`, `src/plumbing/`, `scripts/` and the update job. Nothing of the world's own was touched.",
+    "- Replaced: `RULES.md` (the kit's rules), `vendor/`, `src/plumbing/`, `scripts/` and the update job. Nothing of the world's own was touched.",
+    ...rulesNotes(hadRules, claude),
     ...tools.map(([, name, from, to]) => `- A tool the template needs: \`${name}\` ${from ?? "(new)"} → ${to}`),
     ...commands.map(([name]) => `- A new command: \`npm run ${name}\``),
     "",

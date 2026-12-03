@@ -26,7 +26,7 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   // The field's furniture. Everything that stays still goes into one builder
   // and becomes one mesh, however much there is: that is what keeps a detailed
   // place fast on a headset. `add…` pieces come with the kit; `builder.box`,
-  // `.lathe` and `.line` make shapes of your own (AGENTS.md lists them).
+  // `.lathe` and `.line` make shapes of your own (RULES.md lists them).
   const builder = new MeshBuilder();
   builder.tone = metalTone(0x04070b);
   const soft = builder.tone.clone().lerp(accent, 0.03);
