@@ -670,6 +670,13 @@ async function fetchByHashSaying(sha2562, hint, opts = {}) {
   }
   return { bytes: null, wrong };
 }
+async function fetchAtByHash(sha2562, url, opts = {}) {
+  if (!/^[0-9a-f]{64}$/.test(sha2562)) return { bytes: null, wrong: false };
+  const most = opts.most ?? Infinity;
+  const bytes = await (opts.fetchBytes ?? ((u) => fetchWithin(u, most)))(url).catch(() => null);
+  if (bytes && bytes.length <= most && bytesToHex(sha256(bytes)) === sha2562) return { bytes, wrong: false };
+  return { bytes: null, wrong: !!bytes };
+}
 async function fetchByHash(sha2562, hint, opts = {}) {
   return (await fetchByHashSaying(sha2562, hint, opts)).bytes;
 }
@@ -2324,6 +2331,7 @@ import {
   verifyRoomPass,
   createRate,
   itemCoordinate,
+  isTryingItem,
   buildTints,
   buildWear,
   parseWear,
@@ -2880,7 +2888,8 @@ var RoomSession = class {
             this.emit("wearing", peer.member, worn);
           }
         } else if (e.data.startsWith("hold:")) {
-          const item = itemCoordinate(e.data.slice(5));
+          const named = itemCoordinate(e.data.slice(5));
+          const item = isTryingItem(named) ? "" : named;
           if ((peer.member.holding ?? "") !== item) {
             if (item) peer.member.holding = item;
             else delete peer.member.holding;
@@ -3306,7 +3315,8 @@ var RoomSession = class {
    * coordinate and nothing else: each fetches and checks the item for themselves, or draws nothing.
    */
   setHolding(item) {
-    const next = itemCoordinate(item);
+    const named = itemCoordinate(item);
+    const next = isTryingItem(named) ? "" : named;
     if (next === this.held) return;
     this.held = next;
     if (next) this.self.holding = next;
@@ -4102,6 +4112,7 @@ export {
   keptElsewhere,
   addressesFor,
   fetchByHashSaying,
+  fetchAtByHash,
   fetchByHash,
   RoomSession,
   room,

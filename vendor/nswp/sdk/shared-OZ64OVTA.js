@@ -2,6 +2,7 @@ import {
   arrival,
   bytesToHex,
   devicesOut,
+  fetchAtByHash,
   fetchByHashSaying,
   filesAnywhere,
   keptElsewhere,
@@ -11,7 +12,7 @@ import {
   room,
   setFilesAnywhere,
   sha256
-} from "./shared-2HYBSUQF.js";
+} from "./shared-TBEWA44Q.js";
 import {
   OFFER_ICONS,
   addDoorControls,
@@ -6519,7 +6520,7 @@ function createOwnGrips(o) {
 
 // packages/sdk/src/presence.ts
 import * as THREE23 from "three";
-import { bubbleSeconds, canBeWorn as canBeWorn3, docentScreens, emojiOnly as emojiOnly2, FACE_EMOJI_MS, buildTints, cleanItemsRule as cleanItemsRule3, itemAllowed as itemAllowed3, cleanTints, ENTRY_CLEAR, itemCoordinate as itemCoordinate3, parseTints, pickEntryPlace, decodeLook, spawnOffset } from "@nswp/core";
+import { bubbleSeconds, canBeWorn as canBeWorn3, docentScreens, emojiOnly as emojiOnly2, FACE_EMOJI_MS, buildTints, cleanItemsRule as cleanItemsRule3, itemAllowed as itemAllowed3, cleanTints, ENTRY_CLEAR, itemCoordinate as itemCoordinate3, isTryingItem as isTryingItem2, parseTints, pickEntryPlace, decodeLook, spawnOffset } from "@nswp/core";
 
 // packages/sdk/src/figure.ts
 import * as THREE11 from "three";
@@ -8484,7 +8485,7 @@ import * as THREE20 from "three";
 import { GLTFLoader as GLTFLoader3 } from "three/examples/jsm/loaders/GLTFLoader.js";
 
 // packages/sdk/src/item-store.ts
-import { DEFAULT_RELAYS as DEFAULT_RELAYS5, ITEM_KIND as ITEM_KIND2, itemCoordinate as itemCoordinate2, MODEL_BUDGET, parseItem as parseItem2, queryRelays as queryRelays4, readGlb, SCRIPT_LIMITS, verifyEvent as verifyEvent6 } from "@nswp/core";
+import { DEFAULT_RELAYS as DEFAULT_RELAYS5, ITEM_KIND as ITEM_KIND2, isTryingHost, isTryingItem, itemCoordinate as itemCoordinate2, MODEL_BUDGET, parseItem as parseItem2, queryRelays as queryRelays4, readGlb, SCRIPT_LIMITS, tryingItem, verifyEvent as verifyEvent6 } from "@nswp/core";
 
 // packages/sdk/src/item-keep.ts
 import { ITEM_KIND, parseItem, verifyEvent as verifyEvent5 } from "@nswp/core";
@@ -8723,6 +8724,24 @@ function createItemStore(opts = {}) {
   const described = /* @__PURE__ */ new Map();
   const settled = /* @__PURE__ */ new Map();
   const keep2 = opts.keep === void 0 ? pageItemKeep() : opts.keep;
+  const host = opts.host ?? (() => typeof location === "undefined" ? "" : location.hostname);
+  const tried = /* @__PURE__ */ new Map();
+  if (opts.trying?.length && isTryingHost(host())) {
+    for (const input of opts.trying) {
+      const item = tryingItem(input);
+      if (item && !tried.has(item.id)) tried.set(item.id, item);
+    }
+  }
+  const ownFiles = /* @__PURE__ */ new Set();
+  for (const item of tried.values()) {
+    const named = [item.model, item.thumb, item.script, ...Object.values(item.sounds), ...item.sends.map((x) => x.model)];
+    for (const f of named) {
+      try {
+        if (f && new URL(f.url).hostname === host()) ownFiles.add(`${f.sha256} ${f.url}`);
+      } catch {
+      }
+    }
+  }
   const newest = /* @__PURE__ */ new Map();
   const changes = /* @__PURE__ */ new Set();
   const changed = (coordinate) => {
@@ -8761,7 +8780,8 @@ function createItemStore(opts = {}) {
   const file = (named, most) => {
     let got = files.get(named.sha256);
     if (!got) {
-      const asking = fetchByHashSaying(named.sha256, named.url, { most, viewer: viewer(), hosts: hosts2, ...opts.fetchBytes ? { fetchBytes: opts.fetchBytes } : {} }).then(({ bytes, wrong }) => {
+      const fetchBytes = opts.fetchBytes ? { fetchBytes: opts.fetchBytes } : {};
+      const asking = (ownFiles.has(`${named.sha256} ${named.url}`) ? fetchAtByHash(named.sha256, named.url, { most, ...fetchBytes }) : fetchByHashSaying(named.sha256, named.url, { most, viewer: viewer(), hosts: hosts2, ...fetchBytes })).then(({ bytes, wrong }) => {
         if (bytes) refused.delete(named.sha256);
         else if (keptElsewhere(named.url)) refused.add(named.sha256);
         else if (!wrong) forgetSoon(files, named.sha256, asking);
@@ -8794,6 +8814,7 @@ function createItemStore(opts = {}) {
     describe(coordinateIn) {
       const coordinate = itemCoordinate2(coordinateIn);
       if (!coordinate) return Promise.resolve(null);
+      if (isTryingItem(coordinate)) return Promise.resolve(tried.get(coordinate) ?? null);
       let found = described.get(coordinate);
       if (!found) {
         const [, maker, ...rest] = coordinate.split(":");
@@ -8842,7 +8863,11 @@ function createItemStore(opts = {}) {
       }
       return found;
     },
-    known: (coordinate) => settled.get(itemCoordinate2(coordinate)) ?? null,
+    known: (coordinateIn) => {
+      const coordinate = itemCoordinate2(coordinateIn);
+      return isTryingItem(coordinate) ? tried.get(coordinate) ?? null : settled.get(coordinate) ?? null;
+    },
+    trying: () => [...tried.values()],
     onChange(fn) {
       changes.add(fn);
       return () => void changes.delete(fn);
@@ -10902,7 +10927,7 @@ function createPresence(d) {
     if (described && a.held) applyTints(a.held, described, a.tints);
   };
   const sayTints = () => {
-    if (mine) session?.tellPlay(buildTints(mineTints));
+    if (mine && !isTryingItem2(mine)) session?.tellPlay(buildTints(mineTints));
   };
   const askedScript = { sha: "" };
   const itemMutes = /* @__PURE__ */ new Set();
@@ -11043,7 +11068,8 @@ function createPresence(d) {
     // person left out of this list at that moment had every hit they said in it dropped unheard.
     people: () => [...avatars.values()].filter((a) => a.target && a.placed && !hiddenAll).map((a) => ({ pubkey: a.member.pubkey, head: a.head.getWorldPosition(new THREE23.Vector3()), turn: a.head.getWorldQuaternion(new THREE23.Quaternion()), body: a.torso, over: a.head, root: a.root, holding: a.heldItem ?? "", held: a.held ?? null })),
     itemsMuted: (pubkey) => itemMutes.has(pubkey),
-    tell: (said) => session?.tellPlay(said),
+    // Nothing an unsigned item tried here does is said to the room: only its builder sees it (TRYING_MAKER).
+    tell: (said) => void (!isTryingItem2(mine) && session?.tellPlay(said)),
     tintsOf: (pubkey) => pubkey === null ? mineTints : avatars.get(pubkey)?.tints ?? {},
     presenting: () => d.renderer.xr.isPresenting,
     sighting: () => d.sighting ? d.sighting() : sightK > 0.5,
@@ -11877,7 +11903,7 @@ function createPresence(d) {
         session?.setHolding(item);
         sayTints();
         await play?.held(described, model);
-        return { ok: true, said: `You are holding ${described.title}. People here can see it.` };
+        return { ok: true, said: isTryingItem2(item) ? `You are trying ${described.title}. It isn't published: only you see it, on this machine.` : `You are holding ${described.title}. People here can see it.` };
       };
       const result = holdTurn.then(turn2, turn2);
       holdTurn = result.then(() => changed(), () => changed());
@@ -17823,7 +17849,7 @@ function offerItemFor(controls, o) {
 }
 
 // packages/sdk/src/bagging.ts
-import { canBeWorn as canBeWorn4, cleanSettings, decodeNaddr as decodeNaddr3, ITEM_KIND as ITEM_KIND3, itemAllowed as itemAllowed4, itemCoordinate as itemCoordinate6, ITEM_REFUSED_WORDS as ITEM_REFUSED_WORDS2, PINNED_ITEMS_MOST, TINT_PALETTE } from "@nswp/core";
+import { canBeWorn as canBeWorn4, cleanSettings, decodeNaddr as decodeNaddr3, ITEM_KIND as ITEM_KIND3, isTryingItem as isTryingItem3, itemAllowed as itemAllowed4, itemCoordinate as itemCoordinate6, ITEM_REFUSED_WORDS as ITEM_REFUSED_WORDS2, PINNED_ITEMS_MOST, TINT_PALETTE } from "@nswp/core";
 
 // packages/sdk/src/kept-stills.ts
 var KEPT_STILL_GRACE_MS = 1500;
@@ -17987,6 +18013,7 @@ function keepHolding(held) {
   }
 }
 var PAGE2 = 24;
+var TRYING_WORDS = "Not published: seen only by you, on this machine.";
 function itemIn(text) {
   if (typeof text !== "string") return "";
   const plain = itemCoordinate6(/37303:[0-9a-f]{64}:[a-z0-9][a-z0-9-]{0,63}/.exec(text)?.[0]);
@@ -18100,7 +18127,7 @@ function addBagControls(controls, opts) {
     const me = opts.me();
     const inBag = !!me && (bag.items() ?? []).includes(item);
     if (opts.wear && !items.known(item)) await items.describe(item);
-    const [done, bagged] = await Promise.all([isHat(item) ? wearIt(item) : holdIt(item), inBag ? Promise.resolve(null) : bagIt(item, me)]);
+    const [done, bagged] = await Promise.all([isHat(item) ? wearIt(item) : holdIt(item), inBag || isTryingItem3(item) ? Promise.resolve(null) : bagIt(item, me)]);
     say(bagged ? `${done.said} ${bagged}` : done.said);
     refresh();
   };
@@ -18252,9 +18279,9 @@ function addBagControls(controls, opts) {
         const tints = bag.tints(item.id);
         return {
           title: item.title,
-          tag: opts.holding() === item.id ? "In your hand" : wearing() === item.id ? "On your head" : !allowedHere(item.id) ? ITEM_REFUSED_WORDS2 : has?.includes(item.id) ? "In your bag" : "Offered here",
+          tag: opts.holding() === item.id ? "In your hand" : wearing() === item.id ? "On your head" : !allowedHere(item.id) ? ITEM_REFUSED_WORDS2 : has?.includes(item.id) ? "In your bag" : isTryingItem3(item.id) ? "Trying" : "Offered here",
           proven: false,
-          sub: `Made by ${item.maker.slice(0, 8)}\u2026`,
+          sub: isTryingItem3(item.id) ? TRYING_WORDS : `Made by ${item.maker.slice(0, 8)}\u2026`,
           copy: item.id,
           // Drawn as a plain box because its files are kept somewhere they don't load files from: said, with what to do.
           text: items.elsewhere?.(item) ? `${item.summary ? `${item.summary} ` : ""}Kept somewhere you don't load files from, so it is shown as a plain box. "Load people's files from anywhere", under People, would fetch it.` : item.summary,
@@ -18269,6 +18296,22 @@ function addBagControls(controls, opts) {
         };
       }
     });
+    const tryTiles = () => {
+      add(
+        ...(items.trying?.() ?? []).map(
+          (item) => ({
+            id: `bag-try-${item.d}`.slice(0, 60),
+            kind: "tile",
+            icon: "save",
+            picture: still(item.id),
+            on: () => chosen === item.id,
+            label: () => `Try: ${item.title}${opts.holding() === item.id ? ", in your hand" : ""}. ${TRYING_WORDS}`,
+            short: () => `Try: ${item.title}`,
+            act: pressThing(item.id)
+          })
+        )
+      );
+    };
     const offerTiles = (offered) => {
       for (const item of offered) if (!items.known(item)) void items.describe(item).then((found) => found && soon2());
       add(
@@ -18291,6 +18334,7 @@ function addBagControls(controls, opts) {
     if (!me) {
       cardActs = [];
       offerTiles(offers());
+      tryTiles();
       return;
     }
     const itemsOn = () => add({
@@ -18443,6 +18487,8 @@ function addBagControls(controls, opts) {
         }
       });
       if (bag.canChange()) add({ id: "bag-remove", icon: "close", label: `Take ${titleOf(item)} out of my bag`, act: () => change(item, false) });
+    } else if (chosen && isTryingItem3(chosen) && holding === chosen) {
+      add(away());
     } else if (chosen && offers().includes(chosen)) {
       const item = chosen;
       if (holding === item) add(away());
@@ -18472,6 +18518,7 @@ function addBagControls(controls, opts) {
       )
     );
     offerTiles(offers());
+    tryTiles();
     if (has.length > listed.length) {
       add({
         id: "bag-more",
@@ -20843,6 +20890,7 @@ export {
   createBag,
   worldBagAdd,
   offerItemFor,
+  TRYING_WORDS,
   itemIn,
   createItemPreviews,
   addBagControls2 as addBagControls,
