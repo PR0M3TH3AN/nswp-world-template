@@ -78,7 +78,7 @@ grid). `room.color` is the ground's colour and `room.accent` is the colour of
 its light: the grid, the edges of things, anything that glows. The home is
 drawn as a dark ground ruled with light under a night sky, with modelled
 walls and furniture of dark metal.
-[`AGENTS.md`](AGENTS.md) has the room's measurements and how each item sits.
+[`RULES.md`](RULES.md) has the room's measurements and how each item sits.
 
 A portal is an arched doorway with a sign above it. The sign's second line is
 always the address it leads to.
@@ -113,7 +113,7 @@ shows no rating.
 
 In your world's room, everyone is the kit's **Docent**, a robot in their own look: its colours and finish, what is on
 its head, and what its eye and chest show. You add nothing. To fit everyone's colours to your world, return
-`figureStyle: { palette: [...] }` from your scene ([`AGENTS.md`](AGENTS.md), "Other people"). A visitor changes their
+`figureStyle: { palette: [...] }` from your scene ([`RULES.md`](RULES.md), "Other people"). A visitor changes their
 look in their own client, never in your world: the menu's "Change how you look" takes them there, and BitPortal shows
 "Your look" over every world opened from it.
 
@@ -491,9 +491,13 @@ BitPortal starts you in its own room and says so.
 
 ## Working with an AI assistant
 
-[`AGENTS.md`](AGENTS.md) tells a coding assistant how this folder is laid out,
-what it may change freely, and which rules must survive. Point your assistant
-at this folder and ask for what you want, for example:
+[`RULES.md`](RULES.md) tells a coding assistant how this folder is laid out,
+what it may change freely, and which rules must survive. It is the kit's: every
+`npm run update` replaces it with the newest, so the rules never fall behind
+the kit. [`AGENTS.md`](AGENTS.md) is yours: write there what is this world's
+own (what it is, your scene's conventions), and no update touches it. Where the
+two differ, `RULES.md` wins. Point your assistant at this folder and ask for
+what you want, for example:
 
 - "Turn the home into a small art gallery with six frames and a bench."
 - "Replace the scene with a beach at sunset, and keep a portal back to World A."

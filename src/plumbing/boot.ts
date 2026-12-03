@@ -9,7 +9,7 @@
  * - runs the shared room (other visitors, with voice) when someone joins it.
  *
  * You can change this file. If you do, `npm run check` will tell you, because
- * the rules in AGENTS.md are then yours to keep by hand.
+ * the rules in RULES.md are then yours to keep by hand.
  *
  * Input uses only the WebXR `select` event, which controllers, hand pinches
  * and gaze-and-pinch all produce, so nothing here is specific to one headset.
