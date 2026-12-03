@@ -2335,6 +2335,7 @@ import {
   buildTints,
   buildWear,
   parseWear,
+  parseProofWord,
   buildSize,
   parseSize,
   buildHands,
@@ -2383,6 +2384,7 @@ var hexToBytes3 = (hex) => {
 };
 var AVATAR_EVERY_MS = 3e3;
 var FACE_EVERY_MS = 2e3;
+var PROOFS_SAID = { kept: 2, burst: 2, everyMs: 2e3 };
 var SIZE_EVERY_MS = 1e3;
 var HANDS_SAID = { everyMs: 100, againMs: 2e3 };
 function modelOf(note, author) {
@@ -2449,6 +2451,7 @@ var RoomSession = class {
     size: /* @__PURE__ */ new Set(),
     hands: /* @__PURE__ */ new Set(),
     face: /* @__PURE__ */ new Set(),
+    proofs: /* @__PURE__ */ new Set(),
     play: /* @__PURE__ */ new Set(),
     screen: /* @__PURE__ */ new Set(),
     video: /* @__PURE__ */ new Set(),
@@ -2484,6 +2487,8 @@ var RoomSession = class {
   face = "";
   /** What this visitor wears on their head, as it is said ("wear:…"), or "" for nothing said yet. */
   worn = "";
+  /** The proofs this visitor shows beside paid things held or worn, as said ("proof:…"): two at most. */
+  proofs = [];
   /** This visitor's size, as it is said ("size:…"), or "" for nothing said yet. */
   sized = "";
   /** How closed this visitor's hands are: as last said ("hands:…", or "" for nothing yet), as wanted, and when. */
@@ -2887,6 +2892,21 @@ var RoomSession = class {
             else delete peer.member.wearing;
             this.emit("wearing", peer.member, worn);
           }
+        } else if (e.data.startsWith("proof:")) {
+          const word = e.data.slice(6);
+          const had = peer.member.proofs ?? [];
+          if (!had.includes(word) && parseProofWord(word)) {
+            const now = Date.now();
+            const gate = peer.proofsLeft ??= { left: PROOFS_SAID.burst, at: now };
+            const steps = Math.floor((now - gate.at) / PROOFS_SAID.everyMs);
+            gate.left = Math.min(PROOFS_SAID.burst, gate.left + steps);
+            gate.at = gate.left === PROOFS_SAID.burst ? now : gate.at + steps * PROOFS_SAID.everyMs;
+            if (gate.left > 0) {
+              gate.left--;
+              peer.member.proofs = [word, ...had].slice(0, PROOFS_SAID.kept);
+              this.emit("proofs", peer.member, peer.member.proofs);
+            }
+          }
         } else if (e.data.startsWith("hold:")) {
           const named = itemCoordinate(e.data.slice(5));
           const item = isTryingItem(named) ? "" : named;
@@ -3075,7 +3095,7 @@ var RoomSession = class {
    * over the first seconds.
    */
   introduce(ch) {
-    if (!this.look && !this.pass && !this.held && !this.face && !this.worn && !this.sized && !this.handsSaid) return;
+    if (!this.look && !this.pass && !this.held && !this.face && !this.worn && !this.sized && !this.handsSaid && !this.proofs.length) return;
     const avatar = this.pass ? this.avatar : null;
     let left = 4;
     const say = () => {
@@ -3089,6 +3109,7 @@ var RoomSession = class {
         if (this.held && this.tints) ch.send(this.tints);
         if (this.face) ch.send(`face:${this.face}`);
         if (this.worn && this.worn !== "wear:") ch.send(this.worn);
+        for (const proof of this.proofs) ch.send(`proof:${proof}`);
         if (this.sized && this.sized !== "size:") ch.send(this.sized);
         if (this.handsSaid && this.handsSaid !== "hands:0000") ch.send(this.handsSaid);
       } catch {
@@ -3400,6 +3421,29 @@ var RoomSession = class {
     const say = () => {
       if (this.closed || this.worn !== next) return;
       this.tellAll(next);
+      if (--left > 0) setTimeout(say, 700);
+    };
+    say();
+  }
+  /**
+   * Show the proofs beside the paid things this visitor holds or wears, or none (protocol/10-identity.md, "A proof's
+   * form"): `<end>.<mark>.<signature>` each, as the service signed it; two at most, one held and one worn. The others
+   * are told nothing more: each checks a proof against the thing, the pass and the cancelled list, or draws the thing
+   * on nobody. Said a few times when one is new, and to anyone who comes in later; never otherwise. Anything not in a
+   * proof's form is never said.
+   */
+  setProofs(proofs) {
+    const next = [...new Set(proofs.filter((p) => parseProofWord(p)))].slice(0, PROOFS_SAID.kept);
+    const fresh = next.filter((p) => !this.proofs.includes(p));
+    if (!fresh.length && next.length === this.proofs.length) return;
+    this.proofs = next;
+    if (next.length) this.self.proofs = next;
+    else delete this.self.proofs;
+    if (!fresh.length) return;
+    let left = 3;
+    const say = () => {
+      if (this.closed) return;
+      for (const proof of fresh) if (this.proofs.includes(proof)) this.tellAll(`proof:${proof}`);
       if (--left > 0) setTimeout(say, 700);
     };
     say();
