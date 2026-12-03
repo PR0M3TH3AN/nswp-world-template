@@ -10,6 +10,10 @@ import {
   FRAME_GUARD_SAYS,
   FROM_YOUR_PHONE,
   GATE_TIMES,
+  HALL_DOORS_MOST,
+  HALL_PICTURES_MOST,
+  HALL_SECTION,
+  HALL_WORDS,
   HELD_CLOSED,
   HELD_HOLD,
   HELD_HOLD_TOUCH,
@@ -27,6 +31,7 @@ import {
   PERSON_FACES,
   PORTAL_WATER,
   RUN_PAST,
+  SITE_CHECK_KEPT_MS,
   STICK_REST,
   TAP_MS,
   VR_WAY_TABS,
@@ -49,12 +54,14 @@ import {
   byName,
   canRecord,
   capturePanorama,
+  checkHallDoor,
   createAchievements,
   createBag,
   createChamber,
   createConsole,
   createCrossing,
   createDocent,
+  createDoorHall,
   createDoorRatings,
   createFigure,
   createFloorMarks,
@@ -83,6 +90,7 @@ import {
   doorsTooClose,
   figureAction,
   fitToSize,
+  followHall,
   freshAction,
   hereAs,
   howHeld,
@@ -133,12 +141,12 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-VJHVHGH7.js";
+} from "./shared-VNLM4SFI.js";
 import "./shared-2HYBSUQF.js";
 import {
   addDoorControls,
   vouchedWords
-} from "./shared-JVRYLDWO.js";
+} from "./shared-OVTRXCLD.js";
 import {
   askOwn,
   askWell,
@@ -156,7 +164,7 @@ import {
   createSounds,
   saveFile
 } from "./shared-MCQKALHD.js";
-import "./shared-Z37OFDIX.js";
+import "./shared-IPC5OEYF.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
@@ -201,7 +209,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-TIBJYWHN.js";
+} from "./shared-EJJNLC35.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -215,7 +223,7 @@ import {
   padMeanings,
   setShowsPictures,
   showsPictures
-} from "./shared-BXKSC3NA.js";
+} from "./shared-IEKK2QR7.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -262,6 +270,10 @@ export {
   FRAME_GUARD_SAYS,
   FROM_YOUR_PHONE,
   GATE_TIMES,
+  HALL_DOORS_MOST,
+  HALL_PICTURES_MOST,
+  HALL_SECTION,
+  HALL_WORDS,
   HELD_CLOSED,
   HELD_HOLD,
   HELD_HOLD_TOUCH,
@@ -290,6 +302,7 @@ export {
   PORTAL_WATER,
   RUN,
   RUN_PAST,
+  SITE_CHECK_KEPT_MS,
   SPRINT,
   STICK_REST,
   TAP_MS,
@@ -326,6 +339,7 @@ export {
   byName,
   canRecord,
   capturePanorama,
+  checkHallDoor,
   clientPanelOpen,
   clientSignsInAt,
   computerVoice,
@@ -337,6 +351,7 @@ export {
   createCrossing,
   createCrouch,
   createDocent,
+  createDoorHall,
   createDoorRatings,
   createDragLook,
   createFigure,
@@ -377,6 +392,7 @@ export {
   dragTurn,
   figureAction,
   fitToSize,
+  followHall,
   formFor,
   foundRelays,
   freshAction,
