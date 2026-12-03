@@ -362,6 +362,10 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   item they refuse is drawn on nobody, does nothing, and says "Not allowed
   here" in its holder's Bag; it stays in their bag. The plumbing does it
   (`itemLists` to the presence and the Bag): don't check items yourself.
+  The same goes for `"stock"` (NSWP-17, "What a world stocks"): what this
+  world sells as a shop, for the share a maker may offer it, signed in its
+  announcement. It's the owner's to set: never add to it or take from it
+  for them. Selling isn't switched on yet.
 - **Trying an item before it is signed (NSWP-17).** `npm run try-item`
   checks a description and puts it and its files in `try/`, which
   `npm run dev` serves and `npm run build` leaves out. The plumbing hands
@@ -521,6 +525,7 @@ understands:
 | `capabilities` | `webxr`, `spatial-portals`, `rooms`, `home`, `voice`, `avatars` | The six this template's `world.json` says. Removing `rooms` removes the shared room and its buttons. Do that when each visitor sees something different, such as a random level. `home` says this world can be the place its owner starts, and adds **Your doors** beside the way home. `voice`: people can talk there. `avatars`: people appear as they chose to look (NSWP-05), as the kit's Docent. Take one out if you take the thing out. The protocol names more (NSWP-01); claim one only if the world really does it |
 | `status` | `live`, `beta`, `maintenance`, `retired` | |
 | `items` | `allowed` (or left out), `none`, `play` | What this world does with the things visitors carry (NSWP-17). The owner's to set |
+| `stock` | Things' coordinates (`<kind>:<maker>:<name>`) and makers' keys (64 lowercase hex), at most 64 | What this world sells as a shop (NSWP-17, "What a world stocks"), for the share a maker may offer the world a thing was bought in. Its own list, apart from `items_only`; never what the world refuses. The owner's to set. `npm run check` and `npm run sign` refuse a list over 64, a malformed entry, and a stocked item the world refuses. Selling isn't switched on yet |
 | `items_only`, `items_refused` | Lists of items' coordinates (`37303:<maker>:<name>`) and makers' keys (64 lowercase hex), at most 64 each | This world's own lists of the items it takes (NSWP-17, "A world's lists"): only these, or every item but these; with both, a refusal beats an allowing; `none` still refuses everything. An `items_only` with nothing usable in it lets no item in. The owner's to set. `npm run check` and `npm run sign` refuse a list over 64, an entry that is neither an item nor a maker, and an `items_offered` item the lists refuse |
  After any change to `world.json` or `home.json`, the owner needs to run
 `npm run sign` again; tell them.
