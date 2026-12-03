@@ -116,6 +116,8 @@ its head, and what its eye and chest show. You add nothing. To fit everyone's co
 `figureStyle: { palette: [...] }` from your scene ([`RULES.md`](RULES.md), "Other people"). A visitor changes their
 look in their own client, never in your world: the menu's "Change how you look" takes them there, and BitPortal shows
 "Your look" over every world opened from it.
+The Docent's file comes with the kit and your build serves it from your own site (`docent/kit/`): upload the whole of
+`dist/`, or other visitors are drawn as plain stand-ins. `npm run check` fails if it is missing.
 
 ### People can follow and write to each other
 

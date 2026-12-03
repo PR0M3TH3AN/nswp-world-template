@@ -391,6 +391,11 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   were the old figure's, and the kit reads and ignores them now. Their mark is
   on the Docent's chest whatever you do: it is how people recognise each other
   from world to world.
+- **The Docent's file is served by this world** (`dist/docent/kit/`, copied
+  from `vendor/nswp/docent/` by the build), with the kit's held hands
+  (`hands/kit/`) and sounds (`sounds/kit/`). The kit fetches them from this
+  site and from nowhere else. Without `docent/kit/`, every other visitor is a
+  plain stand-in. `npm run check` fails if any of them is missing from `dist/`.
 - **Their look is changed in their own client, never here** (NSWP-05,
   "Changing a look"). The menu's "Change how you look" takes them to it:
   BitPortal draws "Your look" over every world opened from it, with their

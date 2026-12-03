@@ -82,6 +82,9 @@ for (const name of ["LICENSE", "THIRD-PARTY-NOTICES.md"]) cpSync(join(repo, name
 cpSync(join(repo, "packages", "sdk", "sounds"), join(out, "sounds"), { recursive: true });
 // The held hands for a Quest's controllers (the kit's held-hands.ts), with their licence and a note of where they came from.
 cpSync(join(repo, "packages", "sdk", "assets", "hands"), join(out, "hands"), { recursive: true });
+// The Docent, the figure every other visitor is drawn as (the kit's docent.ts), with a note of where it came from. A
+// world that doesn't serve it draws everyone else as a plain stand-in.
+cpSync(join(repo, "packages", "sdk", "assets", "docent"), join(out, "docent"), { recursive: true });
 
 const version = JSON.parse(readFileSync(join(repo, "packages/core/package.json"), "utf8")).version;
 const source = { repository: git("remote", "get-url", "origin"), commit: git("rev-parse", "HEAD"), dirty };
