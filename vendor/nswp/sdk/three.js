@@ -38,6 +38,7 @@ import {
   SITE_CHECK_KEPT_MS,
   STICK_REST,
   TAP_MS,
+  TRYING_WORDS,
   VR_WAY_TABS,
   WORLD_BODIES_MOST,
   WORLD_PART_STOPPED,
@@ -149,8 +150,8 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-5HIYNYPR.js";
-import "./shared-2HYBSUQF.js";
+} from "./shared-OZ64OVTA.js";
+import "./shared-TBEWA44Q.js";
 import {
   addDoorControls,
   vouchedWords
@@ -321,6 +322,7 @@ export {
   TAP_REACH,
   TILT_LIMIT,
   TOP_SPEED,
+  TRYING_WORDS,
   VR_WAY_TABS,
   WALK_SPEED,
   WORLD_BODIES_MOST,

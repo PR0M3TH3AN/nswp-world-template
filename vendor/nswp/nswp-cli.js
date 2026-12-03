@@ -2974,7 +2974,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.116.0";
+var KIT_VERSION = "0.117.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -5102,7 +5102,207 @@ function readSend(t) {
   }
   return send;
 }
+var TRYING_MAKER = "0".repeat(64);
+function fileProblem(file) {
+  if (!file || typeof file !== "object")
+    return "must be { url, sha256 }: where the file is, and its SHA-256";
+  const { url, sha256: sha2562 } = file;
+  if (typeof url !== "string" || !url)
+    return "has no url";
+  if (url.length > ITEM_LIMITS.url)
+    return `has a url longer than ${ITEM_LIMITS.url} characters`;
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return `has a url that isn't an address (${JSON.stringify(url.slice(0, 60))})`;
+  }
+  if (u.protocol !== "https:")
+    return "must be at an https address, so that any world can fetch it";
+  if (u.username || u.password)
+    return "has a name or password in its url";
+  if (!isHex64(sha2562))
+    return "needs its sha256: 64 lower-case hex characters, the hash of the file's bytes";
+  return null;
+}
+var isPoint = (p) => itemPoint(p);
+var isSize = (v) => Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === "number" && within(x));
+var isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
+var SIDES = `three numbers, width, height and depth in metres, each more than 0 and at most ${ITEM_LIMITS.metres}`;
+function itemProblems(input) {
+  const errors = [];
+  const warnings = [];
+  const bad = (path, code, message) => void errors.push({ code, path, message: `${path} ${message}` });
+  const warn = (path, code, message) => void warnings.push({ code, path, message: `${path} ${message}` });
+  if (!isObject(input))
+    return bad("item", "not-an-item", "must be an object: { d, title, model, size, \u2026 }"), { errors, warnings };
+  const o = input;
+  const cut = (path, text, chars) => {
+    if (typeof text === "string" && cleanLine(text, chars) !== text.replace(/\s+/g, " ").trim())
+      warn(path, "cut", `is cut to ${chars} characters, one line, nothing unseen`);
+  };
+  const list = (path, v, most) => {
+    if (v === void 0)
+      return [];
+    if (!Array.isArray(v))
+      return bad(path, "not-a-list", "must be a list"), [];
+    if (v.length > most)
+      warn(path, "too-many", `has ${v.length}, and only the first ${most} are read`);
+    return v.slice(0, most);
+  };
+  const object = (path, v) => {
+    if (v === void 0)
+      return {};
+    if (!isObject(v))
+      return bad(path, "not-an-object", "must be an object"), {};
+    return v;
+  };
+  if (typeof o.d !== "string" || !NAME2.test(o.d))
+    bad("d", "name", "is its name among its maker's items: lower-case letters, digits and hyphens, at most 64, starting with a letter or digit");
+  if (!cleanLine(o.title, ITEM_LIMITS.title))
+    bad("title", "title", "is what it is called, and it has none");
+  else
+    cut("title", o.title, ITEM_LIMITS.title);
+  if (o.summary !== void 0 && typeof o.summary !== "string")
+    warn("summary", "not-words", "isn't words, and is left out");
+  else
+    cut("summary", o.summary, ITEM_LIMITS.summary);
+  const modelWhy = fileProblem(o.model);
+  if (modelWhy)
+    bad("model", "file", modelWhy);
+  if (o.thumb !== void 0) {
+    const why = fileProblem(o.thumb);
+    if (why)
+      bad("thumb", "file", why);
+  }
+  const sized = isSize(o.size);
+  if (!sized)
+    bad("size", "size", `is its box: ${SIDES}`);
+  list("colliders", o.colliders, ITEM_LIMITS.colliders).forEach((c, i) => {
+    const at = `colliders[${i}]`;
+    const ok = isObject(c) && isPoint(c.centre) && (c.shape === "box" ? isSize(c.size) : c.shape === "sphere" ? typeof c.radius === "number" && within(c.radius) : c.shape === "capsule" && typeof c.radius === "number" && within(c.radius) && typeof c.height === "number" && within(c.height));
+    if (!ok)
+      bad(at, "collider", `must be a box (centre, size), a sphere (centre, radius) or a capsule (centre, radius, height), every number in metres within ${ITEM_LIMITS.metres}`);
+  });
+  const clips = object("clips", o.clips);
+  for (const [moment, clip] of Object.entries(clips)) {
+    if (!ITEM_MOMENTS.includes(moment))
+      warn(`clips.${moment}`, "unknown", `isn't a moment (${ITEM_MOMENTS.join(", ")}), and is left out`);
+    else if (typeof clip !== "string" || !clipOk(moment, clip))
+      bad(`clips.${moment}`, "clip", moment === "rounds" ? "names an animation with one # for how many are left, at most 64 characters" : "names an animation in its model: letters, digits, spaces, dots, hyphens and _, at most 64");
+  }
+  for (const [path, v, known] of [
+    ["behaviors", o.behaviors, ITEM_BEHAVIORS],
+    ["fits", o.fits, ITEM_FITS]
+  ]) {
+    list(path, v, Infinity).forEach((b, i) => {
+      if (!known.includes(b))
+        warn(`${path}[${i}]`, "unknown", `${JSON.stringify(b)} isn't one a reader knows (${known.join(", ")}), and is left out`);
+    });
+  }
+  if (o.use !== void 0 && o.use !== "anyone" && o.use !== "granted")
+    warn("use", "unknown", "is anyone or granted; anything else is read as anyone");
+  if (o.guests !== void 0 && typeof o.guests !== "boolean")
+    warn("guests", "unknown", "is false, or left out; anything else is read as left out");
+  if (o.script !== void 0) {
+    const why = fileProblem(o.script);
+    if (why)
+      bad("script", "file", why);
+  }
+  const soundsGiven = object("sounds", o.sounds);
+  const soundNames = Object.keys(soundsGiven);
+  if (soundNames.length > ITEM_LIMITS.sounds)
+    warn("sounds", "too-many", `has ${soundNames.length}, and only the first ${ITEM_LIMITS.sounds} are read`);
+  for (const name of soundNames.slice(0, ITEM_LIMITS.sounds)) {
+    if (!PLAIN.test(name))
+      bad(`sounds.${name}`, "plain-name", "is named by a short plain word: a lower-case letter, then letters, digits and hyphens, at most 24");
+    const why = fileProblem(soundsGiven[name]);
+    if (why)
+      bad(`sounds.${name}`, "file", why);
+  }
+  const sendsGiven = list("sends", o.sends, ITEM_LIMITS.sends);
+  sendsGiven.forEach((x, i) => {
+    const at = `sends[${i}]`;
+    if (!isObject(x))
+      return bad(at, "send", "must be { name, model, size, \u2026 }");
+    if (typeof x.name !== "string" || !PLAIN.test(x.name))
+      bad(`${at}.name`, "plain-name", "is a short plain word: a lower-case letter, then letters, digits and hyphens, at most 24");
+    const why = fileProblem(x.model);
+    if (why)
+      bad(`${at}.model`, "file", why);
+    if (!isSize(x.size))
+      bad(`${at}.size`, "size", `is its box: ${SIDES}`);
+    for (const m of SEND_MOMENTS)
+      if (x[m] !== void 0 && (typeof x[m] !== "string" || !PLAIN.test(x[m])))
+        bad(`${at}.${m}`, "plain-name", "names one of its own sounds by its plain word");
+    if (x.trail !== void 0 && !(typeof x.trail === "number" && x.trail > 0 && x.trail <= ITEM_LIMITS.trail))
+      bad(`${at}.trail`, "range", `is seconds of its flight, more than 0 and at most ${ITEM_LIMITS.trail}`);
+    for (const k of FLIGHT_KEYS)
+      if (x[k] !== void 0 && !flightOk(k, x[k]))
+        bad(`${at}.${k}`, "range", k === "speed" ? `is metres a second, more than 0 and at most ${SEND_FLIGHT_LIMITS.speed}` : k === "lift" ? `is radians, from -${SEND_FLIGHT_LIMITS.lift} to ${SEND_FLIGHT_LIMITS.lift}` : `is from 0 to ${SEND_FLIGHT_LIMITS[k]}`);
+  });
+  const sentNames = new Set(Array.isArray(o.sends) ? o.sends.map((x) => isObject(x) ? x.name : void 0) : []);
+  const roundsOf = /* @__PURE__ */ new Set();
+  list("rounds", o.rounds, Infinity).forEach((r, i) => {
+    const at = `rounds[${i}]`;
+    if (!isObject(r))
+      return bad(at, "rounds", "must be { of, count, reload?, every? }");
+    if (!sentNames.has(r.of))
+      bad(`${at}.of`, "rounds-of", "names one of the things it sends (sends[].name)");
+    else if (roundsOf.has(r.of))
+      bad(`${at}.of`, "rounds-twice", "says rounds for a thing it already has rounds for: one each at most");
+    roundsOf.add(r.of);
+    if (!roundsOk(r))
+      bad(at, "range", `holds 1 to ${ROUNDS_LIMITS.count}, with a reload of ${ROUNDS_LIMITS.reload[0]} to ${ROUNDS_LIMITS.reload[1]} s and at least ${ROUNDS_LIMITS.every[0]} to ${ROUNDS_LIMITS.every[1]} s between two`);
+  });
+  const plays = object("plays", o.plays);
+  for (const [moment, sound] of Object.entries(plays)) {
+    if (moment === "rounds" || !ITEM_MOMENTS.includes(moment)) {
+      warn(`plays.${moment}`, "unknown", "isn't a moment a sound goes with, and is left out");
+      continue;
+    }
+    if (typeof sound !== "string" || !PLAIN.test(sound) || !isObject(soundsGiven) || soundsGiven[sound] === void 0)
+      bad(`plays.${moment}`, "sound", "names one of its own sounds (sounds) by its plain word");
+  }
+  list("effects", o.effects, ITEM_LIMITS.sends).forEach((e, i) => {
+    if (!isObject(e) || typeof e.of !== "string" || !PLAIN.test(e.of) || e.state !== "health" || !Number.isInteger(e.take) || e.take < 1 || e.take > 5)
+      bad(`effects[${i}]`, "effect", 'is { of: a thing it sends, state: "health", take: 1 to 5 }');
+  });
+  const does = object("does", o.does);
+  for (const press of ["use", "second"])
+    cut(`does.${press}`, does[press], ITEM_LIMITS.label);
+  if (o.aim !== void 0) {
+    const a = o.aim;
+    if (!isObject(a) || !isPoint(a.at) || typeof a.zoom !== "number" || !(a.zoom > 0 && a.zoom <= 1))
+      bad("aim", "aim", `is { at: a point within ${ITEM_LIMITS.metres} m, zoom: more than 0 and at most 1 }`);
+  }
+  list("tints", o.tints, ITEM_LIMITS.tints).forEach((t, i) => {
+    if (!isObject(t) || typeof t.slot !== "string" || !PLAIN.test(t.slot) || !cleanLine(t.label, ITEM_LIMITS.label) || typeof t.color !== "string" || !HEX2.test(t.color))
+      bad(`tints[${i}]`, "tint", 'is { slot: a plain word, label: a few words, color: "#rrggbb" }');
+  });
+  if (o.grips !== void 0 || o.carry !== void 0 || o.muzzle !== void 0) {
+    const colliders = Array.isArray(o.colliders) ? o.colliders : [];
+    const box = sized && !errors.some((e) => e.path.startsWith("colliders")) ? itemBox({ size: o.size, colliders: colliders.slice(0, ITEM_LIMITS.colliders) }) : null;
+    if (o.grips !== void 0) {
+      if (!Array.isArray(o.grips) || o.grips.length < 1 || o.grips.length > ITEM_LIMITS.grips)
+        bad("grips", "grips", `is one grip, or two`);
+      else
+        o.grips.forEach((g, i) => {
+          if (!isObject(g) || !ITEM_CLOSES.includes(g.close) || !box || !gripOk(g, box))
+            bad(`grips[${i}]`, "grip", `is { at, palm, fingers, close: ${ITEM_CLOSES.join(" | ")} }, at most ${ITEM_LIMITS.gripReach} m outside its box, its palm and fingers at least ${ITEM_LIMITS.gripApart}\xB0 apart`);
+        });
+    }
+    if (o.carry !== void 0 && !ITEM_CARRIES.includes(o.carry))
+      bad("carry", "carry", `is one of ${ITEM_CARRIES.join(", ")}`);
+    if (o.muzzle !== void 0 && !(isPoint(o.muzzle) && box && nearItemBox(o.muzzle, box) && sendsGiven.length > 0))
+      bad("muzzle", "muzzle", `is a point at most ${ITEM_LIMITS.gripReach} m outside its box, on an item that sends something`);
+  }
+  cut("license", o.license, 40);
+  return { errors, warnings };
+}
 function buildItem(o) {
+  if (itemProblems(o).errors.length)
+    return null;
   const title = cleanLine(o.title, ITEM_LIMITS.title);
   const model = cleanFile(o.model?.url, o.model?.sha256);
   if (typeof o.d !== "string" || !NAME2.test(o.d) || !title || !model || !Array.isArray(o.size) || o.size.length !== 3 || !o.size.every(within))
@@ -5938,6 +6138,7 @@ function validateFile(path) {
   const data = JSON.parse(readFileSync(path, "utf8"));
   let kind = "unknown";
   let r;
+  if (data?.kind === ITEM_KIND) return validateItemEvent(data);
   if (typeof data?.kind === "number") {
     kind = data.kind === CURATION_SET_KIND ? "list (kind 30004)" : `event (kind ${data.kind})`;
     r = data.kind === CURATION_SET_KIND ? parseListEvent(data) : parseWorldEvent(data);
@@ -5948,13 +6149,86 @@ function validateFile(path) {
   } else if (typeof data?.schema === "string" && data.schema.startsWith("nswp/portal/")) {
     kind = "portal";
     r = parsePortal(data);
+  } else if (data && typeof data === "object" && !Array.isArray(data) && "d" in data && "model" in data) {
+    return validateItemInput(data);
   } else {
-    console.log(`${BAD} Not a world event, list, manifest or portal.`);
+    console.log(`${BAD} Not a world event, list, manifest, portal, item or item's description.`);
     return 1;
   }
   console.log(`${r.ok ? OK : BAD} ${kind} ${r.ok ? "is valid" : "is invalid"}`);
   printIssues(r.ok ? [] : r.errors ?? [], r.warnings);
   return r.ok ? 0 : 1;
+}
+function addressLines(kind, pubkey, d) {
+  return [`  coordinate ${kind}:${pubkey}:${d}`, `  address    ${encodeNaddr({ kind, pubkey, identifier: d, relays: relaysArg().slice(0, 2) })}`];
+}
+var MODEL_WHY = {
+  "not-glb": "it isn't a binary glTF (.glb). Export it as one: in Godot, Scene \u2192 Export As \u2192 glTF 2.0, with the .glb ending; in Blender, File \u2192 Export \u2192 glTF 2.0, Format: glTF Binary",
+  "too-big": `it is over ${MODEL_BUDGET.bytes / 1e6} MB`,
+  outside: "it names a file outside itself (a buffer or a picture at an address). Export it with everything packed inside",
+  "needs-more": "it needs something a plain reader doesn't have (a compression such as Draco or Meshopt, or a picture that isn't PNG, JPEG or WebP). Export it without",
+  "over-budget": `it is over the budget every world counts a carried model against: ${MODEL_BUDGET.triangles} triangles, ${MODEL_BUDGET.meshes} meshes, ${MODEL_BUDGET.materials} materials, pictures ${MODEL_BUDGET.texture} on a side`,
+  unreadable: "its contents couldn't be read"
+};
+function validateItemInput(input) {
+  const { errors, warnings } = itemProblems(input);
+  const modelPath = flag("model");
+  if (modelPath) {
+    let bytes = null;
+    try {
+      bytes = new Uint8Array(readFileSync(modelPath));
+    } catch {
+      errors.push({ code: "model-file", path: "model", message: `model: ${modelPath} couldn't be read` });
+    }
+    if (bytes) {
+      const hash = bytesToHex(sha256(bytes));
+      if (input.model?.sha256 !== hash) errors.push({ code: "model-hash", path: "model.sha256", message: `model.sha256 isn't ${modelPath}'s: its hash is ${hash}. A world draws nothing for a file whose hash isn't the one named` });
+      const read = readGlb(bytes);
+      const measured = measureGlb(bytes);
+      if (!read.ok) errors.push({ code: "model-glb", path: "model", message: `model: ${modelPath} can't be an item's model: ${MODEL_WHY[read.why]}` });
+      else if (measured && Array.isArray(input.size) && input.size.length === 3 && measured.size.some((side, i) => Math.abs(side - Number(input.size[i])) > 2e-3))
+        warnings.push({ code: "model-size", path: "size", message: `size says ${input.size.join(" \xD7 ")} m, and ${modelPath} measures ${measured.size.join(" \xD7 ")} m: it is drawn scaled to the size it says` });
+    }
+  }
+  const built = errors.length ? null : buildItem({ ...input, now: 0 });
+  console.log(built ? `${OK} ${input.title}: its description is ready to sign${modelPath && !errors.length ? `, and ${modelPath} is its model` : ""}` : `${BAD} ${typeof input.d === "string" ? input.d : "this item"} can't be signed as it stands`);
+  printIssues(errors, warnings);
+  if (built) {
+    const guessed = heldGuessed(parseItem({ ...built, pubkey: "0".repeat(64), id: "0".repeat(64), sig: "0".repeat(128) }));
+    if (guessed) console.log(`  ${WARN} ${guessed}`);
+  }
+  return built ? 0 : 1;
+}
+function validateItemEvent(event) {
+  const signed = hasEventShape(event) && verifyEvent(event);
+  console.log(signed ? `${OK} signature valid` : `${BAD} signature INVALID`);
+  const item = parseItem(event);
+  if (!item) {
+    console.log(`${BAD} item (kind ${ITEM_KIND}) is invalid: it names no usable model, no name, no title or no size`);
+    return 1;
+  }
+  console.log(`${signed ? OK : BAD} item (kind ${ITEM_KIND}) ${signed ? "is valid" : "is unsigned or altered"}: ${item.title}`);
+  for (const line of addressLines(ITEM_KIND, event.pubkey, item.d)) console.log(line);
+  return signed ? 0 : 1;
+}
+function address(path) {
+  const event = JSON.parse(readFileSync(path, "utf8"));
+  if (!hasEventShape(event) || !verifyEvent(event)) {
+    console.log(`${BAD} ${path} isn't a signed event: sign it first (nswp sign-item, sign-world or sign-list).`);
+    return 1;
+  }
+  const d = event.tags.find((t) => t[0] === "d")?.[1];
+  if (!(event.kind >= 3e4 && event.kind < 4e4) || typeof d !== "string") {
+    console.log(`${BAD} ${path} (kind ${event.kind}) has no address: only an item, a world or a list does.`);
+    return 1;
+  }
+  if (event.kind === ITEM_KIND && !parseItem(event)) {
+    console.log(`${BAD} ${path} is an item no reader can use: nswp validate says why.`);
+    return 1;
+  }
+  console.log(`${OK} ${event.kind === ITEM_KIND ? "item" : event.kind === WORLD_KIND ? "world" : event.kind === CURATION_SET_KIND ? "list" : `kind ${event.kind}`} ${d}, by ${event.pubkey.slice(0, 12)}\u2026`);
+  for (const line of addressLines(event.kind, event.pubkey, d)) console.log(line);
+  return 0;
 }
 function readKey(path) {
   const hex = readFileSync(path, "utf8").trim();
@@ -5991,15 +6265,7 @@ function makeItem(path) {
   const read = readGlb(bytes);
   const measured = measureGlb(bytes);
   if (!read.ok || !measured) {
-    const why = {
-      "not-glb": "it isn't a binary glTF (.glb). Export it as one: in Godot, Scene \u2192 Export As \u2192 glTF 2.0, with the .glb ending; in Blender, File \u2192 Export \u2192 glTF 2.0, Format: glTF Binary",
-      "too-big": `it is over ${MODEL_BUDGET.bytes / 1e6} MB`,
-      outside: "it names a file outside itself (a buffer or a picture at an address). Export it with everything packed inside",
-      "needs-more": "it needs something a plain reader doesn't have (a compression such as Draco or Meshopt, or a picture that isn't PNG, JPEG or WebP). Export it without",
-      "over-budget": `it is over the budget every world counts a carried model against: ${MODEL_BUDGET.triangles} triangles, ${MODEL_BUDGET.meshes} meshes, ${MODEL_BUDGET.materials} materials, pictures ${MODEL_BUDGET.texture} on a side`,
-      unreadable: "its contents couldn't be read"
-    };
-    console.log(`${BAD} ${path} can't be an item's model: ${read.ok ? "it has no shape to measure" : why[read.why]}.`);
+    console.log(`${BAD} ${path} can't be an item's model: ${read.ok ? "it has no shape to measure" : MODEL_WHY[read.why]}.`);
     return 1;
   }
   if (measured.size.some((side) => side > 4)) {
@@ -6040,7 +6306,7 @@ function makeItem(path) {
   const say = outPath ? console.log : console.error;
   say(`${OK} ${title}: ${measured.size.join(" \xD7 ")} m, ${measured.count.triangles} triangles, ${measured.count.meshes} meshes, ${measured.count.materials} materials${measured.count.animations.length ? `, animations: ${measured.count.animations.join(", ")}` : ""}${measured.tints.length ? `, colours a holder may choose: ${measured.tints.map((t) => t.slot).join(", ")}` : ""}`);
   say(`  Its file must be served at ${input.model.url}${files ? ` (copied to ${files}/${hash}.glb)` : ""}, with Access-Control-Allow-Origin: * so that any world can fetch it.`);
-  say(`  Then: nswp sign-item ${outPath ?? "<this description>"} --key-file <your key>, and nswp publish. Edit the description first if it sits, is worn or does something.`);
+  say(`  Then: nswp validate ${outPath ?? "<this description>"} --model ${path}, nswp sign-item ${outPath ?? "<this description>"} --key-file <your key>, and nswp publish. Edit the description first if it sits, is worn or does something.`);
   const guessed = heldGuessed(parseItem({ ...buildItem({ ...input, now: 0 }), pubkey: "0".repeat(64), id: "0".repeat(64), sig: "0".repeat(128) }));
   if (guessed) say(`${WARN} ${guessed}`);
   return 0;
@@ -6073,13 +6339,17 @@ function signItem(inputPath) {
   const key = readKey(keyFile);
   const now = Date.now() / 1e3;
   for (const input of inputs) {
-    const made = buildItem({ ...input, now });
+    const problems = itemProblems(input);
+    const made = problems.errors.length ? null : buildItem({ ...input, now });
     const event = made ? finalizeEvent(made, key) : null;
     const item = parseItem(event);
     if (!event || !item) {
-      console.log(`${BAD} ${String(input?.d ?? "an item")} isn't an item as it stands: it needs a plain name, a title, a model at an https address with its SHA-256, and a size of at most 4 metres a side.`);
+      console.log(`${BAD} ${typeof input?.d === "string" ? input.d : "an item"} can't be signed as it stands. Nothing was signed:`);
+      printIssues(problems.errors, problems.warnings);
       return 1;
     }
+    const tell = outDir || outPath ? console.log : console.error;
+    for (const w of problems.warnings) tell(`  ${WARN} ${w.message} ${dim(`[${w.code}]`)}`);
     const text = `${JSON.stringify(event, null, 2)}
 `;
     const to = outDir ? `${outDir.replace(/\/$/, "")}/${item.d}.event.json` : outPath;
@@ -6089,6 +6359,7 @@ function signItem(inputPath) {
       writeFileSync(to, text);
       console.log(`${OK} Signed ${item.id.slice(0, 14)}\u2026:${item.d} \u2192 ${to}`);
     } else process.stdout.write(text);
+    for (const line of addressLines(ITEM_KIND, event.pubkey, item.d)) tell(line);
   }
   return 0;
 }
@@ -6307,6 +6578,9 @@ async function main() {
     case "publish":
       if (arg) return publish(arg);
       break;
+    case "address":
+      if (arg) return address(arg);
+      break;
     case "version":
     case void 0:
       if (has("version") || cmd === "version") {
@@ -6317,7 +6591,8 @@ async function main() {
   console.log(`nswp ${VERSION}
 
   nswp check <url> [--relays wss://a,wss://b] [--json]   check a world: manifest, CORS, announcements, verification
-  nswp validate <file.json>                               validate a world event, list, manifest or portal
+  nswp validate <file.json> [--model <file.glb>]          validate a world event, list, manifest, portal, item, or an item's description
+                                                          (with --model, its model too: hash, budget and size)
   nswp keygen <key-file>                                  create a publisher key (hex, mode 600)
   nswp sign-world <input.json> --key-file <f> [--out f]   sign a world announcement from a WorldInput file
   nswp sign-list <input.json> --key-file <f> [--out f]    sign a list of worlds: { "d", "title", "description", "worlds": [addresses] }
@@ -6325,8 +6600,9 @@ async function main() {
                                                           sign a world owner's whole list of who is kept out or let in (anyone can read it)
   nswp make-item <model.glb> --title <name> --host <https://\u2026/> [--d name] [--summary words] [--out f] [--files dir]
                                                           describe an item from a model made in any tool (NSWP-17)
-  nswp sign-item <input.json> --key-file <f> [--out f | --out-dir d]
-                                                          sign an item's description, or a list of them (NSWP-17)
+  nswp sign-item <input.json> --key-file <f> [--out f | --out-dir d] [--relays ...]
+                                                          sign an item's description, or a list of them (NSWP-17), and say its address
+  nswp address <event.json> [--relays ...]                the coordinate and naddr of a signed item, world or list
   nswp worlds [--verify] [--not-on <list.json>] [--json]  every world announced on the relays, newest first
   nswp publish <event.json> [--relays ...]                publish a signed event`);
   return cmd ? 1 : 0;
