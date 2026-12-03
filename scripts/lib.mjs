@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildLayoutEvent, buildWorldEvent, cleanItemLists, cleanItemsRule, cleanLightningAddress, itemListsIssue, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, verifyEvent } from "../vendor/nswp/nswp-core.js";
+import { buildLayoutEvent, buildWorldEvent, cleanItemLists, cleanItemsRule, cleanLightningAddress, itemListsIssue, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, stockIssue, verifyEvent } from "../vendor/nswp/nswp-core.js";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const dist = join(root, "dist");
@@ -184,6 +184,10 @@ export function validate({ config, home, pictures }) {
   // refusing what it offers itself. The kit's `nswp sign-world` refuses the same.
   const listedIssue = itemListsIssue(config.world);
   if (listedIssue) errors.push(`world.json: ${listedIssue}`);
+  // What it stocks as a shop (NSWP-17, "What a world stocks"): signed in its announcement, its own list apart from
+  // `items_only`, and never what it refuses. The kit's `nswp sign-world` refuses the same.
+  const stockedIssue = stockIssue(config.world);
+  if (stockedIssue) errors.push(`world.json: ${stockedIssue}`);
   // Who the world is for is the builder's to say, and a site that keeps adult worlds out reads it.
   if (config.world?.audience === undefined) warnings.push('world.json: say who this world is for with "audience": "kids", "general" (not made for kids) or "adult" (NSFW). Without it, sites that are careful may not list it.');
   else if (!["kids", "general", "adult"].includes(config.world.audience)) errors.push('world.json: "audience" is "kids", "general" or "adult".');
