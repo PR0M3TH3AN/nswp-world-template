@@ -15,10 +15,10 @@
  * and gaze-and-pinch all produce, so nothing here is specific to one headset.
  */
 import * as THREE from "three";
-import { cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput } from "@nswp/core";
+import { cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { createPortalGate, PORTAL_HEIGHT, PORTAL_WIDTH, type PortalGate } from "nswp-sdk/home";
-import { addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
+import { createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -1136,7 +1136,14 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       ...hud.bounds().filter((b) => b.y + b.height >= innerHeight - 24).map((b) => ({ x: b.x, y: b.y, w: b.width, h: b.height })),
       ...(itemControls?.thumbs().buttons ?? []).map((b) => ({ x: b.x, y: b.y, w: b.w, h: b.h })),
     ];
-    const presence = createPresence({ scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemLists: () => itemLists, itemScripts: true, sounds, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), identity: () => arrival.identity(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()), onLanded: (l) => { for (const fn of [...landedFns]) fn(l); } });
+    // Paid things others hold or wear (the kit's paid-shown.ts): drawn on someone only beside a proof that checks out,
+    // against the selling services' lists of cancelled receipts. Closed while the kit's SELLING_OPEN is false, as all
+    // selling is: then none of this is made, presence is handed nothing of it, and every thing is drawn as always.
+    const cancelledLists = SELLING_OPEN && itemsRule !== "none" ? createCancelled() : undefined;
+    const paidShown = cancelledLists ? createPaidShown({ note: (thing) => items.note(thing), cancelled: cancelledLists }) : undefined;
+    // What a thing for sale is to this visitor, and buying it through their own sign-in address (the Bag's, below).
+    let selling: Selling | undefined;
+    const presence = createPresence({ ...(paidShown ? { paid: paidShown, ownPaid: (item: string) => selling?.own(item) ?? null, showsBought } : {}), scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemLists: () => itemLists, itemScripts: true, sounds, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), identity: () => arrival.identity(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()), onLanded: (l) => { for (const fn of [...landedFns]) fn(l); } });
     presenceNow = presence;
     playNow = presence.play;
     meNow = () => presence.session?.self.pubkey ?? null;
@@ -1177,9 +1184,13 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     if (signerNamed()) {
       const me = () => (worldSigner().state === "unlocked" ? worldSigner().pubkey : null);
       const adding = worldBagAdd(controls, { presenting: () => renderer.xr.isPresenting, mayAdd: () => !above.has });
+      // Things for sale, bought on the visitor's own sign-in address: closed while the kit's SELLING_OPEN is false,
+      // and then the Bag shows, holds and wears every thing as it always has.
+      selling = SELLING_OPEN && itemsRule !== "none" ? createSelling({ note: (thing) => items.note(thing), signer: () => (me() ? worldSigner() : null), me }) : undefined;
       const bagging = addBagControls(controls, {
         bag: createBag({ me, relays: config.relays, addOne: adding.addOne, mayAdd: adding.mayAdd }),
         items,
+        ...(selling ? { selling } : {}),
         me,
         rule: () => itemsRule,
         itemLists: () => itemLists,
@@ -1202,6 +1213,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       pressOffered = (item) => bagging.press(item);
       worldSigner().onChange(() => bagging.refresh());
     }
+    // A proof that comes with a receipt, and showing what they bought turned on or off: said to the room again. Closed,
+    // there is no proof and nothing paid, and what is said is what was said before.
+    selling?.onChange(() => presence.retellPaid());
+    onBoughtChange(() => presence.retellPaid());
     // A visitor who was in the room where they came from stays joined here: their own client says so (NSWP-03).
     // What someone has done here goes on their card, where this world keeps score or marks anything.
     const about = scores || achievements ? worldPersonLines({ scores, achievements }) : null;
