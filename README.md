@@ -157,6 +157,20 @@ and it stays in their bag. Doors to your world say "Only some items here". Each 
 item's coordinate or a maker's 64-hex key. `npm run check` and `npm run sign` refuse anything else, and refuse a world
 that offers (`items_offered`) something it refuses.
 
+**What your world stocks, as a shop.** Once things can be bought from their makers through BitPortal, a maker may
+offer a share of each sale to the world the buyer was standing in. Your world is paid that share only for what it
+stocks, a list of its own beside the others:
+
+```json
+"world": { "stock": ["37303:<maker's key>:<item's name>", "<a maker's key>"] }
+```
+
+Each entry is a thing's coordinate or a maker's key (everything they sell), at most 64. It is signed in your
+announcement, so sign and announce again after changing it. It is apart from `"items_only"`: a world that takes every
+item can still stock a few. It never stocks what your world refuses, and `npm run check` and `npm run sign` refuse a
+list that tries. **Nothing is sold yet:** selling isn't switched on, so the list says what your shelves are and pays
+nothing until it is.
+
 Each person who sees a held item fetches it from wherever its maker keeps it, checks it is the file its maker
 signed, and counts it against a size limit. One that fails is drawn as a plain block of the right size. Your world
 can't change anyone's bag, and a visitor can turn every item off for themselves in the Bag tab. Sign and announce

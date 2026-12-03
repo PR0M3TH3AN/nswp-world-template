@@ -162,6 +162,13 @@ if (!signed.world) {
   }
 }
 
+// 5a2. What this world stocks as a shop (`stock` in world.json; NSWP-17, "What a world stocks"), said so the builder
+// knows it is signed and what it is for. A malformed one is refused with the rest of world.json (section 1).
+{
+  const stock = files.config.world.stock;
+  if (Array.isArray(stock) && stock.length && v.errors.length === 0) ok(`this world stocks ${stock.length} thing${stock.length === 1 ? "" : "s"} as a shop ("stock"), signed in its announcement: the share a maker may offer a shop is paid here once selling is switched on, which it isn't yet`);
+}
+
 // 5b. What the doors show (scripts/doors.mjs). A door with no picture works; it is only plainer.
 {
   const shown = readDoors();
