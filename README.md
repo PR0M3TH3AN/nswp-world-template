@@ -407,6 +407,30 @@ host is sending. A visitor whose page was already open is told by the menu
 when your world has been updated, and you never need to clear anything of
 theirs.
 
+### WebAssembly: one line, off unless your world needs it
+
+A world's page runs only the scripts it shipped. If your world uses an engine
+shipped as WebAssembly (Godot, a voice engine, a physics engine), add one line
+to `world.json`, beside `world`:
+
+```json
+"webassembly": true
+```
+
+The build then lets your page run WebAssembly (`'wasm-unsafe-eval'` in its
+`script-src`, in `dist/vercel.json` and `dist/_headers`), and nothing else
+changes. It is your site's own setting, not part of what you sign and
+announce. Left out, or `false`, it is off.
+
+It is off by default as one more layer of defence. WebAssembly runs in the
+browser's same sandbox as your page's scripts, so turning it on opens no new
+way into a visitor's machine. But it lets your page compile code at runtime
+from bytes it fetched, beyond the files you shipped, and most worlds never
+need that. Whether yours does is your choice. `npm run check` says which way it
+is, and stops if the line isn't `true` or `false`, or if the rules in `dist/`
+don't match it. A string run as code (`'unsafe-eval'`) is never allowed,
+whatever you set.
+
 ## Working on it from inside it
 
 **It moves the way people expect.** Casual, which a visitor gets: click

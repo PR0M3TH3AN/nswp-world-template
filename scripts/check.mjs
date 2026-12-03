@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { checkEntryPlaces, doorPictureOwed, itemsOffered, KIT_VERSION, parseManifest, parseWorldEvent, portalTarget, verifyOrigin } from "../vendor/nswp/nswp-core.js";
-import { dist, readConfig, readDoors, readSigned, root, templates, upToDate, validate } from "./lib.mjs";
+import { dist, readConfig, readDoors, readSigned, root, scriptRulesIn, templates, upToDate, validate, webassemblyOn } from "./lib.mjs";
 
 let failed = 0;
 const ok = (msg) => console.log(`✔ ${msg}`);
@@ -200,6 +200,33 @@ if (!signed.world) {
 // 5d. Items being tried (`npm run try-item`) are for this machine alone: never in what is deployed.
 if (existsSync(join(dist, "try"))) bad("dist/try/ is there: items being tried would be served to everyone. Run `npm run build`, which leaves try/ out.");
 else ok("no item being tried is in dist/");
+
+// 5e. WebAssembly: allowed in this page's rules only where world.json says `"webassembly": true`, and the rules the
+// build wrote say the same, on both hosts' forms. A string run as code (`'unsafe-eval'`) is never allowed.
+{
+  const want = webassemblyOn(files.config);
+  const written = [];
+  try {
+    const page = JSON.parse(readFileSync(join(dist, "vercel.json"), "utf8")).headers.find((h) => h.headers.some((x) => x.key === "Content-Security-Policy") && h.source !== "/item-box\\.html");
+    written.push(["dist/vercel.json", page.headers.find((x) => x.key === "Content-Security-Policy").value]);
+  } catch {
+    /* said below */
+  }
+  try {
+    const block = readFileSync(join(dist, "_headers"), "utf8").split(/\n\s*\n/).find((b) => b.startsWith("/*\n"));
+    written.push(["dist/_headers", /Content-Security-Policy: (.*)/.exec(block)[1]]);
+  } catch {
+    /* said below */
+  }
+  if (written.length < 2) bad("dist/ has no page rules to read (vercel.json and _headers). Run `npm run build`.");
+  let agree = written.length === 2;
+  for (const [where, csp] of written) {
+    const r = scriptRulesIn(csp);
+    if (r.unsafeEval) (bad(`${where} lets a string run as code ('unsafe-eval'). Nothing in this world should, and the build never writes it.`), (agree = false));
+    else if (r.webassembly !== want) (bad(`${where} ${r.webassembly ? "allows" : "doesn't allow"} WebAssembly, and world.json says ${want ? '"webassembly": true' : "it is off"}. Run \`npm run build\`.`), (agree = false));
+  }
+  if (agree) ok(want ? "WebAssembly: allowed in this world's page rules (\"webassembly\": true in world.json)" : "WebAssembly: off in this world's page rules, as it is unless world.json says \"webassembly\": true");
+}
 
 // 6. The picture a door to this world shows, which a world must have (NSWP-04).
 if (doorPictureOwed(files.config.world)) {

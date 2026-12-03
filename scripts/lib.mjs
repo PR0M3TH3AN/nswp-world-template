@@ -189,10 +189,40 @@ export function validate({ config, home, pictures }) {
   else if (!["kids", "general", "adult"].includes(config.world.audience)) errors.push('world.json: "audience" is "kids", "general" or "adult".');
   errors.push(...soundProblems(config.sounds));
   if (config.sharedMusic !== undefined && typeof config.sharedMusic !== "boolean") errors.push('world.json: "sharedMusic" is true or false.');
+  const wasm = webassemblyProblem(config);
+  if (wasm) errors.push(wasm);
   // Where someone signs in who opened this address themselves. Left out it is BitLogin's; "" offers none.
   if (config.signer !== undefined && config.signer !== "" && signerAt(config.signer) === null) errors.push('world.json: "signer" is an https address, such as "https://bitlogin.network/", or "" for none.');
   if (config.owner !== undefined && ownerKey(config) === null) errors.push('world.json: "owner" isn\'t a public key. It is your own, the way your sign-in shows it: npub1… and 63 characters long. Never a secret key.');
   return { errors, warnings, world: world.ok ? world.value : null, layout: layout.ok ? layout.value : null };
+}
+
+/**
+ * Whether this world's page may run WebAssembly: `"webassembly": true` in world.json, beside `world` (the site's own
+ * setting, never part of the signed announcement). Off unless it is exactly true. It is the builder's choice for their
+ * own world. Off by default as one more layer of defence: WebAssembly runs in the browser's same sandbox, but it lets a
+ * page compile code at runtime from bytes it fetched, beyond the files it shipped. Most worlds don't need that. One
+ * that uses an engine shipped as WebAssembly does: Godot, a voice engine, a physics engine.
+ */
+export const webassemblyOn = (config) => config?.webassembly === true;
+/** What is wrong with world.json's "webassembly", in words for the builder, or null. */
+export function webassemblyProblem(config) {
+  const v = config?.webassembly;
+  return v === undefined || typeof v === "boolean" ? null : `world.json: "webassembly" is true or false (it is ${JSON.stringify(v)}). Left out, it is off.`;
+}
+/**
+ * This page's script rules: its own files, and WebAssembly only where world.json turns it on
+ * (`'wasm-unsafe-eval'`, which compiles WebAssembly and nothing else). `'unsafe-eval'`, which would let a string run as
+ * code, is never here, whatever world.json says.
+ */
+export const scriptSrc = (config) => (webassemblyOn(config) ? "script-src 'self' 'wasm-unsafe-eval'" : "script-src 'self'");
+/**
+ * Whether a set of content rules (a Content-Security-Policy) lets WebAssembly run, and whether it lets a string run as
+ * code (`'unsafe-eval'`), read from its script-src. For `npm run check`, which reads what the build wrote.
+ */
+export function scriptRulesIn(csp) {
+  const src = String(csp).split(";").map((d) => d.trim().split(/\s+/)).find((w) => w[0] === "script-src") ?? [];
+  return { webassembly: src.includes("'wasm-unsafe-eval'"), unsafeEval: src.includes("'unsafe-eval'") };
 }
 
 /** Everything the build needs: the owner's two files, and the signed events if there are any. */
@@ -339,7 +369,8 @@ function writeStatic({ config, signed, pictures }) {
   // `blob:` in connect-src: three's loader takes a model's pictures out of its file as blob: addresses, and Chromium
   // fetches them, so without it no picture in any model is had and the Docent, whose paint is read from its pictures,
   // isn't drawn (as NSWP's own sites found, its PR 788). Only what this page itself made: nothing from elsewhere.
-  const csp = ["default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob: https: wss:", "frame-src 'self' https:", "base-uri 'none'", "form-action 'none'", `frame-ancestors 'self'${client}`].join("; ");
+  // WebAssembly only where world.json turns it on (`scriptSrc`).
+  const csp = ["default-src 'self'", scriptSrc(config), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob: https: wss:", "frame-src 'self' https:", "base-uri 'none'", "form-action 'none'", `frame-ancestors 'self'${client}`].join("; ");
   const all = [
     ["Content-Security-Policy", csp],
     ["Referrer-Policy", "no-referrer"],

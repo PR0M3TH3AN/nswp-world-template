@@ -156,6 +156,8 @@ owner's key they are how other places refer to this world.
   (`nswp-cli.js publish`) is public and for good, and is the owner's alone.
 - Deploying or uploading `dist/` anywhere.
 - Changing `url` or `d` in `world.json` once the world has been signed.
+- Setting `"webassembly": true` in `world.json` (the owner's choice for their
+  own world, below).
 
 ## Laying out a home (`home.json`)
 
@@ -368,6 +370,17 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   "Try: …", seen only by them. Never hand the kit unsigned items any other
   way, never put `try/` in what is deployed, and never sign one for the
   owner: running `npm run try-item` is safe, `npm run sign-item` is theirs.
+- **WebAssembly (`"webassembly"` in `world.json`, beside `world`).** Off
+  unless it is `true`. Then the build lets this world's page run WebAssembly
+  (`'wasm-unsafe-eval'` in its `script-src`), and nothing else changes. It is
+  the site's own setting, never part of the signed announcement. It is off by
+  default as one more layer of defence: WebAssembly lets a page compile code at
+  runtime from bytes it fetched, beyond the files it shipped, and most worlds
+  don't need that. One whose engine is shipped as WebAssembly (Godot, a voice or
+  a physics engine) does. Turning it on is the owner's choice: if the work needs
+  it, say so and ask. Never add `'wasm-unsafe-eval'`, `'unsafe-eval'` or
+  anything else to the page's rules by hand: `npm run check` fails if `dist/`'s
+  rules don't match the setting, and on `'unsafe-eval'` whatever is set.
 - **Items that do something (NSWP-17).** An item's own code runs only in
   the locked box (`item-box.html`, written by the build, served under
   `ITEM_BOX_CSP` and none of this site's other content rules), only for its
