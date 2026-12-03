@@ -33,7 +33,7 @@ import {
   mouldingPaint,
   mouldingProfile,
   wireFrameGeometry
-} from "./shared-VNLM4SFI.js";
+} from "./shared-YU5ECOCI.js";
 import "./shared-2HYBSUQF.js";
 import {
   OFFER_ICONS
