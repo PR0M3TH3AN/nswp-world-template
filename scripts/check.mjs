@@ -172,6 +172,31 @@ if (!signed.world) {
   else if (without.length) warn(`${without.length} of the doors in home.json ${without.length === 1 ? "has" : "have"} no picture to show. To fetch what their worlds announced: npm run doors`);
 }
 
+// 5c. The kit's own files, which this world serves itself and the kit fetches from it and from nowhere else: each in
+// dist/, as the kit in vendor/ has it. One missing isn't an error in the page, only something quietly not drawn: since
+// kit 0.116.0 the Docent is the only standard body, and a world without docent/kit/ drew every other visitor as a
+// plain stand-in.
+{
+  const served = [
+    ["docent", "docent/kit", ["docent.glb", "docent-faces.json", "docent-faces.png"], "other visitors would be drawn as plain stand-ins, not as the Docent"],
+    ["hands", "hands/kit", ["hand-left.glb", "hand-right.glb", "controller-left.glb", "controller-right.glb"], "a Quest's controllers would be drawn without the kit's hands"],
+    ["sounds", "sounds/kit", ["sounds.json"], "the kit's sounds would be silent"],
+  ];
+  let missing = 0;
+  for (const [kit, at, names, without] of served) {
+    for (const name of names) {
+      const from = join(root, "vendor", "nswp", kit, name);
+      const to = join(dist, at, name);
+      if (!existsSync(from)) bad(`The kit in vendor/ has no ${kit}/${name}, so ${without}. Run \`npm run update\`.`);
+      else if (!existsSync(to)) bad(`dist/${at}/${name} is missing, so ${without}. Run \`npm run build\`.`);
+      else if (sha256(from) !== sha256(to)) bad(`dist/${at}/${name} isn't the kit's own. Run \`npm run build\`.`);
+      else continue;
+      missing++;
+    }
+  }
+  if (!missing) ok(`the kit's own files are served from this world: the Docent (docent/kit/), the held hands and the sounds`);
+}
+
 // 6. The picture a door to this world shows, which a world must have (NSWP-04).
 if (doorPictureOwed(files.config.world)) {
   if (signed.world) bad("This world has no 360° picture, and a world must have one: it is what a door to it shows. Run `npm run preview`, then `npm run sign`.");
