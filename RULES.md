@@ -35,6 +35,7 @@ disagree, the documents are right and this file has a bug.
 | `signed/`, `previews/` | Generated, and public | Never edit by hand. `npm run sign` and `npm run preview` write them |
 | `doors/` | The pictures the doors show. Generated, and public | Never edit by hand. `npm run doors` fetches them |
 | `dist/` | Build output | Never edit |
+| `try/` | Items being tried on this machine. Generated, and never committed | Never edit by hand, and never copy into `dist/`. `npm run try-item` writes it |
 
 ## Rules that must survive any change
 
@@ -150,6 +151,9 @@ owner's key they are how other places refer to this world.
   undone. Running `npm run announce` without `--yes` is always safe.
 - `npm run keygen`, or anything that reads, moves or prints the key file. The
   key lives outside this folder and must never be committed or shown.
+- `npm run sign-item`. It signs an item with the owner's key, and the key
+  decides who made it, everywhere. Publishing a signed item
+  (`nswp-cli.js publish`) is public and for good, and is the owner's alone.
 - Deploying or uploading `dist/` anywhere.
 - Changing `url` or `d` in `world.json` once the world has been signed.
 
@@ -356,6 +360,14 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   item they refuse is drawn on nobody, does nothing, and says "Not allowed
   here" in its holder's Bag; it stays in their bag. The plumbing does it
   (`itemLists` to the presence and the Bag): don't check items yourself.
+- **Trying an item before it is signed (NSWP-17).** `npm run try-item`
+  checks a description and puts it and its files in `try/`, which
+  `npm run dev` serves and `npm run build` leaves out. The plumbing hands
+  `try/items.json` to `createItems({ trying })` only where the page is on
+  the builder's own machine (`isTryingHost`), and the Bag shows each as
+  "Try: …", seen only by them. Never hand the kit unsigned items any other
+  way, never put `try/` in what is deployed, and never sign one for the
+  owner: running `npm run try-item` is safe, `npm run sign-item` is theirs.
 - **Items that do something (NSWP-17).** An item's own code runs only in
   the locked box (`item-box.html`, written by the build, served under
   `ITEM_BOX_CSP` and none of this site's other content rules), only for its
