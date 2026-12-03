@@ -6516,7 +6516,7 @@ function createOwnGrips(o) {
 
 // packages/sdk/src/presence.ts
 import * as THREE22 from "three";
-import { bubbleSeconds, canBeWorn as canBeWorn3, emojiOnly as emojiOnly2, FACE_EMOJI_MS, buildTints, cleanItemsRule as cleanItemsRule3, cleanTints, ENTRY_CLEAR, itemCoordinate as itemCoordinate3, parseTints, pickEntryPlace, decodeLook, spawnOffset } from "@nswp/core";
+import { bubbleSeconds, canBeWorn as canBeWorn3, emojiOnly as emojiOnly2, FACE_EMOJI_MS, buildTints, cleanItemsRule as cleanItemsRule3, itemAllowed as itemAllowed3, cleanTints, ENTRY_CLEAR, itemCoordinate as itemCoordinate3, parseTints, pickEntryPlace, decodeLook, spawnOffset } from "@nswp/core";
 
 // packages/sdk/src/figure.ts
 import * as THREE11 from "three";
@@ -9022,6 +9022,7 @@ import {
   buildShot,
   buildState,
   cleanItemsRule as cleanItemsRule2,
+  itemAllowed as itemAllowed2,
   isPose,
   createRate as createRate2,
   GRAVITY,
@@ -9040,7 +9041,7 @@ import {
 import * as THREE20 from "three";
 
 // packages/sdk/src/hold.ts
-import { canBeWorn as canBeWorn2, cleanItemsRule } from "@nswp/core";
+import { canBeWorn as canBeWorn2, cleanItemsRule, itemAllowed, ITEM_REFUSED_WORDS } from "@nswp/core";
 var SCRIPT_KEPT = "nswp:item-scripts";
 function scriptAllowed(sha2562) {
   try {
@@ -9060,6 +9061,7 @@ function mayHold(described, o) {
   if (cleanItemsRule(o.rule) === "none") return { ok: false, said: "Nothing carried is drawn or works in this place." };
   if (!showsItems()) return { ok: false, said: "You have items turned off. Turn them on to hold one." };
   if (!described) return { ok: false, said: "That item's description couldn't be found." };
+  if (!itemAllowed({ items: o.rule, ...o.lists }, described)) return { ok: false, said: `${described.title}: ${ITEM_REFUSED_WORDS}.` };
   if (!(described.behaviors.includes("holdable") || described.fits.includes("hand-right") || described.fits.includes("hand-left"))) return { ok: false, said: `${described.title} isn't something to hold.` };
   if (o.guest && o.guestItems === false) return { ok: false, said: "Guests can't use items in this world. Secure your account to use them here." };
   if (o.guest && !described.guests) return { ok: false, said: `${described.title} isn't for guests. Secure your account to use it.` };
@@ -9077,6 +9079,7 @@ function mayWear(described, o) {
   if (cleanItemsRule(o.rule) === "none") return { ok: false, said: "Nothing carried is drawn or worn in this place." };
   if (!showsItems()) return { ok: false, said: "You have items turned off. Turn them on to wear one." };
   if (!described) return { ok: false, said: "That item's description couldn't be found." };
+  if (!itemAllowed({ items: o.rule, ...o.lists }, described)) return { ok: false, said: `${described.title}: ${ITEM_REFUSED_WORDS}.` };
   if (!canBeWorn2(described)) return { ok: false, said: `${described.title} isn't something to wear.` };
   if (o.guest && o.guestItems === false) return { ok: false, said: "Guests can't use items in this world. Secure your account to use them here." };
   if (o.guest && !described.guests) return { ok: false, said: `${described.title} isn't for guests. Secure your account to use it.` };
@@ -10054,6 +10057,7 @@ function createPlay(o) {
         return;
       }
       if (!person.holding) return;
+      if (!itemAllowed2({ items: o.rule(), ...o.itemLists?.() }, person.holding)) return;
       const did = parseDid(said);
       const shot = did ? null : parseShot(said);
       if (!did && !shot) return;
@@ -10842,6 +10846,7 @@ function createPresence(d) {
     }
   };
   const itemsRule = () => d.items ? cleanItemsRule3(d.itemsRule?.()) : "none";
+  const allows = (item) => itemAllowed3({ items: itemsRule(), ...d.itemLists?.() }, item);
   const canBeHeld = (item) => item.behaviors.includes("holdable") || item.fits.includes("hand-right") || item.fits.includes("hand-left");
   let mine = "";
   let holdTurn = Promise.resolve();
@@ -10986,6 +10991,7 @@ function createPresence(d) {
     items: d.items,
     sounds: d.sounds ?? null,
     rule: () => itemsRule(),
+    itemLists: () => d.itemLists?.() ?? {},
     // Asked each time it matters: an engine's world says whether items' own logic runs after this is made.
     get scripts() {
       return d.itemScripts ?? false;
@@ -11039,7 +11045,7 @@ function createPresence(d) {
     a.held?.removeFromParent();
     delete a.held;
     if (isDocent(a.figure)) a.figure.hold(null);
-    if (!item || !d.items || itemsRule() === "none" || !showsItems()) return;
+    if (!item || !d.items || itemsRule() === "none" || !showsItems() || !allows(item)) return;
     const described = await d.items.describe(item);
     if (!described || a.heldItem !== item || !canBeHeld(described) || described.use === "granted") return;
     if (a.member.guestAccount && (rulesNow().guestItems === false || !described.guests)) return;
@@ -11092,7 +11098,7 @@ function createPresence(d) {
     a.wornSaid = said;
     takeOffHat(a);
     const item = said?.item ?? "";
-    if (!item || !d.items || itemsRule() === "none" || !showsItems()) return;
+    if (!item || !d.items || itemsRule() === "none" || !showsItems() || !allows(item)) return;
     const described = await d.items.describe(item);
     if (!described || a.wornSaid !== said || !canBeWorn3(described) || described.use === "granted") return;
     if (a.member.guestAccount && (rulesNow().guestItems === false || !described.guests)) return;
@@ -11805,7 +11811,7 @@ function createPresence(d) {
         if (!d.items) return { ok: false, said: "Nothing carried is drawn or works in this place." };
         const described = itemsRule() === "none" || !showsItems() ? null : await d.items.describe(item);
         const guest = session?.self.guestAccount === true || signerNamed() && worldSigner().guest === true;
-        const may = mayHold(described, { rule: itemsRule(), scripts: !!d.itemScripts, asked: askedScript, guest, guestItems: rulesNow().guestItems !== false });
+        const may = mayHold(described, { rule: itemsRule(), lists: d.itemLists?.() ?? {}, scripts: !!d.itemScripts, asked: askedScript, guest, guestItems: rulesNow().guestItems !== false });
         if (!may.ok || !described) return may.ok ? { ok: false, said: "That item's description couldn't be found." } : may;
         mineTints = cleanTints(described, tints ?? {});
         const model = await d.items.model(described, mineTints);
@@ -11837,7 +11843,7 @@ function createPresence(d) {
         if (!d.items) return { ok: false, said: "Nothing carried is drawn or worn in this place." };
         const described = itemsRule() === "none" || !showsItems() ? null : await d.items.describe(item);
         const guest = session?.self.guestAccount === true || signerNamed() && worldSigner().guest === true;
-        const may = mayWear(described, { rule: itemsRule(), guest, guestItems: rulesNow().guestItems !== false });
+        const may = mayWear(described, { rule: itemsRule(), lists: d.itemLists?.() ?? {}, guest, guestItems: rulesNow().guestItems !== false });
         if (!may.ok || !described) return may.ok ? { ok: false, said: "That item's description couldn't be found." } : may;
         const chosen = cleanTints(described, tints ?? {});
         if (myHat?.item === item) {
@@ -13708,6 +13714,7 @@ function createDoorHall(o) {
     for (const fn of [...watchers2]) fn();
   };
   const beyond = new THREE24.Group();
+  beyond.name = "hall-beyond";
   group.add(beyond);
   let beyondShows = null;
   let beyondAt = -1;
@@ -13743,6 +13750,7 @@ function createDoorHall(o) {
         }
     }
     const sign = textSprite(words, textColor, 2.6);
+    sign.userData.words = words;
     sign.position.set(0, PORTAL_HEIGHT + 0.4, rowZ(fromRow) + (shows === "end" ? DOOR_SPACING / 2 : 0));
     beyond.add(sign);
   };
@@ -13774,11 +13782,13 @@ function createDoorHall(o) {
         const next = typeof page?.next === "string" && page.next ? page.next : null;
         cursor = next;
         if (next === null) done = true;
+        drawEnd();
       },
       () => {
         asking = false;
         failures++;
         retryAt = now() + Math.min(3e4, 1e3 * 2 ** (failures - 1));
+        drawEnd();
       }
     );
   };
@@ -13843,6 +13853,12 @@ function createDoorHall(o) {
   };
   let t = 0;
   let lastRow = 0;
+  const drawEnd = () => {
+    if (disposed) return;
+    lastRow = Math.ceil(doors.length / 2);
+    if (done) drawBeyond("end", lastRow);
+    else drawBeyond(failures > 0 ? "retrying" : "coming", lastRow);
+  };
   const local2 = new THREE24.Vector3();
   const update = (dt, head) => {
     if (disposed) return;
@@ -13873,9 +13889,7 @@ function createDoorHall(o) {
           stand(index);
           moved = true;
         }
-    lastRow = Math.ceil(doors.length / 2);
-    if (done) drawBeyond("end", lastRow);
-    else drawBeyond(failures > 0 ? "retrying" : "coming", lastRow);
+    drawEnd();
     const most = HALL_PICTURES_MOST[device()];
     const near = [...standing.entries()].filter(([index]) => !!doors[index].picture && (doors[index].pictureNow || asked.has(index))).map(([index, gate]) => ({ index, far: gate.group.getWorldPosition(new THREE24.Vector3()).distanceTo(head) })).sort((a, b) => a.far - b.far).slice(0, most).map((n) => n.index);
     for (const index of [...pictures.keys()]) if (!near.includes(index)) dropPicture(index);
@@ -14081,7 +14095,7 @@ function followHall(hall, page) {
     const c = checkOf(door);
     if (c.offers) gate.setOffers(c.offers);
     if (c.world?.category) gate.setCategory(c.world.category);
-    if (c.world?.items) gate.setItems(c.world.items);
+    if (c.world) gate.setItems(c.world);
     const ratings = ratingsOf.get(door);
     if (ratings && c.coordinate) gate.setRating(ratings.mark(c.coordinate));
   };
@@ -17305,7 +17319,7 @@ function offerItemFor(controls, o) {
 }
 
 // packages/sdk/src/bagging.ts
-import { canBeWorn as canBeWorn4, cleanSettings, decodeNaddr as decodeNaddr3, ITEM_KIND as ITEM_KIND3, itemCoordinate as itemCoordinate6, PINNED_ITEMS_MOST, TINT_PALETTE } from "@nswp/core";
+import { canBeWorn as canBeWorn4, cleanSettings, decodeNaddr as decodeNaddr3, ITEM_KIND as ITEM_KIND3, itemAllowed as itemAllowed4, itemCoordinate as itemCoordinate6, ITEM_REFUSED_WORDS as ITEM_REFUSED_WORDS2, PINNED_ITEMS_MOST, TINT_PALETTE } from "@nswp/core";
 
 // packages/sdk/src/kept-stills.ts
 var KEPT_STILL_GRACE_MS = 1500;
@@ -17483,6 +17497,8 @@ function itemIn(text) {
   }
 }
 function addBagControls(controls, opts) {
+  const allowedHere = (item) => opts.rule() === "none" || itemAllowed4({ items: opts.rule(), ...opts.itemLists?.() }, item);
+  const refusedHere = (item) => allowedHere(item) ? "" : `: ${ITEM_REFUSED_WORDS2}`;
   const { bag, items } = opts;
   let shown2 = [];
   let chosen = null;
@@ -17572,6 +17588,10 @@ function addBagControls(controls, opts) {
     if (opts.rule() === "none") {
       refresh();
       return say(`Can't be held here: ${opts.place?.() || "this place"} doesn't have items.`);
+    }
+    if (!allowedHere(item)) {
+      refresh();
+      return say(`${titleOf(item)}: ${ITEM_REFUSED_WORDS2}.`);
     }
     const me = opts.me();
     const inBag = !!me && (bag.items() ?? []).includes(item);
@@ -17699,8 +17719,8 @@ function addBagControls(controls, opts) {
         icon: "save",
         picture: still(item),
         on: () => inUse(item),
-        faint: () => opts.rule() === "none",
-        label: () => `${titleOf(item)}${opts.holding() === item ? ", in your hand: press to put it away" : wearing() === item ? ", on your head: press to take it off" : ""}, kept on your bar`,
+        faint: () => opts.rule() === "none" || !allowedHere(item),
+        label: () => `${titleOf(item)}${opts.holding() === item ? ", in your hand: press to put it away" : wearing() === item ? ", on your head: press to take it off" : ""}, kept on your bar${refusedHere(item)}`,
         short: () => titleOf(item),
         act: pressThing(item)
       });
@@ -17728,7 +17748,7 @@ function addBagControls(controls, opts) {
         const tints = bag.tints(item.id);
         return {
           title: item.title,
-          tag: opts.holding() === item.id ? "In your hand" : wearing() === item.id ? "On your head" : has?.includes(item.id) ? "In your bag" : "Offered here",
+          tag: opts.holding() === item.id ? "In your hand" : wearing() === item.id ? "On your head" : !allowedHere(item.id) ? ITEM_REFUSED_WORDS2 : has?.includes(item.id) ? "In your bag" : "Offered here",
           proven: false,
           sub: `Made by ${item.maker.slice(0, 8)}\u2026`,
           copy: item.id,
@@ -17938,9 +17958,10 @@ function addBagControls(controls, opts) {
           icon: "save",
           picture: still(item),
           on: () => chosen === item,
-          // In the bag (and in hand, which is in the bag): the bag in its corner.
+          // In the bag (and in hand, which is in the bag): the bag in its corner. One this place refuses: dimmed, and said.
           mark: "bag",
-          label: () => `${titleOf(item)}${opts.holding() === item ? ", in your hand" : wearing() === item ? ", on your head" : ""}${showsItems() ? "" : ": shown by its letter while items are off"}`,
+          faint: () => !allowedHere(item),
+          label: () => `${titleOf(item)}${opts.holding() === item ? ", in your hand" : wearing() === item ? ", on your head" : ""}${showsItems() ? "" : ": shown by its letter while items are off"}${refusedHere(item)}`,
           short: () => titleOf(item),
           act: pressThing(item)
         })
@@ -19787,8 +19808,8 @@ function createPortalGate(destination, opts = {}) {
     }
     sign = textSprite(`${label}
 ${addressLine(destination, category)}${rating ? `
-${rating}` : ""}${itemsWords(items) ? `
-${itemsWords(items)}` : ""}`, textColor, 2.2);
+${rating}` : ""}${items ? `
+${items}` : ""}`, textColor, 2.2);
     sign.position.set(0, PORTAL_SIGN_HEIGHT, 0);
     group.add(sign);
   };
@@ -19812,8 +19833,9 @@ ${itemsWords(items)}` : ""}`, textColor, 2.2);
       setLabel(said);
     },
     setItems(next) {
-      if ((next ?? null) === items) return;
-      items = next ?? null;
+      const words = itemsWords(next ?? void 0);
+      if (words === items) return;
+      items = words;
       setLabel(said);
     },
     setRating(mark) {

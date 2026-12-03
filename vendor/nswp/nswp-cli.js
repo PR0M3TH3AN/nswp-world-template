@@ -2974,7 +2974,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.114.0";
+var KIT_VERSION = "0.115.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -3006,6 +3006,11 @@ var CAPABILITIES = [
 ];
 var AUDIENCES = ["kids", "general", "adult"];
 var ITEM_RULES = ["none", "allowed", "play"];
+function cleanItemsRule(rule) {
+  if (rule === void 0 || rule === null)
+    return "allowed";
+  return typeof rule === "string" && ITEM_RULES.includes(rule) ? rule : "none";
+}
 var CATEGORIES = ["game", "experience", "social", "app", "site"];
 var COMFORT = {
   locomotion: ["stationary", "teleport", "smooth", "vehicle"],
@@ -3662,6 +3667,169 @@ function listingSeller(listing) {
 // packages/core/dist/listing.js
 var ACCESS_MOST = 8;
 
+// packages/core/dist/layout.js
+var ITEM_KIND = 37303;
+var LAYOUT_LIMITS = {
+  placements: 64,
+  publishedItems: 16,
+  /** Furthest a placement may be from the home's origin, in metres. */
+  reach: 50,
+  noteChars: 280,
+  /** A picture in a frame (spec §10.1). */
+  pictureBytes: 1024 * 1024
+};
+
+// packages/core/dist/chat.js
+var UNSEEN = [
+  [0, 31],
+  [127, 159],
+  [8203, 8204],
+  // 0x200d joins the parts of one emoji, and stays.
+  [8206, 8207],
+  [8232, 8239],
+  [8288, 8303],
+  [65279, 65279],
+  [65529, 65531]
+];
+var unseen = (code) => UNSEEN.some(([from, to]) => code >= from && code <= to);
+function cleanLine(text, chars) {
+  if (typeof text !== "string")
+    return "";
+  let out = "";
+  for (const ch of text.slice(0, chars * 8).normalize("NFC"))
+    out += unseen(ch.codePointAt(0)) ? " " : ch;
+  out = out.replace(/\s+/g, " ").trim();
+  return [...out].slice(0, chars).join("").trim();
+}
+
+// packages/core/dist/rating.js
+var SITE_MARKS = ["nswp:world", "bitlogin:site"];
+
+// packages/core/dist/bag.js
+var NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
+function itemCoordinate(input) {
+  if (typeof input !== "string" || input.length > 200)
+    return "";
+  const [kind, maker, ...rest] = input.split(":");
+  const d = rest.join(":");
+  return kind === String(ITEM_KIND) && isHex64(maker) && NAME.test(d) ? `${ITEM_KIND}:${maker}:${d}` : "";
+}
+var ITEMS_OFFERED_MOST = 60;
+function offeredItem(input) {
+  if (typeof input !== "string")
+    return "";
+  const item = itemCoordinate(input);
+  if (item)
+    return item;
+  if (!input.startsWith("naddr1") || input.length > 1e3)
+    return "";
+  try {
+    const a = decodeNaddr(input);
+    return a.kind === ITEM_KIND && itemCoordinate(`${a.kind}:${a.pubkey}:${a.identifier}`) ? input : "";
+  } catch {
+    return "";
+  }
+}
+function offeredCoordinate(entry) {
+  const item = itemCoordinate(entry);
+  if (item)
+    return item;
+  try {
+    const a = decodeNaddr(entry);
+    return itemCoordinate(`${a.kind}:${a.pubkey}:${a.identifier}`);
+  } catch {
+    return "";
+  }
+}
+function itemsOffered(manifest) {
+  const list = manifest && typeof manifest === "object" ? manifest.items_offered ?? manifest.itemsOffered : void 0;
+  if (!Array.isArray(list))
+    return [];
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const entry of list.slice(0, ITEMS_OFFERED_MOST)) {
+    const e = offeredItem(entry);
+    const c = e ? offeredCoordinate(e) : "";
+    if (!c || seen.has(c))
+      continue;
+    seen.add(c);
+    out.push(e);
+  }
+  return out;
+}
+
+// packages/core/dist/item-lists.js
+var ITEMS_LISTED_MOST = 64;
+var entryOf = (input) => {
+  if (typeof input !== "string")
+    return "";
+  if (/^[0-9a-f]{64}$/.test(input))
+    return input;
+  if (!/^37303:[0-9a-f]{64}:/.test(input))
+    return "";
+  const item = itemCoordinate(input);
+  return item && item === input ? item : "";
+};
+function cleanItemLists(world) {
+  const lists = {};
+  let skipped = 0;
+  let over = 0;
+  const said2 = world && typeof world === "object" ? world : {};
+  for (const key of ["items_only", "items_refused"]) {
+    if (said2[key] === void 0)
+      continue;
+    const raw = Array.isArray(said2[key]) ? said2[key] : [];
+    if (!Array.isArray(said2[key]))
+      skipped++;
+    over += Math.max(0, raw.length - ITEMS_LISTED_MOST);
+    const out = [];
+    for (const entry of raw.slice(0, ITEMS_LISTED_MOST)) {
+      const e = entryOf(entry);
+      if (!e)
+        skipped++;
+      else if (!out.includes(e))
+        out.push(e);
+    }
+    lists[key] = out;
+  }
+  return { lists, skipped, over };
+}
+function itemAllowed(world, item) {
+  const said2 = world && typeof world === "object" ? world : {};
+  if (cleanItemsRule(said2.items) === "none")
+    return false;
+  const coordinate2 = typeof item === "string" ? itemCoordinate(item) : item && isHex64(item.maker) ? itemCoordinate(`${ITEM_KIND}:${item.maker}:${item.d}`) : "";
+  if (!coordinate2)
+    return false;
+  const maker = coordinate2.split(":")[1];
+  const { lists } = cleanItemLists(world);
+  const names = (list) => list.includes(coordinate2) || list.includes(maker);
+  if (lists.items_refused && names(lists.items_refused))
+    return false;
+  if (lists.items_only && !names(lists.items_only))
+    return false;
+  return true;
+}
+function itemListsIssue(input) {
+  const said2 = input ?? {};
+  for (const key of ["items_only", "items_refused"]) {
+    const list = said2[key];
+    if (list === void 0)
+      continue;
+    if (!Array.isArray(list))
+      return `"${key}" must be a list of items' coordinates (37303:<maker>:<name>) and makers' keys (64 lowercase hex).`;
+    if (list.length > ITEMS_LISTED_MOST)
+      return `"${key}" names ${list.length}; a world's list of items may name at most ${ITEMS_LISTED_MOST}. A maker's key names all of their items at once.`;
+  }
+  const { skipped } = cleanItemLists(said2);
+  if (skipped)
+    return `${skipped} entr${skipped === 1 ? "y" : "ies"} in "items_only" or "items_refused" ${skipped === 1 ? "isn't" : "aren't"} an item's coordinate (37303:<maker>:<name>) or a maker's key (64 lowercase hex).`;
+  const refused = itemsOffered(said2).filter((entry) => !itemAllowed(said2, offeredCoordinate(entry)));
+  if (refused.length)
+    return `it offers ${refused.join(", ")} in "items_offered", which its own "items" rule or lists refuse. A world can't offer what it refuses.`;
+  return null;
+}
+
 // packages/core/dist/world.js
 function buildWorldEvent(w) {
   const tags = [
@@ -3705,6 +3873,10 @@ function buildWorldEvent(w) {
     tags.push(["category", w.category]);
   if (w.items)
     tags.push(["items", w.items]);
+  for (const e of w.items_only ?? [])
+    tags.push(["items-only", e]);
+  for (const e of w.items_refused ?? [])
+    tags.push(["items-refused", e]);
   if (w.status)
     tags.push(["status", w.status]);
   if (w.manifest)
@@ -3902,6 +4074,17 @@ function parseWorldEvent(input, opts = {}) {
       c.warn("unknown_items_rule", "tags.items", `Unknown rule for items "${carried}"; treated as none.`);
     }
   }
+  const listed = {};
+  for (const [tag, key] of [["items-only", "items_only"], ["items-refused", "items_refused"]]) {
+    const said3 = getTags({ tags }, tag);
+    if (said3.length)
+      listed[key] = said3.map((t) => t[1] ?? "");
+  }
+  const itemLists = cleanItemLists(listed);
+  if (itemLists.skipped)
+    c.warn("items_list_entry_skipped", "tags.items-only", `${itemLists.skipped} entr${itemLists.skipped === 1 ? "y" : "ies"} in its lists of items ${itemLists.skipped === 1 ? "isn't" : "aren't"} an item's coordinate or a maker's key; skipped.`);
+  if (itemLists.over)
+    c.warn("items_list_too_long", "tags.items-only", `Its lists of items name more than ${ITEMS_LISTED_MOST} each; the ${itemLists.over} past that are left out.`);
   if (audience === "adult" && contentWarning === void 0)
     c.warn("adult_without_warning", "tags.audience", "An adult world should also carry a content-warning, which other clients read.");
   if (audience === "kids" && contentWarning !== void 0)
@@ -3977,6 +4160,10 @@ function parseWorldEvent(input, opts = {}) {
     world.category = category;
   if (items)
     world.items = items;
+  if (itemLists.lists.items_only)
+    world.items_only = itemLists.lists.items_only;
+  if (itemLists.lists.items_refused)
+    world.items_refused = itemLists.lists.items_refused;
   if (manifest)
     world.manifest = manifest;
   if (access.length)
@@ -3999,32 +4186,6 @@ function doorPictureOwed(world) {
 var DOOR_OFFERS = ["headset", "people", "voice", "items", "saves", "records", "by-invitation", "paid"];
 var MORE_OFFERS = ["tips", "doors", "looks", "by-name", "home"];
 var OFFERS = [...DOOR_OFFERS, ...MORE_OFFERS];
-
-// packages/core/dist/chat.js
-var UNSEEN = [
-  [0, 31],
-  [127, 159],
-  [8203, 8204],
-  // 0x200d joins the parts of one emoji, and stays.
-  [8206, 8207],
-  [8232, 8239],
-  [8288, 8303],
-  [65279, 65279],
-  [65529, 65531]
-];
-var unseen = (code) => UNSEEN.some(([from, to]) => code >= from && code <= to);
-function cleanLine(text, chars) {
-  if (typeof text !== "string")
-    return "";
-  let out = "";
-  for (const ch of text.slice(0, chars * 8).normalize("NFC"))
-    out += unseen(ch.codePointAt(0)) ? " " : ch;
-  out = out.replace(/\s+/g, " ").trim();
-  return [...out].slice(0, chars).join("").trim();
-}
-
-// packages/core/dist/rating.js
-var SITE_MARKS = ["nswp:world", "bitlogin:site"];
 
 // packages/core/dist/owner-lists.js
 var LIST_KIND = 30078;
@@ -4125,71 +4286,6 @@ function ownerListTemplate(o) {
   };
 }
 var NOT_READ = ["client", ...SITE_MARKS];
-
-// packages/core/dist/layout.js
-var ITEM_KIND = 37303;
-var LAYOUT_LIMITS = {
-  placements: 64,
-  publishedItems: 16,
-  /** Furthest a placement may be from the home's origin, in metres. */
-  reach: 50,
-  noteChars: 280,
-  /** A picture in a frame (spec §10.1). */
-  pictureBytes: 1024 * 1024
-};
-
-// packages/core/dist/bag.js
-var NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
-function itemCoordinate(input) {
-  if (typeof input !== "string" || input.length > 200)
-    return "";
-  const [kind, maker, ...rest] = input.split(":");
-  const d = rest.join(":");
-  return kind === String(ITEM_KIND) && isHex64(maker) && NAME.test(d) ? `${ITEM_KIND}:${maker}:${d}` : "";
-}
-var ITEMS_OFFERED_MOST = 60;
-function offeredItem(input) {
-  if (typeof input !== "string")
-    return "";
-  const item = itemCoordinate(input);
-  if (item)
-    return item;
-  if (!input.startsWith("naddr1") || input.length > 1e3)
-    return "";
-  try {
-    const a = decodeNaddr(input);
-    return a.kind === ITEM_KIND && itemCoordinate(`${a.kind}:${a.pubkey}:${a.identifier}`) ? input : "";
-  } catch {
-    return "";
-  }
-}
-function offeredCoordinate(entry) {
-  const item = itemCoordinate(entry);
-  if (item)
-    return item;
-  try {
-    const a = decodeNaddr(entry);
-    return itemCoordinate(`${a.kind}:${a.pubkey}:${a.identifier}`);
-  } catch {
-    return "";
-  }
-}
-function itemsOffered(manifest) {
-  const list = manifest && typeof manifest === "object" ? manifest.items_offered ?? manifest.itemsOffered : void 0;
-  if (!Array.isArray(list))
-    return [];
-  const out = [];
-  const seen = /* @__PURE__ */ new Set();
-  for (const entry of list.slice(0, ITEMS_OFFERED_MOST)) {
-    const e = offeredItem(entry);
-    const c = e ? offeredCoordinate(e) : "";
-    if (!c || seen.has(c))
-      continue;
-    seen.add(c);
-    out.push(e);
-  }
-  return out;
-}
 
 // packages/core/dist/manifest.js
 var KEEPERS_MOST = OWNER_LIST_LIMITS.root;
@@ -5994,6 +6090,11 @@ function signWorld(inputPath) {
     console.log(
       owed === "pano" ? `${BAD} ${input.d} has no 360\xB0 picture for doors to show ("previews", type "pano"), and a world must have one. Take it from where a visitor arrives (capturePanorama in nswp-sdk/three, or NSWP.capturePreview in another engine), then sign.` : `${BAD} ${input.d} has no picture for doors to show ("previews"), and a world must have one: for a place that is only a web page, an ordinary picture (type "flat") will do.`
     );
+    return 1;
+  }
+  const listed = itemListsIssue(input);
+  if (listed) {
+    console.log(`${BAD} ${input.d}: ${listed}`);
     return 1;
   }
   const event = finalizeEvent(buildWorldEvent(input), readKey(keyFile));
