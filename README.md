@@ -89,6 +89,14 @@ nothing. It shows for a visitor who is signed in: their own rating, and the rati
 have let your world see who that is. Run `npm run doors` again so each door's address is noted; a door without one
 shows no rating.
 
+### People look as they chose
+
+In your world's room, everyone is the kit's **Docent**, a robot in their own look: its colours and finish, what is on
+its head, and what its eye and chest show. You add nothing. To fit everyone's colours to your world, return
+`figureStyle: { palette: [...] }` from your scene ([`AGENTS.md`](AGENTS.md), "Other people"). A visitor changes their
+look in their own client, never in your world: the menu's "Change how you look" takes them there, and BitPortal shows
+"Your look" over every world opened from it.
+
 ### People can follow and write to each other
 
 A person's card in your world's room has **Follow** and **Write to them, privately** on it, for someone who came by

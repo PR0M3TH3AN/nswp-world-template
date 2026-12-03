@@ -200,7 +200,7 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
     update(t, dt) { /* every frame; t and dt are in seconds */ },
     canStand(x, z) { return true; }, // false inside walls and past edges
     hideFromPreview: [], // objects about one visitor, left out of the world's preview picture
-    figureStyle: undefined, // how other people are drawn: { material, palette, omit }; left out, as they chose to look
+    figureStyle: undefined, // other people's colours fitted to yours: { palette: ["#4b5320", "#c2b280"] }; left out, as they chose to look
   };
 }
 ```
@@ -375,14 +375,23 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   travel (NSWP-02, "Staying joined"). The plumbing does both, and keeps them
   joined through a refresh. Don't join anyone to a room from anything but the
   arrival context: a link is something anyone can write.
-- **Other people.** In a room, each visitor is a figure built from their
-  *look*: parts and colours they chose, or that their key generates. The
-  plumbing draws them. To make them match your world, return `figureStyle`
-  from your scene: `{ palette: ["#4b5320", "#c2b280"] }` fits their colours to
-  yours, `{ material: () => new THREE.MeshStandardMaterial({ vertexColors:
-  true }) }` draws them in a material of your own, and `{ omit:
-  ["accessory"] }` leaves parts off. Keep the mark on their chest and back:
-  it is how people recognise each other from world to world.
+- **Other people.** In a room, each visitor is the kit's **Docent**, a
+  robot, in their *look*: its shell, trim and glow, its finish, what is on its
+  head (or the hat they wear), and what its eye and chest screens show (their
+  picture, their banner, their mark, or an emoji). Their look is theirs, or
+  one their key generates. The plumbing draws them, walking, at their size in
+  a headset, sitting, with what they hold. To fit them to your world, return
+  `figureStyle` from your scene: `{ palette: ["#4b5320", "#c2b280"] }` fits
+  their colours to yours. That is all a world changes: `material` and `omit`
+  were the old figure's, and the kit reads and ignores them now. Their mark is
+  on the Docent's chest whatever you do: it is how people recognise each other
+  from world to world.
+- **Their look is changed in their own client, never here** (NSWP-05,
+  "Changing a look"). The menu's "Change how you look" takes them to it:
+  BitPortal draws "Your look" over every world opened from it, with their
+  body live beside the choices. Don't keep a look of a visitor's in this
+  world's own storage, or offer an editor of your own: a look kept by a world
+  would be that world's, and follow them nowhere.
 - **Walls and edges.** Return `canStand(x, z)` from your scene. Both ways of
   moving ask it first, so one function keeps visitors out of walls. Keep them
   0.3 m back from every wall, or they end with their face inside it. A step is
@@ -474,7 +483,7 @@ understands:
 | `audience` | `kids`, `general`, `adult` | Who the world is for. `kids`: made for children. `general`: not made for kids. `adult`: NSFW. It is the owner's word, and it must be true: ask them rather than guess, and if what you are building for them is plainly adult, say that it needs `adult`. Never set `kids` or `general` to get a world listed |
 | `topics` | Short lowercase words, without `#` (`game`, `art`, `music`) | How people find the world by subject. A few true ones; not a list of every popular word |
 | `owner` | The owner's own public key, `npub1…` | Beside `world`, not inside it. Lets the site admit the key the owner signs in with, so they can show the world is theirs and make it their home. Only ever a public key: if the owner pastes something starting `nsec`, stop and tell them it is their secret key and must not be put in any file |
-| `capabilities` | `webxr`, `spatial-portals`, `rooms`, `home`, `voice`, `avatars` | The six this template's `world.json` says. Removing `rooms` removes the shared room and its buttons. Do that when each visitor sees something different, such as a random level. `home` says this world can be the place its owner starts, and adds **Your doors** beside the way home. `voice`: people can talk there. `avatars`: people appear as they chose to look (NSWP-05). Take one out if you take the thing out. The protocol names more (NSWP-01); claim one only if the world really does it |
+| `capabilities` | `webxr`, `spatial-portals`, `rooms`, `home`, `voice`, `avatars` | The six this template's `world.json` says. Removing `rooms` removes the shared room and its buttons. Do that when each visitor sees something different, such as a random level. `home` says this world can be the place its owner starts, and adds **Your doors** beside the way home. `voice`: people can talk there. `avatars`: people appear as they chose to look (NSWP-05), as the kit's Docent. Take one out if you take the thing out. The protocol names more (NSWP-01); claim one only if the world really does it |
 | `status` | `live`, `beta`, `maintenance`, `retired` | |
 | `items` | `allowed` (or left out), `none`, `play` | What this world does with the things visitors carry (NSWP-17). The owner's to set |
 | `items_only`, `items_refused` | Lists of items' coordinates (`37303:<maker>:<name>`) and makers' keys (64 lowercase hex), at most 64 each | This world's own lists of the items it takes (NSWP-17, "A world's lists"): only these, or every item but these; with both, a refusal beats an allowing; `none` still refuses everything. An `items_only` with nothing usable in it lets no item in. The owner's to set. `npm run check` and `npm run sign` refuse a list over 64, an entry that is neither an item nor a maker, and an `items_offered` item the lists refuse |

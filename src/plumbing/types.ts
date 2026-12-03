@@ -168,9 +168,10 @@ export interface SceneHandle {
   /** Set false to turn off stepping (point at the floor and select to stand there). On by default. */
   stepping?: boolean;
   /**
-   * Draw the other people in a room in this world's own way: a `material`
-   * of your own, a `palette` their colours are fitted to, parts to `omit`.
-   * Left out, each is drawn as they chose to look.
+   * Fit the other people in a room to this world: a `palette` their Docent's
+   * colours are fitted to. Left out, each is drawn as they chose to look.
+   * (`material` and `omit` were the old figure's: the kit reads and ignores
+   * them now, saying so once in the console.)
    */
   figureStyle?: FigureStyle;
   /** Things to leave out of this world's preview picture, such as anything about one visitor. */
