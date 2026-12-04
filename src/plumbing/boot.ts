@@ -123,8 +123,14 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // The same sign-in however a visitor came (NSWP-10, "One sign-in"): someone who opened this address themselves
   // is offered the signer this world names, which is BitLogin's unless world.json says another, or "" for none.
   configure({ defaultAirlock: config.airlock });
+  // On this machine over plain http (`npm run dev`), the sign-in page refuses to be framed by an http page, and the
+  // browser said so in its console, which looked broken to a newcomer (the stranger's walk, 2026-12-04, stop 12). So
+  // none is offered there, and why is said once: since kit 0.124.0 a page that names none frames none. Over https, on
+  // this machine or online, it is as below.
+  const plainHere = location.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(location.hostname);
+  if (plainHere) console.info("nswp: signing in is left out on this http address: the sign-in page can't be shown inside an http page. Over https it is offered (README, \"On your own phone and headset, before it is online\").");
   try {
-    configure({ defaultSigner: config.signer === undefined ? "https://bitlogin.network/" : config.signer || null });
+    configure({ defaultSigner: plainHere ? null : config.signer === undefined ? "https://bitlogin.network/" : config.signer || null });
   } catch {
     // Not an https address: no signer is offered. `npm run check` says so.
   }
