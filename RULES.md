@@ -150,15 +150,21 @@ owner's key they are how other places refer to this world.
   `console.describe()` says what the headset console shows, and
   `console.pressLabelled("View")` presses something on it by its words.
 
-## Never do these without the owner asking in so many words
+## Making it ready, and what you never do unasked
+
+**Yours when the owner asked for the world or an item to be made ready,**
+since none of these sends anything: `npm run keygen`, `npm run sign` and
+`npm run sign-item`. Ask first otherwise. The key is named after `d`
+(`~/.config/nswp/<d>.key`) unless `NSWP_KEY_FILE` names another path; never
+read, move or print the key file, and never commit or show it. Sign an item
+with the key the owner named: the key decides who made it, everywhere.
+
+**Never do these without the owner asking in so many words.** Stop, and say
+what will be sent and where:
 
 - `npm run announce -- --yes`. It publishes to public Nostr relays and can't be
   undone. Running `npm run announce` without `--yes` is always safe.
-- `npm run keygen`, or anything that reads, moves or prints the key file. The
-  key lives outside this folder and must never be committed or shown.
-- `npm run sign-item`. It signs an item with the owner's key, and the key
-  decides who made it, everywhere. Publishing a signed item
-  (`nswp-cli.js publish`) is public and for good, and is the owner's alone.
+- Publishing a signed item (`nswp-cli.js publish`). It is public and for good.
 - Deploying or uploading `dist/` anywhere.
 - Changing `url` or `d` in `world.json` once the world has been signed.
 - Setting `"webassembly": true` in `world.json` (the owner's choice for their
@@ -377,8 +383,9 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   `try/items.json` to `createItems({ trying })` only where the page is on
   the builder's own machine (`isTryingHost`), and the Bag shows each as
   "Try: …", seen only by them. Never hand the kit unsigned items any other
-  way, never put `try/` in what is deployed, and never sign one for the
-  owner: running `npm run try-item` is safe, `npm run sign-item` is theirs.
+  way, and never put `try/` in what is deployed. Running `npm run try-item` is
+  safe; `npm run sign-item` is yours only when the owner asked for the item
+  to be made ready (above).
 - **An item's own files (`items/`).** An item made for this world keeps its
   files in `items/`, named by their hash: `make-item … --host
   https://<this world's address>/items/ --files items`. The build serves them

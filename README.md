@@ -606,9 +606,28 @@ shown and how people find it.
   `["gallery", "photography"]`. People find worlds by them, and a client can
   rank by the ones its visitor likes.
 
-A rating gets a world treated properly; it doesn't get it listed. BitPortal
-shows worlds its operator has put on a list, whatever they say about
-themselves.
+A rating gets a world treated properly; it doesn't get it listed.
+
+**How your world is found in Cyberspace** (BitPortal's place for finding
+worlds). It gets a door there without asking anyone when all of this holds:
+your site vouches (`/.well-known/nswp.json` names your key and your `d`, and
+doesn't say `"listing": "deny"`); BitPortal's operators' block lists, of
+worlds and of people, have been read and name neither it nor you; it isn't
+for adults (an adult `audience`, or a content warning with no audience, keeps
+it out); and it is within BitPortal's limits. Those limits are today's and may
+change, and BitPortal's [README](https://github.com/PR0M3TH3AN/bitportal#readme) has them: the newest 500
+announcements, at most 3 unlisted worlds a key and 60 in all, and sites asked
+12 at a time and at most 48 in a visit. So an announced, verified world can be
+missing for a while: that is the limits, not a fault. "Ask for a door" (a form
+on BitPortal's `/doors/`) asks to be put on BitPortal's own list, and isn't
+needed to be shown.
+
+**See your door.** This link checks your one world whatever the limits:
+`https://portal.bitblocks.network/go/#to=<naddr1…>`, with the `naddr1…` that
+`npm run check:live` prints for your world (from the kit after 0.125.0 it
+prints the whole link, under `Verified world.`). It shows your world's card and
+offers Continue. Then, in Cyberspace, type your world's domain into the search
+box.
 
 ## Making it your home
 
