@@ -73,6 +73,11 @@ towards you]`), and optionally a `rotation` in degrees.
 | `frame` | The file name of a picture you put in the `pictures/` folder, such as `"tidewater.jpg"`. JPEG, PNG or WebP, 1 MB at most |
 | `plant`, `lamp`, `bench`, `table`, `plinth` | Nothing |
 
+`access` is the rule this home states for the rooms held in it, for any
+renderer that reads it: `open` (anyone), `invite`, `list`, `follows` (people you
+follow) or `ticket`. It is signed with the layout. Nothing in the kit acts on it
+yet, so leave it as it is unless you mean one of the others.
+
 `room.template` is `hall` (three walls, with no ceiling) or `open` (the open
 grid). `room.color` is the ground's colour and `room.accent` is the colour of
 its light: the grid, the edges of things, anything that glows. The home is
@@ -237,6 +242,21 @@ address that isn't in `dist/`, so a file that would answer 404 is found before t
    sends it to public relays, for good. Its files must be online at the addresses it names first: build, upload
    `dist/` with the rest of your world, and open one of them in a browser (`https://<your world's address>/items/<hash>.glb`)
    before you publish.
+4. **Give it away in your world,** if you want visitors to take it from here. Two lines: its coordinate (what
+   `sign-item` printed, `37303:<key>:<name>`, or its `naddr1…`) in `items_offered` under `world` in `world.json`, and,
+   in your scene, the thing it stands on:
+
+   ```json
+   "items_offered": ["37303:<key>:lantern"]
+   ```
+
+   ```ts
+   ctx.offerItem(stand, "37303:<key>:lantern");
+   ```
+
+   A press on that thing puts it in the visitor's hand and their bag at once, and the Bag lists it as offered here.
+   `items_offered` goes in the manifest the build writes, not the signed announcement, so changing it needs no new
+   signature: build and upload. The game scene does it on a crate (`src/scenes/game.ts`).
 
 ### Your own scene (`src/scene.ts`)
 
@@ -427,7 +447,24 @@ npm run preview
 ```
 
 Then sign, build, upload and announce again, because the picture's hash is
-part of the announcement.
+part of the announcement. After changing what the scene looks like, run
+`npm run preview` again, then sign: `npm run check` can tell that the picture
+matches its hash, not that it still shows your world.
+
+### Tips
+
+A visitor can tip your world, once the sign-in address can pay. Name where tips
+go, a lightning address, under `world` in `world.json`:
+
+```json
+"tip": "you@your-wallet.example"
+```
+
+The build puts it in your manifest, and a visitor's sign-in address reads it
+from there, shows them who it is for, and pays at their press. **Not yet:** the
+kit's half is done, and BitLogin's half is built and not yet live, so no visitor
+can pay a tip today. The line does nothing harmful meanwhile, and nothing else
+of yours has to change when it opens.
 
 ### Hosting notes
 

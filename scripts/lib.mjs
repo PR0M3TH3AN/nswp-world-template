@@ -34,6 +34,62 @@ export function itemFiles(dir = ITEMS) {
   return { served: all.filter((f) => ITEM_FILE.test(f)), unnamed: all.filter((f) => !ITEM_FILE.test(f)) };
 }
 /**
+ * world.json with `world.previews` set to `previews`, every other line left as written: the one line is replaced where
+ * it is, or put in after `url`. A builder's own file stays theirs to read (the stranger's walk, 2026-12-04, stop 10:
+ * `npm run preview` rewrote the whole file, and 41 lines became 131). Where the file is laid out in a way this can't
+ * place one line in, it is written whole, as before, and `whole` says so.
+ */
+export function withPreviews(text, previews) {
+  const want = JSON.parse(text);
+  want.world.previews = previews;
+  const value = JSON.stringify(previews).replace(/","/g, '", "').replace(/,"/g, ', "').replace(/":/g, '": ').replace(/\{"/g, '{ "').replace(/"\}/g, '" }').replace(/(\d)\}/g, "$1 }");
+  // The same object, whatever order its keys are in (the new line goes after `url`).
+  const sorted = (v) => (Array.isArray(v) ? v.map(sorted) : v && typeof v === "object" ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sorted(v[k])])) : v);
+  const same = (t) => {
+    try {
+      return JSON.stringify(sorted(JSON.parse(t))) === JSON.stringify(sorted(want));
+    } catch {
+      return false;
+    }
+  };
+  // Where the value of a key starts and ends, outside any string.
+  const valueEnd = (from) => {
+    let depth = 0;
+    let inString = false;
+    for (let i = from; i < text.length; i++) {
+      const c = text[i];
+      if (inString) {
+        if (c === "\\") i++;
+        else if (c === '"') inString = false;
+      } else if (c === '"') inString = true;
+      else if (c === "[" || c === "{") depth++;
+      else if (c === "]" || c === "}") {
+        depth--;
+        if (depth === 0) return i + 1;
+      }
+    }
+    return -1;
+  };
+  const at = text.search(/"previews"\s*:\s*\[/);
+  if (at >= 0) {
+    const open = text.indexOf("[", at);
+    const end = valueEnd(open);
+    if (end > 0) {
+      const t = `${text.slice(0, open)}${value}${text.slice(end)}`;
+      if (same(t)) return { text: t, whole: false };
+    }
+  } else {
+    const url = /^([ \t]*)"url"\s*:\s*"[^"\n]*"(,?)[ \t]*$/m.exec(text);
+    if (url) {
+      const lineEnd = url.index + url[0].length;
+      const t = url[2] ? `${text.slice(0, lineEnd)}\n${url[1]}"previews": ${value},${text.slice(lineEnd)}` : `${text.slice(0, lineEnd)},\n${url[1]}"previews": ${value}${text.slice(lineEnd)}`;
+      if (same(t)) return { text: t, whole: false };
+    }
+  }
+  return { text: `${JSON.stringify(want, null, 2)}\n`, whole: true };
+}
+
+/**
  * A host name that never exists on the internet: reserved for examples and tests (RFC 2606, RFC 6761). A world whose
  * `url` is at one can do every step on this machine and never be put online (the stranger's walk, 2026-12-04, stop 3).
  */
