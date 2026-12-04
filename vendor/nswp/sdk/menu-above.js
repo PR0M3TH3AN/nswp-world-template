@@ -3,7 +3,7 @@ import {
 } from "./shared-EGXGKKYY.js";
 import {
   visitorsOwnRow
-} from "./shared-LVAGYL5L.js";
+} from "./shared-XFVOFOMG.js";
 import {
   KIT_QUESTION_TABS,
   OFFER_ROW,
@@ -12,18 +12,19 @@ import {
   loadPicture,
   plainPress,
   viewCovers
-} from "./shared-OMP24TYI.js";
+} from "./shared-LFNJTOEK.js";
 import {
   changeSettings,
   currentSettings,
   framed,
   hearClientMenu,
   heardClientHas,
+  heardClientMic,
   sayToClient,
   setSaver,
   sinceHere,
   speakMenu
-} from "./shared-4MHGS642.js";
+} from "./shared-LIRQJUZY.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/menu-above.ts
@@ -462,6 +463,7 @@ function portAbove(controls, opts = {}) {
     if (word.what === "settings") return void takeSettings(word.settings);
     if (word.what === "playing") return void hearPlaying(word.playing);
     if (word.what === "covers") return void (covers = word.covers);
+    if (word.what === "mic") return void heardClientMic(word.mic);
     if (word.what === "press") {
       const row = named.get(word.press);
       if (!row) return;
