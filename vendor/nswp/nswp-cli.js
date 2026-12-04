@@ -2974,7 +2974,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.120.0";
+var KIT_VERSION = "0.121.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -3006,6 +3006,7 @@ var CAPABILITIES = [
 ];
 var AUDIENCES = ["kids", "general", "adult"];
 var ITEM_RULES = ["none", "allowed", "play"];
+var SELLING_OPEN = false;
 function cleanItemsRule(rule) {
   if (rule === void 0 || rule === null)
     return "allowed";
@@ -3487,11 +3488,11 @@ function encodeNaddr(p) {
     throw new NswpError("invalid_pubkey", "pubkey must be 64 lowercase hex characters");
   if (!Number.isInteger(p.kind) || p.kind < 0 || p.kind > 4294967295)
     throw new NswpError("invalid_kind", "kind out of range");
-  const parts = [];
+  const parts2 = [];
   const tlv = (type, value) => {
     if (value.length > 255)
       throw new NswpError("tlv_too_long", `TLV value for type ${type} exceeds 255 bytes`);
-    parts.push(Uint8Array.of(type, value.length), value);
+    parts2.push(Uint8Array.of(type, value.length), value);
   };
   tlv(0, utf8ToBytes(p.identifier));
   for (const r of p.relays ?? [])
@@ -3500,9 +3501,9 @@ function encodeNaddr(p) {
   const kind = new Uint8Array(4);
   new DataView(kind.buffer).setUint32(0, p.kind, false);
   tlv(3, kind);
-  const bytes = new Uint8Array(parts.reduce((n, a) => n + a.length, 0));
+  const bytes = new Uint8Array(parts2.reduce((n, a) => n + a.length, 0));
   let off = 0;
-  for (const a of parts) {
+  for (const a of parts2) {
     bytes.set(a, off);
     off += a.length;
   }
@@ -3660,12 +3661,187 @@ function cleanListing(input) {
     return "";
   return /^30078:[0-9a-f]{64}:[^:\r\n][^\r\n]{0,255}$/.test(input) ? input : "";
 }
+function cleanThingSold(input) {
+  if (typeof input !== "string" || input.length > 400)
+    return "";
+  return /^3[0-9]{4}:[0-9a-f]{64}:[^:\r\n][^\r\n]{0,255}$/.test(input) ? input : "";
+}
 function listingSeller(listing) {
   return cleanListing(listing).slice(6, 70);
 }
 
+// packages/core/dist/shares.js
+var SHARE_TAG = "nswp:share";
+var SHARE_CLIENT = "client";
+var SHARE_PLACE = "place";
+var SHARE_WORDS = { platform: "platform", maker: "maker", shop: "shop" };
+var PLATFORM_TAG = "nswp:platform";
+var SHARE_LIMITS = { most: 4, whole: 1e4, least: 10, label: 32 };
+function cleanShareLabel(input) {
+  if (typeof input !== "string")
+    return "";
+  const text = input.trim();
+  if (!text || text.length > SHARE_LIMITS.label || /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/.test(text))
+    return "";
+  return text;
+}
+function readPlatforms(tags) {
+  if (!Array.isArray(tags))
+    return [];
+  const out = [];
+  for (const t of tags)
+    if (Array.isArray(t) && t.length === 2 && t[0] === PLATFORM_TAG && isHex64(t[1]) && !out.includes(t[1]))
+      out.push(t[1]);
+  return out;
+}
+function readShares(tags, seller) {
+  const no2 = (why) => ({ ok: false, why });
+  if (!Array.isArray(tags))
+    return no2("not-a-share");
+  const mine = tags.filter((t) => Array.isArray(t) && t[0] === SHARE_TAG);
+  if (mine.length === 0)
+    return { ok: true, shares: [] };
+  if (!isHex64(seller))
+    return no2("no-seller");
+  if (mine.length > SHARE_LIMITS.most)
+    return no2("too-many");
+  const shares = [];
+  for (const t of mine) {
+    const [, to, parts2, label] = t;
+    if (t.length < 3 || t.length > 4)
+      return no2("not-a-share");
+    if (to !== SHARE_CLIENT && to !== SHARE_PLACE && !isHex64(to))
+      return no2("not-a-share");
+    if (typeof parts2 !== "string" || !/^[1-9][0-9]{0,4}$/.test(parts2) || Number(parts2) > SHARE_LIMITS.whole)
+      return no2("not-a-share");
+    const word = label === void 0 ? to === SHARE_CLIENT ? "client" : to === SHARE_PLACE ? "place" : to === seller ? "seller" : "share" : cleanShareLabel(label);
+    if (!word)
+      return no2("not-a-share");
+    if (shares.some((s) => s.to === to))
+      return no2("twice");
+    shares.push({ to, parts: Number(parts2), label: word });
+  }
+  if (!shares.some((s) => s.to === seller))
+    return no2("no-seller");
+  if (shares.reduce((sum, s) => sum + s.parts, 0) !== SHARE_LIMITS.whole)
+    return no2("not-whole");
+  return { ok: true, shares };
+}
+function splitPrice(price, shares, seller, o = {}) {
+  const no2 = (why) => ({ ok: false, why });
+  const charge = o.charge ?? 0;
+  if (typeof price !== "number" || !Number.isSafeInteger(price) || price < 1 || !Number.isSafeInteger(price * SHARE_LIMITS.whole))
+    return no2("not-a-price");
+  if (!Number.isSafeInteger(charge) || charge < 0)
+    return no2("not-a-price");
+  if (!isHex64(seller))
+    return no2("no-seller");
+  if (shares.length > 0 && !shares.some((s) => s.to === seller))
+    return no2("no-seller");
+  if (o.author !== void 0 && !isHex64(o.author))
+    return no2("no-author");
+  const author = o.author ?? seller;
+  if (author !== seller && !shares.some((s) => s.to === author))
+    return no2("no-author");
+  const client = isHex64(o.client) && o.client !== seller && o.client !== author ? o.client : null;
+  const place = isHex64(o.place) && o.place !== seller && o.place !== author && o.place !== o.buyer ? o.place : null;
+  const paid = /* @__PURE__ */ new Map();
+  for (const s of shares) {
+    if (s.to === author)
+      continue;
+    const to = s.to === SHARE_CLIENT ? client : s.to === SHARE_PLACE ? place : s.to;
+    if (!to)
+      continue;
+    const sats = Math.floor(price * s.parts / SHARE_LIMITS.whole);
+    const had = paid.get(to);
+    paid.set(to, had ? { sats: had.sats + sats, label: had.label } : { sats, label: s.label });
+  }
+  const given = [...paid.values()].reduce((sum, p) => sum + p.sats, 0);
+  const left = price - given - (author === seller ? charge : 0);
+  const authorLabel = shares.find((s) => s.to === author)?.label ?? "seller";
+  if (author !== seller) {
+    const own = paid.get(seller) ?? { sats: 0, label: "seller" };
+    paid.set(seller, { sats: own.sats - charge, label: own.label });
+    paid.set(author, { sats: left, label: authorLabel });
+  }
+  const parts2 = [...paid].filter(([to]) => to !== seller).map(([to, p]) => ({ to, sats: p.sats, label: p.label, seller: false }));
+  parts2.sort((a, b) => a.sats - b.sats || (a.to < b.to ? -1 : 1));
+  const sellerPart = author === seller ? { sats: left, label: authorLabel } : paid.get(seller);
+  parts2.push({ to: seller, sats: sellerPart.sats, label: sellerPart.label, seller: true });
+  if (parts2.some((p) => p.sats < SHARE_LIMITS.least))
+    return no2("too-small");
+  return { ok: true, parts: parts2 };
+}
+
 // packages/core/dist/listing.js
 var ACCESS_MOST = 8;
+var DELIVERY = "seller-unlock-service-v1";
+var NAME_MOST = 80;
+var only = (tags, name) => {
+  const found = tags.filter((t) => t[0] === name);
+  return found.length === 1 ? found[0] : null;
+};
+function cleanListingName(input) {
+  if (typeof input !== "string")
+    return "";
+  const seen = Array.from(input.normalize("NFC")).filter((ch) => {
+    const c = ch.codePointAt(0);
+    return c >= 32 && !(c >= 127 && c <= 159) && !(c >= 8203 && c <= 8207) && !(c >= 8232 && c <= 8239) && !(c >= 8288 && c <= 8303) && c !== 65279;
+  });
+  return Array.from(seen.join("").trim()).slice(0, NAME_MOST).join("").trim();
+}
+function readThingForSale(event, coordinate2, o = {}) {
+  const no2 = (why) => ({ ok: false, why });
+  const wanted = cleanThingSold(coordinate2);
+  const e = event;
+  if (!wanted || !e || typeof e !== "object" || typeof e.content !== "string" || e.content.length > 64e3)
+    return no2("not-a-listing");
+  if (!Array.isArray(e.tags) || !e.tags.every((t) => Array.isArray(t) && t.every((x) => typeof x === "string")))
+    return no2("not-a-listing");
+  const [kind, maker, d] = [Number(wanted.slice(0, 5)), wanted.slice(6, 70), wanted.slice(71)];
+  if (e.kind !== kind)
+    return no2("not-a-listing");
+  if (e.pubkey !== maker)
+    return no2("other-seller");
+  let signed = false;
+  try {
+    signed = verifyEvent({ ...e, tags: e.tags.map((t) => [...t]) });
+  } catch {
+    signed = false;
+  }
+  if (!signed)
+    return no2("not-signed");
+  if (only(e.tags, "d")?.[1] !== d)
+    return no2("other-listing");
+  if (only(e.tags, "br:status")?.[1] !== "active" || only(e.tags, "br:delivery")?.[1] !== DELIVERY)
+    return no2("not-for-sale");
+  const price = only(e.tags, "price");
+  if (!price || price[2] !== "SAT" || !/^[1-9][0-9]{0,11}$/.test(price[1] ?? ""))
+    return no2("not-a-listing");
+  const terms = e.tags.filter((t) => t[0] === "nswp:term");
+  if (terms.length > 1 || terms.length === 1 && (terms[0].length !== 2 || !/^[1-9][0-9]{0,9}$/.test(terms[0][1] ?? "")))
+    return no2("not-a-listing");
+  const issuer = (o.issuers ?? RECEIPT_ISSUERS).find((i) => i.service === only(e.tags, "br:unlock-service")?.[1] && i.pubkey === only(e.tags, "br:unlock-service-pubkey")?.[1]);
+  if (!issuer)
+    return no2("unknown-service");
+  const platforms = readPlatforms(e.tags);
+  const platform = o.platform !== void 0 ? platforms.includes(o.platform) ? o.platform : "" : platforms[0] ?? "";
+  if (!platform)
+    return no2("no-platform");
+  const shares = readShares(e.tags, platform);
+  if (!shares.ok || !shares.shares.some((x) => x.to === maker))
+    return no2("shares");
+  let words = {};
+  try {
+    const parsed = JSON.parse(e.content || "{}");
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+      words = parsed;
+  } catch {
+    words = {};
+  }
+  const name = cleanListingName(only(e.tags, "title")?.[1]) || cleanListingName(words.title) || cleanListingName(words.name) || cleanListingName(d);
+  return { ok: true, thing: { coordinate: wanted, maker, platform, platforms, name, sats: Number(price[1]), term: terms.length ? Number(terms[0][1]) : null, shares: shares.shares, issuer, eventId: typeof e.id === "string" ? e.id : "" } };
+}
 
 // packages/core/dist/layout.js
 var ITEM_KIND = 37303;
@@ -4929,6 +5105,130 @@ var SIGN_LIMITS = {
   passHourly: 10
 };
 
+// packages/core/dist/selling-terms.js
+var PLATFORM_TERMS_KIND = 30078;
+var PLATFORM_TERMS_NAME = "bitunlock:platform-terms:v1";
+var DELIVERY2 = "seller-unlock-service-v1";
+var only2 = (tags, name) => {
+  const found = tags.filter((t) => t[0] === name);
+  return found.length === 1 ? found[0] : void 0;
+};
+var parts = (v) => typeof v === "string" && /^[1-9][0-9]{0,4}$/.test(v) && Number(v) < SHARE_LIMITS.whole ? Number(v) : null;
+function readPlatformTerms(event, o = {}) {
+  const no2 = (why) => ({ ok: false, why });
+  const e = event;
+  if (!e || typeof e !== "object" || e.kind !== PLATFORM_TERMS_KIND || !isHex64(e.pubkey) || !Array.isArray(e.tags) || !e.tags.every((t) => Array.isArray(t) && t.every((x) => typeof x === "string")))
+    return no2("not-terms");
+  if (only2(e.tags, "d")?.[1] !== PLATFORM_TERMS_NAME)
+    return no2("not-terms");
+  let signed = false;
+  try {
+    signed = verifyEvent({ ...e, tags: e.tags.map((t) => [...t]) });
+  } catch {
+    signed = false;
+  }
+  if (!signed)
+    return no2("not-signed");
+  if (only2(e.tags, "status")?.[1] === "withdrawn")
+    return no2("withdrawn");
+  const rate = parts(only2(e.tags, "br:platform-rate")?.[1]);
+  const placeTag = only2(e.tags, "br:place-max");
+  const placeMax = placeTag ? parts(placeTag[1]) : null;
+  const policy = only2(e.tags, "br:unlock-policy")?.[1] ?? "";
+  if (rate === null || placeTag && placeMax === null || !policy)
+    return no2("not-terms");
+  const service = (o.issuers ?? RECEIPT_ISSUERS).find((i) => i.pubkey === only2(e.tags, "br:unlock-service-pubkey")?.[1]);
+  if (!service)
+    return no2("unknown-service");
+  return { ok: true, terms: { platform: e.pubkey, rate, placeMax, service, policy, eventId: typeof e.id === "string" ? e.id : "" } };
+}
+function saleFromTerms(terms, o) {
+  if (!Number.isSafeInteger(o.sats) || o.sats < 1 || o.sats > 999999999999)
+    return { ok: false, why: "not-a-price" };
+  if (o.days !== void 0 && (!Number.isSafeInteger(o.days) || o.days < 1 || o.days > 36500))
+    return { ok: false, why: "not-a-term" };
+  let shop;
+  if (o.shopPercent !== void 0) {
+    const p = Math.round(o.shopPercent * 100);
+    if (!Number.isFinite(o.shopPercent) || Math.abs(o.shopPercent * 100 - p) > 1e-9 || p < 1)
+      return { ok: false, why: "not-a-shop" };
+    if (terms.placeMax !== null && p > terms.placeMax)
+      return { ok: false, why: "shop-over-terms" };
+    shop = p;
+  }
+  if (terms.rate + (shop ?? 0) >= SHARE_LIMITS.whole)
+    return { ok: false, why: "no-maker-share" };
+  return {
+    ok: true,
+    sale: { sats: o.sats, ...o.days !== void 0 ? { term: o.days * 86400 } : {}, ...shop !== void 0 ? { shop } : {}, platform: terms.platform, rate: terms.rate, service: terms.service.service, servicePubkey: terms.service.pubkey, policy: terms.policy }
+  };
+}
+function saleProblem(sale) {
+  const s = sale;
+  if (!s || typeof s !== "object" || Array.isArray(s))
+    return "must be { sats, platform, rate, service, servicePubkey, policy }, as make-item --price writes it";
+  if (!Number.isSafeInteger(s.sats) || s.sats < 1)
+    return "sats must be a whole number of sats, 1 or more";
+  if (s.term !== void 0 && (!Number.isSafeInteger(s.term) || s.term < 1 || s.term > 9999999999))
+    return "term must be whole seconds";
+  if (!isHex64(s.platform) || !isHex64(s.servicePubkey))
+    return "platform and servicePubkey must be keys, 64 lowercase hex";
+  if (!Number.isSafeInteger(s.rate) || s.rate < 1)
+    return "rate must be the platform's parts in ten thousand";
+  if (s.shop !== void 0 && (!Number.isSafeInteger(s.shop) || s.shop < 1))
+    return "shop must be a shop's parts in ten thousand";
+  if (s.rate + (s.shop ?? 0) >= SHARE_LIMITS.whole)
+    return "leaves the maker nothing: the platform's and a shop's shares are the whole";
+  if (typeof s.service !== "string" || !/^https:\/\/[^\s]{1,300}$/.test(s.service))
+    return "service must be the selling service's https address";
+  if (typeof s.policy !== "string" || !s.policy || /[\r\n]/.test(s.policy) || s.policy.length > 400)
+    return "policy must be the service policy's coordinate";
+  return null;
+}
+function thingForSaleTags(sale, maker) {
+  if (saleProblem(sale) || !isHex64(maker))
+    return [];
+  return [
+    ["price", String(sale.sats), "SAT"],
+    ...sale.term !== void 0 ? [["nswp:term", String(sale.term)]] : [],
+    ["br:status", "active"],
+    ["br:delivery", DELIVERY2],
+    ["br:delivery-mode", "access"],
+    ["br:unlock-service", sale.service],
+    ["br:unlock-service-pubkey", sale.servicePubkey],
+    ["br:unlock-policy", sale.policy],
+    ["br:claim-epoch", "1"],
+    [PLATFORM_TAG, sale.platform],
+    [SHARE_TAG, sale.platform, String(sale.rate), SHARE_WORDS.platform],
+    ...sale.shop !== void 0 ? [[SHARE_TAG, SHARE_PLACE, String(sale.shop), SHARE_WORDS.shop]] : [],
+    [SHARE_TAG, maker, String(SHARE_LIMITS.whole - sale.rate - (sale.shop ?? 0)), SHARE_WORDS.maker]
+  ];
+}
+var PLATFORM_SALE_FEE = { bps: 100, leastSats: 1 };
+function leastSalePrice(sale, fee = PLATFORM_SALE_FEE) {
+  const maker = "f".repeat(64) === sale.platform ? "e".repeat(64) : "f".repeat(64);
+  const shop = "d".repeat(64);
+  const shares = [
+    { to: sale.platform, parts: sale.rate, label: SHARE_WORDS.platform },
+    ...sale.shop !== void 0 ? [{ to: SHARE_PLACE, parts: sale.shop, label: SHARE_WORDS.shop }] : [],
+    { to: maker, parts: SHARE_LIMITS.whole - sale.rate - (sale.shop ?? 0), label: SHARE_WORDS.maker }
+  ];
+  for (let p = 1; p <= 1e6; p++) {
+    const charge = Math.max(Math.floor(p * fee.bps / 1e4), fee.leastSats);
+    const split = splitPrice(p, shares, sale.platform, { author: maker, charge, ...sale.shop !== void 0 ? { place: shop } : {} });
+    if (split.ok)
+      return p;
+  }
+  return Infinity;
+}
+var percent = (n) => `${Number((n / 100).toFixed(2))}%`;
+function saleWords(sale) {
+  const sats = `${sale.sats.toLocaleString("en-US")} sat${sale.sats === 1 ? "" : "s"}`;
+  const days = sale.term === void 0 ? "" : ` for ${Number((sale.term / 86400).toFixed(2))} day${sale.term === 86400 ? "" : "s"}`;
+  const keep = SHARE_LIMITS.whole - sale.rate - (sale.shop ?? 0);
+  return `for sale through ${sale.platform.slice(0, 4)}\u2026, ${sats}${days}: you keep ${percent(keep)}${sale.shop !== void 0 ? `, a shop that sells it ${percent(sale.shop)}` : ""}`;
+}
+
 // packages/core/dist/menu.js
 var MENU_LIMITS = {
   /**
@@ -5041,8 +5341,8 @@ function cleanFile(url, sha2562) {
 var numbers = (text, n) => {
   if (typeof text !== "string")
     return null;
-  const parts = text.trim().split(/\s+/).map(Number);
-  return parts.length === n && parts.every((x) => Number.isFinite(x) && Math.abs(x) <= 100) ? parts : null;
+  const parts2 = text.trim().split(/\s+/).map(Number);
+  return parts2.length === n && parts2.every((x) => Number.isFinite(x) && Math.abs(x) <= 100) ? parts2 : null;
 };
 var within = (n) => n > 0 && n <= ITEM_LIMITS.metres;
 var said = (xs) => xs.map((x) => String(Math.round(x * 1e3) / 1e3)).join(" ");
@@ -5353,6 +5653,11 @@ function itemProblems(input) {
       bad("muzzle", "muzzle", `is a point at most ${ITEM_LIMITS.gripReach} m outside its box, on an item that sends something`);
   }
   cut("license", o.license, 40);
+  if (o.sale !== void 0) {
+    const why = saleProblem(o.sale);
+    if (why)
+      bad("sale", "not-a-sale", why);
+  }
   return { errors, warnings };
 }
 function buildItem(o) {
@@ -5484,6 +5789,12 @@ function buildItem(o) {
   const license = cleanLine(o.license ?? "", 40);
   if (license)
     tags.push(["license", license]);
+  if (o.sale !== void 0) {
+    const sold = isHex64(o.maker) ? thingForSaleTags(o.sale, o.maker) : [];
+    if (!sold.length)
+      return null;
+    tags.push(...sold);
+  }
   tags.push(["alt", `Item: ${title}`]);
   return { kind: ITEM_KIND, created_at: Math.floor(o.now), tags, content: "" };
 }
@@ -5925,11 +6236,11 @@ function readGlb(bytes, budget = MODEL_BUDGET) {
   const views = list("bufferViews");
   const meshes = list("meshes");
   let triangles = 0;
-  let parts = 0;
+  let parts2 = 0;
   let morphs = 0;
   for (const mesh of meshes) {
     for (const p of Array.isArray(mesh.primitives) ? mesh.primitives : []) {
-      parts++;
+      parts2++;
       if (Array.isArray(p.targets))
         morphs = Math.max(morphs, p.targets.length);
       const mode = typeof p.mode === "number" ? p.mode : 4;
@@ -5957,7 +6268,7 @@ function readGlb(bytes, budget = MODEL_BUDGET) {
   const count = {
     triangles,
     // What a renderer makes a mesh of is each part of each mesh.
-    meshes: parts,
+    meshes: parts2,
     materials: materials.length,
     texture,
     animations: list("animations").map((a) => typeof a.name === "string" ? a.name : "").filter(Boolean).slice(0, 8),
@@ -5965,7 +6276,7 @@ function readGlb(bytes, budget = MODEL_BUDGET) {
     joints: joints.size,
     morphs
   };
-  const within2 = parts > 0 && parts <= budget.meshes && triangles <= budget.triangles && count.materials <= budget.materials && texture <= budget.texture && count.joints <= (budget.joints ?? Infinity) && morphs <= (budget.morphs ?? Infinity);
+  const within2 = parts2 > 0 && parts2 <= budget.meshes && triangles <= budget.triangles && count.materials <= budget.materials && texture <= budget.texture && count.joints <= (budget.joints ?? Infinity) && morphs <= (budget.morphs ?? Infinity);
   return within2 ? { ok: true, count } : { ok: false, why: "over-budget" };
 }
 
@@ -6245,12 +6556,17 @@ function validateItemInput(input) {
         warnings.push({ code: "model-size", path: "size", message: `size says ${input.size.join(" \xD7 ")} m, and ${modelPath} measures ${measured.size.join(" \xD7 ")} m: it is drawn scaled to the size it says` });
     }
   }
-  const built = errors.length ? null : buildItem({ ...input, now: 0 });
+  const built = errors.length ? null : buildItem({ ...input, now: 0, maker: "0".repeat(64) });
   console.log(built ? `${OK} ${input.title}: its description is ready to sign${modelPath && !errors.length ? `, and ${modelPath} is its model` : ""}` : `${BAD} ${typeof input.d === "string" ? input.d : "this item"} can't be signed as it stands`);
   printIssues(errors, warnings);
   if (built) {
     const guessed = heldGuessed(parseItem({ ...built, pubkey: "0".repeat(64), id: "0".repeat(64), sig: "0".repeat(128) }));
     if (guessed) console.log(`  ${WARN} ${guessed}`);
+    if (input.sale) {
+      console.log(`  ${OK} ${saleWords(input.sale)}`);
+      const least = leastSalePrice(input.sale);
+      if (input.sale.sats < least) console.log(`  ${WARN} the selling service may refuse a price this small until ecash: over Lightning today it sells at ${least.toLocaleString("en-US")} sats or more`);
+    }
   }
   return built ? 0 : 1;
 }
@@ -6264,6 +6580,15 @@ function validateItemEvent(event) {
   }
   console.log(`${signed ? OK : BAD} item (kind ${ITEM_KIND}) ${signed ? "is valid" : "is unsigned or altered"}: ${item.title}`);
   for (const line of addressLines(ITEM_KIND, event.pubkey, item.d)) console.log(line);
+  if (event.tags.some((t) => t[0] === "price")) {
+    const sold = readThingForSale(event, `${ITEM_KIND}:${event.pubkey}:${item.d}`, { issuers: issuersFor() });
+    if (sold.ok) {
+      const t = sold.thing;
+      const share = (to) => t.shares.find((x) => x.to === to)?.parts;
+      const shop = share("place");
+      console.log(`  ${OK} ${saleWords({ sats: t.sats, ...t.term !== null ? { term: t.term } : {}, ...shop !== void 0 ? { shop } : {}, platform: t.platform, rate: share(t.platform) ?? 0 })}`);
+    } else console.log(`  ${WARN} it has a price, but a buyer's kit doesn't read it as for sale: ${sold.why}`);
+  }
   return signed ? 0 : 1;
 }
 function address(path) {
@@ -6344,7 +6669,10 @@ function makeItem(path) {
     // A material named tint:<slot> is a colour left to whoever holds it: it starts as the colour the material has.
     ...measured.tints.length ? { tints: measured.tints.map((t) => ({ slot: t.slot, label: t.slot[0].toUpperCase() + t.slot.slice(1), color: t.color })) } : {}
   };
-  if (!buildItem({ ...input, now: 0 })) {
+  const selling = sellingFrom();
+  if (selling === "refused") return 1;
+  if (selling) input.sale = selling;
+  if (!buildItem({ ...input, now: 0, maker: "0".repeat(64) })) {
     console.log(`${BAD} that doesn't make an item: its name must be lower-case letters, digits and hyphens, and --host an https address.`);
     return 1;
   }
@@ -6362,20 +6690,71 @@ function makeItem(path) {
   say(`${OK} ${title}: ${measured.size.join(" \xD7 ")} m, ${measured.count.triangles} triangles, ${measured.count.meshes} meshes, ${measured.count.materials} materials${measured.count.animations.length ? `, animations: ${measured.count.animations.join(", ")}` : ""}${measured.tints.length ? `, colours a holder may choose: ${measured.tints.map((t) => t.slot).join(", ")}` : ""}`);
   say(`  Its file must be served at ${input.model.url}${files ? ` (copied to ${files}/${hash}.glb)` : ""}, with Access-Control-Allow-Origin: * so that any world can fetch it.`);
   say(`  Then: nswp validate ${outPath ?? "<this description>"} --model ${path}, nswp sign-item ${outPath ?? "<this description>"} --key-file <your key>, and nswp publish. Edit the description first if it sits, is worn or does something.`);
-  const guessed = heldGuessed(parseItem({ ...buildItem({ ...input, now: 0 }), pubkey: "0".repeat(64), id: "0".repeat(64), sig: "0".repeat(128) }));
+  const guessed = heldGuessed(parseItem({ ...buildItem({ ...input, now: 0, maker: "0".repeat(64) }), pubkey: "0".repeat(64), id: "0".repeat(64), sig: "0".repeat(128) }));
   if (guessed) say(`${WARN} ${guessed}`);
+  if (input.sale) {
+    say(`${OK} ${saleWords(input.sale)}`);
+    const least = leastSalePrice(input.sale);
+    if (input.sale.sats < least) say(`${WARN} the selling service may refuse a price this small until ecash: over Lightning today it sells at ${least.toLocaleString("en-US")} sats or more.`);
+    if (input.sale.shop !== void 0)
+      say(`  A shop's share is yours to offer or not (BitPortal suggests 10%). A shop is paid only where the world it was bought in is let be one and stocks it; otherwise that share is yours.`);
+    say(`  It isn't for sale until it is registered with the selling service: that is "Sell this" on your sign-in address, not this command.`);
+    say(`  Signing it again changes its note, and a sale holds to the note registered: register it again after any change.`);
+  }
   return 0;
+}
+function issuersFor() {
+  const key = flag("issuer");
+  const service = flag("service");
+  return key && service ? [{ name: "A sandbox", service: service.replace(/\/$/, ""), pubkey: key }] : RECEIPT_ISSUERS;
+}
+function sellingFrom() {
+  const asked = ["price", "days", "shop", "terms"].filter((f) => has(f));
+  if (!asked.length) return null;
+  const no2 = (words) => (console.log(`${BAD} ${words}`), "refused");
+  if (!has("price")) return no2(`--${asked[0]} goes with --price: a thing is sold at a price, in whole sats.`);
+  const sandbox = !!(flag("issuer") && flag("service"));
+  if (sandbox && RECEIPT_ISSUERS.some((i) => i.pubkey === flag("issuer"))) return no2("--issuer is for a sandbox's service, never one the kit believes.");
+  if (!SELLING_OPEN && !sandbox) return no2("Selling isn't open yet: nothing is sold through a platform until the owner opens it. A trial against a sandbox may pass --issuer <its key> --service <its address>.");
+  const termsPath = flag("terms");
+  if (!termsPath) return no2("--terms <file> is the platform's own signed terms note: what it takes, and the service it sells through. Nothing is fixed in the kit.");
+  let termsNote;
+  try {
+    termsNote = JSON.parse(readFileSync(termsPath, "utf8"));
+  } catch {
+    return no2(`${termsPath} couldn't be read as a signed note.`);
+  }
+  const terms = readPlatformTerms(termsNote, { issuers: issuersFor() });
+  if (!terms.ok) {
+    const why = { "not-terms": "isn't a platform's terms note (bitunlock:platform-terms:v1, with its rate and policy)", "not-signed": "isn't signed by the platform", "unknown-service": "binds a selling service the kit doesn't believe", withdrawn: "has been withdrawn by its platform: it takes no new things" }[terms.why];
+    return no2(`${termsPath} ${why}.`);
+  }
+  const sats = Number(flag("price"));
+  const days = flag("days") === void 0 ? void 0 : Number(flag("days"));
+  const shopPercent = flag("shop") === void 0 ? void 0 : Number(flag("shop"));
+  const made = saleFromTerms(terms.terms, { sats, ...days !== void 0 ? { days } : {}, ...shopPercent !== void 0 ? { shopPercent } : {} });
+  if (!made.ok) {
+    const why = {
+      "not-a-price": "--price is a whole number of sats, 1 or more.",
+      "not-a-term": "--days is a whole number of days, 1 to 36,500.",
+      "not-a-shop": "--shop is a percent of the price, more than 0, to two places at most.",
+      "shop-over-terms": `--shop is more than the platform's terms let a shop be offered (${(terms.terms.placeMax ?? 0) / 100}%).`,
+      "no-maker-share": "that leaves you nothing: the platform's and a shop's shares would be the whole price."
+    }[made.why];
+    return no2(why);
+  }
+  return made.sale;
 }
 var CARRIED_AS = { side: "hanging from one hand as by a handle on its top", aimed: "round a handle under its back, the other hand cupped under it, aimed", front: "in two flat hands under it, before the chest", level: "upright before the body", shoulder: "at the shoulder" };
 function heldGuessed(item) {
   if (!(item.behaviors.includes("holdable") || item.fits.includes("hand-left") || item.fits.includes("hand-right"))) return null;
   const how = howHeld(item);
   if (!how.guessed) return null;
-  const parts = [];
-  if (!item.grips.length) parts.push(`says no grip: held by a guess, ${CARRIED_AS[how.carry]}`);
-  else if (!item.carry) parts.push(`says no carry: carried by a guess, ${CARRIED_AS[how.carry]}`);
-  if (item.sends.length && !item.muzzle) parts.push("says no muzzle: what it sends leaves from the middle of its front");
-  return `${item.title} ${parts.join("; ")}. Add \`grip\` and \`carry\` (protocol/17-items.md, "Where it is held from") where it is held otherwise.`;
+  const parts2 = [];
+  if (!item.grips.length) parts2.push(`says no grip: held by a guess, ${CARRIED_AS[how.carry]}`);
+  else if (!item.carry) parts2.push(`says no carry: carried by a guess, ${CARRIED_AS[how.carry]}`);
+  if (item.sends.length && !item.muzzle) parts2.push("says no muzzle: what it sends leaves from the middle of its front");
+  return `${item.title} ${parts2.join("; ")}. Add \`grip\` and \`carry\` (protocol/17-items.md, "Where it is held from") where it is held otherwise.`;
 }
 function signItem(inputPath) {
   const keyFile = flag("key-file");
@@ -6395,7 +6774,7 @@ function signItem(inputPath) {
   const now = Date.now() / 1e3;
   for (const input of inputs) {
     const problems = itemProblems(input);
-    const made = problems.errors.length ? null : buildItem({ ...input, now });
+    const made = problems.errors.length ? null : buildItem({ ...input, now, maker: getPublicKey(key) });
     const event = made ? finalizeEvent(made, key) : null;
     const item = parseItem(event);
     if (!event || !item) {
@@ -6659,6 +7038,7 @@ async function main() {
   nswp sign-world-list <block|allow> <world> [people...] --key-file <f> [--out f]
                                                           sign a world owner's whole list of who is kept out or let in (anyone can read it)
   nswp make-item <model.glb> --title <name> --host <https://\u2026/> [--d name] [--summary words] [--out f] [--files dir]
+                 [--price sats --terms f [--days n] [--shop percent]]  sell it through a platform (closed until selling is open)
                                                           describe an item from a model made in any tool (NSWP-17)
   nswp sign-item <input.json> --key-file <f> [--out f | --out-dir d] [--relays ...]
                                                           sign an item's description, or a list of them (NSWP-17), and say its address
