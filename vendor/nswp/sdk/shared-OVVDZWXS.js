@@ -7,12 +7,13 @@ import {
   filesAnywhere,
   keptElsewhere,
   leavingOnPurpose,
+  namedHere,
   onFileHostsChange,
   portal,
   room,
   setFilesAnywhere,
   sha256
-} from "./shared-H37QCVMJ.js";
+} from "./shared-TUCTU4I6.js";
 import {
   OFFER_ICONS,
   addDoorControls,
@@ -57,7 +58,7 @@ import {
   MARK,
   SHEET_LOOK,
   paintMark
-} from "./shared-RNADMMMW.js";
+} from "./shared-JLCGSM4Z.js";
 import {
   fullscreenAction,
   holdFullscreen
@@ -75,7 +76,7 @@ import {
   setAimScale,
   showsModels,
   watchFov
-} from "./shared-H4JL6VBP.js";
+} from "./shared-26ZFQKHZ.js";
 import {
   FEED_LIMITS,
   addViewCover,
@@ -92,7 +93,7 @@ import {
   showsPictures,
   viewCovers,
   wrapWords
-} from "./shared-AV7LCUXP.js";
+} from "./shared-UTU65NJX.js";
 import {
   arrivedSettings,
   askClientForSignIn,
@@ -4698,7 +4699,9 @@ function identityAction(controls, leaving = () => ({})) {
     label: () => identityWords().label,
     short: () => identityWords().short,
     // Where a signer was named there is one sign-in, and it is that one (signerAction): this row would be a second.
-    hidden: () => portal.airlockFor() === null || signerNamed(),
+    // And only towards an Airlock on a site this page names (`namedHere`): it says "Sign in", and a page offers a
+    // sign-in only where it names it (protocol/03-arrival.md, "What a page believes of an arrival").
+    hidden: () => portal.airlockFor() === null || !namedHere(portal.airlockFor()) || signerNamed(),
     act: () => leave(controls, "identity", leaving)
   };
 }
@@ -4728,9 +4731,13 @@ var attachSigner = (signer) => {
     offWords();
   };
 };
+function signerPlace() {
+  const back = arrival.returnAirlock();
+  return { under: arrival.signer(), airlock: back && namedHere(back) ? back : null };
+}
 var signerInUse = () => {
   if (signerNow) return signerNow;
-  signerNow = createWorldSigner({ under: arrival.signer(), airlock: portal.airlockFor() });
+  signerNow = createWorldSigner(signerPlace());
   signerMadeHere = true;
   attachSigner(signerNow);
   if (typeof document !== "undefined" && signerNamed()) setInterval(() => void seekPass(), 6e4);
