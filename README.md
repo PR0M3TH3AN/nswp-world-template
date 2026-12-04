@@ -348,11 +348,22 @@ To take it in:
 npm run update
 ```
 
-It replaces what the template owns (`vendor/`, `src/plumbing/`, `scripts/`).
-Of yours it changes only `package.json`: the tools the template needs are
-brought up to its versions, and a command the template has that yours lacks
-is added. A command you have is never changed. Then `npm install`, `npm run check`,
-look at your world, and build and upload as usual.
+It replaces what the template owns (`RULES.md`, `vendor/`, `src/plumbing/`,
+`scripts/`). Of yours:
+
+- `package.json`: the tools the template needs are brought up to its versions,
+  and a command the template has that yours lacks is added. A command you have
+  is never changed.
+- This README, `CLAUDE.md`, `src/index.html` and `items/README.md` are replaced
+  only while each is still the template's own, word for word. One you changed
+  is yours: it is left, and the update says where the template's newest is.
+- `.gitignore`: lines the template's has and yours doesn't are added at its end.
+  None of yours is taken away.
+
+Then `npm install`, `npm run check`, look at your world, and **commit what it
+changed**: the update leaves its changes staged and not committed, and a second
+`npm run update` stops on changes that aren't committed. Then build and upload
+as usual.
 
 On GitHub, a job does this for you once a week and opens a pull request when
 there is something newer (`.github/workflows/update-kit.yml`). You read it
@@ -398,7 +409,9 @@ Whatever you build, keep these. `npm run check` looks for all three.
 Your world is a folder of plain files, for a static host. Choose the host and
 the address before anything else: the address goes into the world's picture
 and its signed notes, so changing it later means taking the picture and
-signing again.
+signing again, and making and signing again every item made here: their files
+are named at the address too. `npm run check` fails on an item whose file is
+kept in `items/` and named at an address that isn't this world's.
 
 1. **Choose where it will live, and say so.** Your world needs an address of
    its own, a whole https site such as `https://my-world.pages.dev/` (a free
@@ -473,6 +486,22 @@ can pay a tip today. The line does nothing harmful meanwhile, and nothing else
 of yours has to change when it opens.
 
 ### Hosting notes
+
+**What you give the host is `dist/` itself, as the site's root,** after
+`npm run build`: never the world's folder, whose source a host would build its
+own way. The header files are inside it (`dist/vercel.json`, `dist/_headers`),
+and a host reads them only from the root of what it is given. `npm run build`
+and `npm run check` empty `dist/` first, so anything a host's own tool keeps in
+`dist/` (a link to its project, say) is gone at the next build. How to upload
+is each host's own; what each needs of that folder:
+
+- **Cloudflare Pages, Netlify:** upload `dist/`. Connected to the repository
+  instead, set the build command to `npm run build` and the folder it
+  publishes to `dist`.
+- **Vercel:** deploy `dist/` itself. It reads `vercel.json` from the root of
+  the project it is given, so a project built from the world's repository
+  (its root) never sees `dist/vercel.json`, and the headers aren't sent.
+- **GitHub Pages:** the folder it publishes is `dist/`, as below.
 
 | Host | Works as it is |
 |---|---|

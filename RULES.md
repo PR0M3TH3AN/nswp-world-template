@@ -125,6 +125,13 @@ owner's key they are how other places refer to this world.
   address, where the world can't be verified, and never a made-up name
   (`.example`, `.test`), which `npm run check` says can't be put online. Until
   the owner has one, leave the placeholder.
+- **A new `url` costs every item made here too.** Their files are named at the
+  address, so each is made again with the same model and the new `--host`, and
+  signed again; the picture is taken again and the world signed again.
+  `npm run check` fails on an item whose file is kept in `items/` and named at
+  an address that isn't this world's.
+- **After `npm run update`,** run `npm run check`, and commit what it changed:
+  it leaves its changes staged and not committed.
 
 ## How to work
 

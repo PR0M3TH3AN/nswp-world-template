@@ -18,9 +18,13 @@
 //   .github/workflows/update-kit.yml the job that runs this for you
 //
 // What is yours is never touched: AGENTS.md, world.json, home.json, src/main.ts,
-// src/scenes/, pictures/, sounds/, your README. CLAUDE.md is replaced only while
-// it is still the template's own, word for word: one you changed is yours. package.json is yours too: only
-// the versions of the tools the template needs are brought up to the template's.
+// src/scenes/, pictures/, sounds/. CLAUDE.md, README.md, src/index.html and items/README.md are replaced only
+// while each is still the template's own, word for word (scripts/shipped.json lists every one the template has
+// shipped): one you changed is yours, and the update says where the newest is. items/README.md is added where
+// there is none. Lines the template's .gitignore has and yours doesn't are added at its end; none is taken away.
+// package.json is yours too: only the versions of the tools the template needs are brought up to the template's.
+//
+// It leaves its changes in the folder, staged and not committed: commit them once `npm run check` passes.
 //
 // It needs git, and this folder to be a git repository. To take the kit from
 // somewhere other than the template's own repository (a fork you trust), set
@@ -29,6 +33,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { blobOf, SHIPPED_FILES } from "./record-shipped.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const UPSTREAM = process.env.NSWP_TEMPLATE || "https://github.com/PR0M3TH3AN/nswp-world-template.git";
@@ -46,6 +51,31 @@ export const TEMPLATE_CLAUDE = [
 export function claudeChange(mine, theirs) {
   if (theirs === null || mine === theirs) return "same";
   return mine === null || TEMPLATE_CLAUDE.includes(mine) ? "replaced" : "theirs";
+}
+/**
+ * What an update does with one of the files a world gets from the template once (README.md, src/index.html,
+ * items/README.md): "same" (nothing to do), "replaced" (it was still the template's own, word for word), "added" (it
+ * wasn't there, and is one an update adds), or "theirs" (the owner's own, left as it is).
+ */
+export function shippedChange(mineBlob, theirBlob, shippedBlobs, { addIfMissing = false } = {}) {
+  if (!theirBlob || mineBlob === theirBlob) return "same";
+  if (mineBlob === null) return addIfMissing ? "added" : "same";
+  return (shippedBlobs ?? []).includes(mineBlob) ? "replaced" : "theirs";
+}
+/** What an update says of each of those files. */
+export function shippedNotes(changes, upstream = "https://github.com/PR0M3TH3AN/nswp-world-template") {
+  const web = upstream.replace(/\.git$/, "");
+  return Object.entries(changes).flatMap(([path, change]) =>
+    change === "replaced" ? [`- \`${path}\` was still the template's own, so it is the newest.`]
+    : change === "added" ? [`- \`${path}\` is new: the template's, saying what the folder is for.`]
+    : change === "theirs" ? [`- Your \`${path}\` is your own, so it was left as it is. The template's newest, to compare: ${web}/blob/main/${path}`]
+    : [],
+  );
+}
+/** The lines of the template's .gitignore that this world's lacks, in the template's order. Blank lines and comments aren't counted. */
+export function gitignoreMissing(mine, theirs) {
+  const have = new Set((mine ?? "").split("\n").map((l) => l.trim()));
+  return (theirs ?? "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && !have.has(l));
 }
 /** What an update says of the kit's rules and CLAUDE.md: once, when it brought RULES.md in, and of CLAUDE.md each time it acts. */
 export function rulesNotes(hadRules, claude) {
@@ -102,15 +132,58 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const theirs = git("rev-parse", "FETCH_HEAD");
   const mineKit = kitIn(existsSync(join(root, "vendor/nswp/nswp-core.js")) ? readFileSync(join(root, "vendor/nswp/nswp-core.js"), "utf8") : "");
   const theirKit = kitIn(tryGit("show", "FETCH_HEAD:vendor/nswp/nswp-core.js"));
-  // The same files already? Then there is nothing to take, whatever the versions say.
-  const differs = OWNED.some((path) => (tryGit("rev-parse", `FETCH_HEAD:${path}`) ?? "none") !== (tryGit("rev-parse", `HEAD:${path}`) ?? "none"));
+  // The same files already, as they are in this folder (committed or not)? Then there is nothing to take, whatever the
+  // versions say. Compared with the folder, not the last commit: straight after an update that isn't committed yet,
+  // the template and the world are the same, and nothing reads as newer (the stranger's walk, stage B, stop 3).
+  const differs = tryGit("diff", "--quiet", "FETCH_HEAD", "--", ...OWNED) === null;
 
+  /**
+   * The files a world gets from the template once, and its .gitignore: brought on every update, the kit's files
+   * newer or not, so a world whose kit is current still gets them (the stranger's walk, stage B, stops 1 and 2).
+   */
+  const bringOnce = () => {
+    // The files a world gets from the template once: each replaced only while it is still the template's own, word for
+    // word, by the newest list of every one the template has shipped (the stranger's walk, stage B, stops 1 and 2).
+    let shipped = {};
+    try {
+      shipped = JSON.parse(git("show", "FETCH_HEAD:scripts/shipped.json"));
+    } catch {
+      /* a template from before the list: nothing is replaced */
+    }
+    const shippedChanges = {};
+    for (const path of SHIPPED_FILES) {
+      const change = shippedChange(blobOf(path, root), tryGit("rev-parse", `FETCH_HEAD:${path}`), shipped[path], { addIfMissing: path === "items/README.md" });
+      if (change === "replaced" || change === "added") git("checkout", "FETCH_HEAD", "--", path);
+      shippedChanges[path] = change;
+    }
+    // .gitignore: the template's lines this world lacks, added at its end. None of the world's is taken away.
+    const ignoreAt = join(root, ".gitignore");
+    const ignoreMissing = gitignoreMissing(existsSync(ignoreAt) ? readFileSync(ignoreAt, "utf8") : "", tryGit("show", "FETCH_HEAD:.gitignore"));
+    if (ignoreMissing.length) {
+      const had = existsSync(ignoreAt) ? readFileSync(ignoreAt, "utf8") : "";
+      writeFileSync(ignoreAt, `${had}${had && !had.endsWith("\n") ? "\n" : ""}${ignoreMissing.join("\n")}\n`);
+    }
+    return [
+      ...shippedNotes(shippedChanges, UPSTREAM),
+      ...(ignoreMissing.length ? [`- \`.gitignore\`: the template's ${ignoreMissing.map((l) => `\`${l}\``).join(", ")} added. Nothing of yours was taken away.`] : []),
+    ];
+  };
+  if (!differs && !checkOnly) {
+    const once = bringOnce();
+    if (once.length) {
+      console.log([`Your kit (${said(mineKit)}) is the template's. From the template's own files:`, "", ...once, "", "These changes are staged and not committed. Commit them once `npm run check` passes."].join("\n"));
+      process.exit(0);
+    }
+  }
   if (!differs) {
-    console.log(`Up to date: this world has kit ${said(mineKit)}, and so does the template.`);
+    const staged = git("status", "--porcelain", "--", ...OWNED);
+    console.log(`Up to date: this world has kit ${said(mineKit)}, and so does the template.${staged ? "\nIts last update isn't committed yet: commit it once `npm run check` passes." : ""}`);
     process.exit(0);
   }
   if (checkOnly) {
-    console.log(`A newer kit is out.\n  This world: ${said(mineKit)}\n  The template: ${said(theirKit)}\nRun  npm run update  to take it in. Your world's own files are left alone.`);
+    console.log(mineKit && mineKit === theirKit
+      ? `The template has changes to its own files since this world's copy, at the same kit (${mineKit}).\nRun  npm run update  to take them in. Your world's own files are left alone.`
+      : `A newer kit is out.\n  This world: ${said(mineKit)}\n  The template: ${said(theirKit)}\nRun  npm run update  to take it in. Your world's own files are left alone.`);
     process.exit(0);
   }
 
@@ -134,6 +207,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   }
   const claude = claudeChange(existsSync(claudeAt) ? readFileSync(claudeAt, "utf8") : null, theirClaude);
   if (claude === "replaced") writeFileSync(claudeAt, theirClaude);
+  const once = bringOnce();
+
 
   // The tools the template needs, at the versions it needs them. Everything else in package.json is the world's.
   const pkgPath = join(root, "package.json");
@@ -151,12 +226,15 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     `- The kit: ${said(mineKit)} → ${said(theirKit)}`,
     "- Replaced: `RULES.md` (the kit's rules), `vendor/`, `src/plumbing/`, `scripts/` and the update job. Nothing of the world's own was touched.",
     ...rulesNotes(hadRules, claude),
+    ...once,
     ...tools.map(([, name, from, to]) => `- A tool the template needs: \`${name}\` ${from ?? "(new)"} → ${to}`),
     ...commands.map(([name]) => `- A new command: \`npm run ${name}\``),
     "",
     "What changed in each version is in the protocol's changelog: https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/CHANGELOG.md",
     "",
     "Before merging: `npm install`, `npm run check`, and look at the world. Then build and upload as usual. Nothing was built, uploaded or announced by this.",
+    "",
+    "These changes are staged and not committed. Commit them once `npm run check` passes: `git commit -m \"Kit " + (theirKit ?? "update") + "\"`.",
   ].join("\n");
   if (process.env.NSWP_UPDATE_NOTES) writeFileSync(process.env.NSWP_UPDATE_NOTES, `${notes}\n`);
   console.log(`${notes}\n`);
