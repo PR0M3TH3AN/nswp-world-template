@@ -12,7 +12,7 @@ import {
   relayBackup,
   relaysWell,
   sendWell
-} from "./shared-IDHRIH3X.js";
+} from "./shared-FWDTZDOX.js";
 import {
   mountHud,
   mountMenu,

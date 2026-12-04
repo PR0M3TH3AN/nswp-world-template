@@ -12,7 +12,7 @@ import {
   room,
   setFilesAnywhere,
   sha256
-} from "./shared-O2CEWHSU.js";
+} from "./shared-H37QCVMJ.js";
 import {
   OFFER_ICONS,
   addDoorControls,
@@ -22,14 +22,16 @@ import {
   signInHere
 } from "./shared-OVTRXCLD.js";
 import {
+  NO_ANSWER_HOLD,
   askOwn,
   askWell,
+  createNoAnswer,
   foundRelays,
   learnFrom,
   relayBackup,
   relaysOf,
   sendWell
-} from "./shared-IDHRIH3X.js";
+} from "./shared-FWDTZDOX.js";
 import {
   LEVEL_WORDS,
   MUSIC_DUCK,
@@ -2502,6 +2504,7 @@ function createProfiles(opts = {}) {
     }
   })();
   const watchers3 = /* @__PURE__ */ new Set();
+  const noAnswer = createNoAnswer(now);
   let kept3 = null;
   const all = () => {
     if (kept3) return kept3;
@@ -2528,21 +2531,29 @@ function createProfiles(opts = {}) {
   };
   return {
     get: (pubkey) => all()[pubkey] ?? null,
-    async fetch(pubkeys) {
+    async fetch(pubkeys, o = {}) {
       const book = all();
-      const wanted = [...new Set(pubkeys)].filter((k) => isHex64(k) && now() - (book[k]?.asked ?? 0) > FRESH_MS).slice(0, AT_ONCE);
+      const wanted = [...new Set(pubkeys)].filter((k) => isHex64(k) && !noAnswer.asking(k) && (o.fresh || now() - (book[k]?.asked ?? 0) > FRESH_MS && !noAnswer.held(k))).slice(0, AT_ONCE);
       if (wanted.length === 0) return;
+      for (const k of wanted) noAnswer.ask(k);
       const got = await askWell({ kinds: [0], authors: wanted, limit: wanted.length * 2 }, { own: [], usual: opts.relays ?? DEFAULT_RELAYS, query, timeoutMs: 4e3, now }).catch(() => null);
       const answered = !!got && Object.values(got.relays).some((said) => said === "eose");
+      let changed = false;
       for (const e of got?.events ?? []) {
         if (e.kind !== 0 || !wanted.includes(e.pubkey) || !verifyEvent(e)) continue;
         const had = book[e.pubkey];
         if (had && had.at >= e.created_at) continue;
         book[e.pubkey] = { ...readProfile(e), asked: now() };
+        changed = true;
       }
-      if (answered) for (const k of wanted) book[k] = { ...book[k] ?? { name: "", picture: "", about: "", at: 0 }, asked: now() };
+      for (const k of wanted) {
+        if (answered) {
+          book[k] = { ...book[k] ?? { name: "", picture: "", about: "", at: 0 }, asked: now() };
+          noAnswer.forget(k);
+        } else noAnswer.noAnswer(k);
+      }
       save();
-      for (const fn of watchers3) fn();
+      if (changed) for (const fn of watchers3) fn();
     },
     onChange(fn) {
       watchers3.add(fn);
@@ -2577,7 +2588,7 @@ function addFollowingControls(controls, opts) {
     const now = async () => {
       const done = await (adding ? f.people.follow(pubkey, name) : f.people.unfollow(pubkey, name));
       say(done.said);
-      if (done.ok && adding) void profiles.fetch([pubkey]);
+      if (done.ok && adding) void profiles.fetch([pubkey], { fresh: true });
       refresh();
     };
     if (!f.pubkey() || guestHere(controls)) return signInFirst(controls, "Sign in to follow people.");
@@ -2602,7 +2613,7 @@ function addFollowingControls(controls, opts) {
     if (!key) return say(keyboard ? "That isn't a key. A key starts npub1 and is 63 characters long." : "What you copied isn't a key. Copy their key (it starts npub1) and press again.");
     if (key === me) return say("That is your own key.");
     chosen = key;
-    await profiles.fetch([key]);
+    await profiles.fetch([key], { fresh: true });
     press2(key, nameOf(key), true);
   };
   const refresh = () => {
@@ -2726,7 +2737,7 @@ function addFollowingControls(controls, opts) {
     refresh,
     choose(pubkey) {
       chosen = pubkey;
-      void profiles.fetch([pubkey]);
+      void profiles.fetch([pubkey], { fresh: true });
       refresh();
     },
     press: press2,
@@ -8704,7 +8715,7 @@ function pageItemKeep() {
   }
   return pageKeep;
 }
-var ITEM_ASK_AGAIN = { ms: 5e3, times: 2 };
+var ITEM_ASK_AGAIN = { ms: 5e3, times: 2, hold: NO_ANSWER_HOLD };
 var AGAIN_MS = 4e3;
 var KEPT_FILE_GRACE_MS = 1500;
 async function keptFileHash(bytes) {
@@ -8802,12 +8813,17 @@ function createItemStore(opts = {}) {
     refused.clear();
   });
   const again = /* @__PURE__ */ new Map();
+  const notFound = createNoAnswer(now, ITEM_ASK_AGAIN.hold);
   const askAgain = (coordinate) => {
     const n = (again.get(coordinate) ?? 0) + 1;
     if (n > ITEM_ASK_AGAIN.times) return;
     again.set(coordinate, n);
     setTimeout(() => {
       if (settled.get(coordinate) || !showsItems()) return;
+      if (notFound.has(coordinate) && !notFound.asking(coordinate)) {
+        described.delete(coordinate);
+        notFound.ask(coordinate);
+      }
       void self.describe(coordinate).then((found) => found && changed(coordinate));
     }, ITEM_ASK_AGAIN.ms * n);
   };
@@ -8817,6 +8833,10 @@ function createItemStore(opts = {}) {
       const coordinate = itemCoordinate2(coordinateIn);
       if (!coordinate) return Promise.resolve(null);
       if (isTryingItem(coordinate)) return Promise.resolve(tried.get(coordinate) ?? null);
+      if (notFound.due(coordinate)) {
+        described.delete(coordinate);
+        notFound.ask(coordinate);
+      }
       let found = described.get(coordinate);
       if (!found) {
         const [, maker, ...rest] = coordinate.split(":");
@@ -8856,9 +8876,12 @@ function createItemStore(opts = {}) {
         })().then((item) => {
           if (!settled.has(coordinate)) settled.set(coordinate, item);
           if (!item) {
-            described.delete(coordinate);
+            notFound.noAnswer(coordinate);
             askAgain(coordinate);
-          } else again.delete(coordinate);
+          } else {
+            again.delete(coordinate);
+            notFound.forget(coordinate);
+          }
           return item;
         });
         described.set(coordinate, found);
@@ -8874,6 +8897,16 @@ function createItemStore(opts = {}) {
       return isTryingItem(coordinate) ? null : newest.get(coordinate) ?? null;
     },
     trying: () => [...tried.values()],
+    lookAgain(coordinates) {
+      for (const c of coordinates) {
+        const coordinate = itemCoordinate2(c);
+        if (!coordinate || !notFound.has(coordinate) || notFound.asking(coordinate)) continue;
+        if (!settled.get(coordinate)) described.delete(coordinate);
+        notFound.forget(coordinate);
+        again.delete(coordinate);
+        void self.describe(coordinate).then((found) => found && changed(coordinate));
+      }
+    },
     onChange(fn) {
       changes.add(fn);
       return () => void changes.delete(fn);
@@ -10157,10 +10190,11 @@ function createPlay(o) {
       else {
         if (shot) pending.add(`${from}:${shot.id}`);
         const born = clock;
-        void o.items.describe(person.holding).then((found) => {
+        const holdingNow = person.holding;
+        queueMicrotask(() => void o.items.describe(holdingNow).then((found) => {
           if (shot) pending.delete(`${from}:${shot.id}`);
           if (found && (shot ? clock - born < 2 : clock - born < 0.3)) does(found);
-        });
+        }));
       }
     },
     left(pubkey) {
@@ -12617,7 +12651,7 @@ function addMessagingControls(controls, opts) {
   const say = (text) => controls.say(text);
   const open = (pubkey) => {
     withWhom = pubkey;
-    void profiles.fetch([pubkey]);
+    void profiles.fetch([pubkey], { fresh: true });
     controls.letters.attach({
       with: () => nameOf(pubkey),
       lines: () => m.thread(pubkey).map((x) => ({ key: x.id, mine: x.from !== pubkey, who: nameOf(x.from), text: x.text, at: x.at })),
@@ -18266,6 +18300,20 @@ function addBagControls(controls, opts) {
   let asking = "";
   let taking = "";
   const say = (text) => controls.say(text);
+  const wanted = /* @__PURE__ */ new Set();
+  let wantQueued = false;
+  const want = (item) => {
+    if (items.known(item)) return;
+    wanted.add(item);
+    if (wantQueued) return;
+    wantQueued = true;
+    queueMicrotask(() => {
+      wantQueued = false;
+      const now = [...wanted];
+      wanted.clear();
+      for (const thing of now) void items.describe(thing).then((found) => found && soon2());
+    });
+  };
   const previews = opts.previews ? keptStills(opts.previews, { ...opts.keep !== void 0 ? { keep: opts.keep } : {}, ...items.thumb ? { thumb: (item) => items.thumb(item) } : {}, ...items.elsewhere ? { refused: (item) => items.elsewhere({ model: item.model, script: null }) } : {} }) : null;
   const still = (item) => () => {
     const described = items.known(item);
@@ -18483,7 +18531,7 @@ function addBagControls(controls, opts) {
       controls.add(...actions.map((a) => ({ section: "bag", ...a })));
     };
     for (const item of pinned ?? []) {
-      if (!items.known(item)) void items.describe(item).then((found) => found && soon2());
+      want(item);
       add({
         id: `bag-kept-${item.split(":")[1].slice(0, 8)}-${item.split(":")[2]}`.slice(0, 60),
         kept: true,
@@ -18553,7 +18601,7 @@ function addBagControls(controls, opts) {
       );
     };
     const offerTiles = (offered) => {
-      for (const item of offered) if (!items.known(item)) void items.describe(item).then((found) => found && soon2());
+      for (const item of offered) want(item);
       add(
         ...offered.map(
           (item) => ({
@@ -18772,7 +18820,7 @@ function addBagControls(controls, opts) {
     if (holding && holding !== chosen) add(away());
     if (worn && worn !== chosen) add(takeOff());
     const listed = has.slice(0, pages * PAGE2);
-    for (const item of listed) if (!items.known(item)) void items.describe(item).then((found) => found && soon2());
+    for (const item of listed) want(item);
     add(
       ...listed.map(
         (item) => ({
@@ -18804,7 +18852,7 @@ function addBagControls(controls, opts) {
       });
     }
     housekeeping();
-    add({ id: "bag-look", icon: "turn", label: "Look again", short: "Look", act: () => void bag.load(true).then(refresh) });
+    add({ id: "bag-look", icon: "turn", label: "Look again", short: "Look", act: () => (items.lookAgain?.(listed.filter((item) => !items.known(item))), void bag.load(true).then(refresh)) });
     if (bag.canChange()) add({ id: "bag-add", icon: "save", label: () => opts.presenting?.() && opts.keyboard?.() ? "Put in an item by its address" : "Put in the item I copied", short: "Add", act: () => void fromCopy() });
   };
   let drawing = false;
@@ -18910,7 +18958,7 @@ function addBagControls(controls, opts) {
       const out = [];
       for (const item of bag.items() ?? []) {
         if (!items.known(item)) {
-          void items.describe(item);
+          want(item);
           continue;
         }
         if (isHat(item) && allowedHere(item)) out.push({ item, title: titleOf(item), ...priced(item) });
@@ -18924,7 +18972,7 @@ function addBagControls(controls, opts) {
       for (const item of offered) {
         if (mine.has(item) || out.some((o) => o.item === item)) continue;
         if (!items.known(item)) {
-          void items.describe(item);
+          want(item);
           continue;
         }
         if (isHat(item) && allowedHere(item)) out.push({ item, title: titleOf(item), ...priced(item) });

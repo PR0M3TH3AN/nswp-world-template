@@ -160,8 +160,8 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-7W3E452U.js";
-import "./shared-O2CEWHSU.js";
+} from "./shared-TIW7FCUB.js";
+import "./shared-H37QCVMJ.js";
 import {
   addDoorControls,
   vouchedWords
@@ -176,7 +176,7 @@ import {
   relayBackup,
   relaysWell,
   sendWell
-} from "./shared-IDHRIH3X.js";
+} from "./shared-FWDTZDOX.js";
 import {
   CUES,
   addSoundControls,
