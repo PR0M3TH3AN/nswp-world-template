@@ -164,8 +164,8 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-O5IMJNHV.js";
-import "./shared-H33UHXPA.js";
+} from "./shared-DA47WJWK.js";
+import "./shared-SM54PXLZ.js";
 import {
   addDoorControls,
   vouchedWords
@@ -186,13 +186,13 @@ import {
   addSoundControls,
   createSounds,
   saveFile
-} from "./shared-4ZCGDOUO.js";
-import "./shared-YUSR2N6F.js";
+} from "./shared-3PI6DPEU.js";
+import "./shared-GKAZRQTG.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
   resumeFullscreen
-} from "./shared-ZK4KAMSQ.js";
+} from "./shared-7OVE4TOR.js";
 import {
   CROUCH_DROP,
   CROUCH_EASE_S,
@@ -232,7 +232,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-LVAGYL5L.js";
+} from "./shared-XFVOFOMG.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -248,7 +248,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-OMP24TYI.js";
+} from "./shared-LFNJTOEK.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -263,7 +263,7 @@ import {
   reportSettings,
   startingForm,
   usedForm
-} from "./shared-4MHGS642.js";
+} from "./shared-LIRQJUZY.js";
 import {
   browserVoice,
   computerVoice,
