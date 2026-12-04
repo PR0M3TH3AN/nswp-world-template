@@ -120,6 +120,11 @@ owner's key they are how other places refer to this world.
 - **After it is signed:** changing either makes a different world, and every
   portal and saved place that pointed at the old one stops finding it. Change
   them only when the owner asks for exactly that.
+- **`url` is a whole site of the owner's own,** chosen with its host before
+  anything is signed (a free subdomain will do): never a path under a shared
+  address, where the world can't be verified, and never a made-up name
+  (`.example`, `.test`), which `npm run check` says can't be put online. Until
+  the owner has one, leave the placeholder.
 
 ## How to work
 
