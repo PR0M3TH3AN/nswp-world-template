@@ -5,3 +5,4 @@ dist/
 *.key
 look*.png
 try/
+*.log
