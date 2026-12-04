@@ -51,9 +51,9 @@ disagree, the documents are right and this file has a bug.
    credential prompt inside a 3D scene can't be told apart from phishing.
    A visitor who signs in here, from the row under You in the menu, gets a
    **pass** from their own signer (NSWP-10), and the plumbing already hands
-   it to the room, where others see their name. If the scene wants the name, `arrival.identity()`
-   from `nswp-sdk` gives `{ pubkey, name }` once checked, or `undefined` for a
-   guest. Show it; gate nothing on it; never store the pass or send it
+   it to the room, where others see their name. If the scene wants the name, `hereAs()`
+   from `nswp-sdk/three` gives `{ pubkey, name }` while their own signer says
+   so, or `undefined` for a guest: the same one gate the room asks. Show it; gate nothing on it; never store the pass or send it
    anywhere. It is proof that this person came here, and it isn't the world's
    to keep.
 3. **No code from other sites.** No `<script src="https://…">`, no importing
