@@ -4,7 +4,7 @@ import {
 } from "./shared-FWDTZDOX.js";
 import {
   resumeFullscreen
-} from "./shared-BTGK6SC7.js";
+} from "./shared-SB4W43IJ.js";
 import {
   arriveAs,
   arriveWith,
@@ -12,7 +12,7 @@ import {
   currentForm,
   currentSettings,
   reportSettings
-} from "./shared-EVOC7FRT.js";
+} from "./shared-UUFJ6IV2.js";
 
 // packages/sdk/src/index.ts
 import {
