@@ -4,16 +4,16 @@ import {
   devicesOut,
   fetchAtByHash,
   fetchByHashSaying,
-  filesAnywhere,
-  keptElsewhere,
+  fileFaultLine,
   leavingOnPurpose,
   namedHere,
   onFileHostsChange,
+  ownHostsOnly,
   portal,
   room,
-  setFilesAnywhere,
+  setOwnHostsOnly,
   sha256
-} from "./shared-7K4LNGVM.js";
+} from "./shared-4HRFPEB7.js";
 import {
   OFFER_ICONS,
   addDoorControls,
@@ -58,7 +58,7 @@ import {
   MARK,
   SHEET_LOOK,
   paintMark
-} from "./shared-DPGVKJGP.js";
+} from "./shared-WU5UQRH7.js";
 import {
   fullscreenAction,
   holdFullscreen
@@ -76,7 +76,7 @@ import {
   setAimScale,
   showsModels,
   watchFov
-} from "./shared-63HBPZGE.js";
+} from "./shared-LVVS4PIQ.js";
 import {
   FEED_LIMITS,
   addViewCover,
@@ -84,6 +84,7 @@ import {
   keepAboveBars,
   loadPicture,
   loadPictureDots,
+  mayFetchUnasked,
   onChatChange,
   onPicturesChange,
   plainPress,
@@ -93,7 +94,7 @@ import {
   showsPictures,
   viewCovers,
   wrapWords
-} from "./shared-KLC7V2ST.js";
+} from "./shared-UEU3QMWH.js";
 import {
   arrivedSettings,
   askClientForSignIn,
@@ -8751,6 +8752,14 @@ function createItemStore(opts = {}) {
   const viewer = opts.viewer ?? (() => arrival.identity()?.pubkey ?? null);
   const hosts2 = { ...opts.relays ? { relays: opts.relays } : {}, query, now };
   const refused = /* @__PURE__ */ new Set();
+  const faults = /* @__PURE__ */ new Map();
+  const askedBy = /* @__PURE__ */ new Map();
+  const askedFor = (sha, coordinate) => {
+    if (!coordinate) return;
+    let by = askedBy.get(sha);
+    if (!by) askedBy.set(sha, by = /* @__PURE__ */ new Set());
+    by.add(coordinate);
+  };
   const described = /* @__PURE__ */ new Map();
   const settled = /* @__PURE__ */ new Map();
   const keep2 = opts.keep === void 0 ? pageItemKeep() : opts.keep;
@@ -8808,15 +8817,21 @@ function createItemStore(opts = {}) {
     clearTimeout(late);
     return bytes && bytes.length <= most && await keptFileHash(bytes) === sha ? bytes : null;
   };
-  const file = (named, most) => {
+  const file = (named, most, coordinate) => {
+    askedFor(named.sha256, coordinate);
     let got = files.get(named.sha256);
     if (!got) {
       const fetchBytes = opts.fetchBytes ? { fetchBytes: opts.fetchBytes } : {};
       const ownAt = ownFiles.get(`${named.sha256} ${named.url}`);
-      const asking = (ownAt ? fetchAtByHash(named.sha256, ownAt, { most, ...fetchBytes }) : fetchByHashSaying(named.sha256, named.url, { most, viewer: viewer(), hosts: hosts2, ...fetchBytes })).then(({ bytes, wrong }) => {
-        if (bytes) refused.delete(named.sha256);
-        else if (keptElsewhere(named.url)) refused.add(named.sha256);
-        else if (!wrong) forgetSoon(files, named.sha256, asking);
+      const asking = (ownAt ? fetchAtByHash(named.sha256, ownAt, { most, ...fetchBytes }) : fetchByHashSaying(named.sha256, named.url, { most, viewer: viewer(), hosts: hosts2, ...fetchBytes })).then(({ bytes, wrong, fault }) => {
+        if (bytes) {
+          refused.delete(named.sha256);
+          faults.delete(named.sha256);
+        } else {
+          if (fault) faults.set(named.sha256, fault);
+          if (fault?.cause === "elsewhere") refused.add(named.sha256);
+          else if (!wrong) forgetSoon(files, named.sha256, asking);
+        }
         return bytes;
       }).catch(() => (forgetSoon(files, named.sha256, asking), null));
       got = asking;
@@ -8825,11 +8840,15 @@ function createItemStore(opts = {}) {
     return got;
   };
   onFileHostsChange(() => {
+    const tell = /* @__PURE__ */ new Set();
     for (const sha of refused) {
       files.delete(sha);
       models.delete(sha);
+      faults.delete(sha);
+      for (const c of askedBy.get(sha) ?? []) tell.add(c);
     }
     refused.clear();
+    for (const c of tell) changed(c);
   });
   const again = /* @__PURE__ */ new Map();
   const notFound = createNoAnswer(now, ITEM_ASK_AGAIN.hold);
@@ -8932,11 +8951,13 @@ function createItemStore(opts = {}) {
     },
     modelBytes(named) {
       if (!showsItems()) return Promise.resolve(null);
+      askedFor(named.model.sha256, named.id);
       let got = models.get(named.model.sha256);
       if (!got) {
         const sha = named.model.sha256;
+        const coordinate = named.id;
         const asking = keptFile(sha, ITEM_BUDGET.bytes).then(async (kept3) => {
-          const bytes = kept3 ?? await file(named.model, ITEM_BUDGET.bytes);
+          const bytes = kept3 ?? await file(named.model, ITEM_BUDGET.bytes, coordinate);
           const read = bytes ? readGlb(bytes) : null;
           if (!bytes && !refused.has(sha)) forgetSoon(models, sha, asking);
           if (!bytes || !read?.ok) return null;
@@ -8951,15 +8972,16 @@ function createItemStore(opts = {}) {
     },
     async sound(item, name) {
       const named = item.sounds[name];
-      return named && showsItems() ? file(named, ITEM_BUDGET.sound) : null;
+      return named && showsItems() ? file(named, ITEM_BUDGET.sound, item.id) : null;
     },
     async thumb(item) {
-      return item.thumb && showsItems() ? file(item.thumb, ITEM_BUDGET.thumb) : null;
+      return item.thumb && showsItems() ? file(item.thumb, ITEM_BUDGET.thumb, item.id) : null;
     },
     elsewhere: (item) => [item.model, item.script].some((f) => !!f && refused.has(f.sha256)),
+    fault: (item) => [item.model, item.script].map((f) => f ? faults.get(f.sha256) : void 0).find((f) => !!f) ?? null,
     async script(item) {
       if (!item.script || !showsItems()) return null;
-      const bytes = await file(item.script, SCRIPT_LIMITS.bytes);
+      const bytes = await file(item.script, SCRIPT_LIMITS.bytes, item.id);
       try {
         return bytes ? new TextDecoder("utf-8", { fatal: true }).decode(bytes) : null;
       } catch {
@@ -10674,10 +10696,12 @@ function createLookModels(opts = {}) {
   const files = /* @__PURE__ */ new Map();
   const scenes = /* @__PURE__ */ new Map();
   const refusals = /* @__PURE__ */ new Map();
+  const faults = /* @__PURE__ */ new Map();
   onFileHostsChange(() => {
     for (const [sha, why] of refusals)
       if (why === "elsewhere") {
         refusals.delete(sha);
+        faults.delete(sha);
         for (const key of [...files.keys()]) if (key.startsWith(sha)) files.delete(key);
         for (const key of [...scenes.keys()]) if (key.startsWith(sha)) scenes.delete(key);
       }
@@ -10690,15 +10714,17 @@ function createLookModels(opts = {}) {
     const key = keyOf(model, budget);
     let got = files.get(key);
     if (!got) {
-      const asking = fetchByHashSaying(model.sha256, model.url, { most: budget.bytes, viewer: viewer(), hosts: hosts2, ...opts.fetchBytes ? { fetchBytes: opts.fetchBytes } : {} }).then(({ bytes: b, wrong }) => {
+      const asking = fetchByHashSaying(model.sha256, model.url, { most: budget.bytes, viewer: viewer(), hosts: hosts2, ...opts.fetchBytes ? { fetchBytes: opts.fetchBytes } : {} }).then(({ bytes: b, wrong, fault }) => {
         if (!b) {
-          if (keptElsewhere(model.url)) refusals.set(model.sha256, "elsewhere");
+          if (fault) faults.set(model.sha256, fault);
+          if (fault?.cause === "elsewhere") refusals.set(model.sha256, "elsewhere");
           else {
-            refusals.set(model.sha256, wrong ? "refused" : "missing");
+            refusals.set(model.sha256, wrong ? "refused" : fault?.cause === "not-own" ? "not-own" : "missing");
             if (!wrong) forgetSoon(files, key, asking);
           }
           return null;
         }
+        faults.delete(model.sha256);
         const read = readGlb3(b, budget);
         if (!read.ok) {
           refusals.set(model.sha256, "refused");
@@ -10775,7 +10801,8 @@ function createLookModels(opts = {}) {
       holder.userData.lookHeight = model.height;
       return holder;
     },
-    why: (model) => refusals.get(model.sha256) ?? null
+    why: (model) => refusals.get(model.sha256) ?? null,
+    fault: (model) => faults.get(model.sha256) ?? null
   };
 }
 async function ownLookNote(opts = {}) {
@@ -11091,6 +11118,17 @@ function createPresence(d) {
     heldInPalm(thing, palm, handGrip, how.carry === "aimed" ? { along: points } : { facing: points });
     return true;
   };
+  const redrawMine = async (item) => {
+    const described = d.items?.known(item);
+    if (!described || !d.items) return;
+    const model = await d.items.model(described, mineTints);
+    if (mine !== item) return;
+    mineModel?.removeFromParent();
+    mineModel = model;
+    mineSha = described.model.sha256;
+    placeMine();
+    await play?.held(described, model);
+  };
   const placeMine = (dt = 0) => {
     const now = hand();
     sway(dt, now >= 0);
@@ -11275,6 +11313,13 @@ function createPresence(d) {
   };
   d.paid?.onChange(() => {
     for (const a of avatars.values()) regatePaid(a);
+  });
+  d.items?.onChange?.((coordinate) => {
+    for (const a of avatars.values()) {
+      if (a.heldItem === coordinate) void showHeld(a, coordinate);
+      if (a.wornSaid?.item === coordinate) void showWorn(a, a.wornSaid);
+    }
+    if (mine === coordinate) void redrawMine(coordinate);
   });
   const dress = (a, look) => {
     const was = a.figure;
@@ -12265,6 +12310,13 @@ function createPresence(d) {
       return simpleKeys.has(pubkey);
     },
     drawsModels: () => drawsModels(),
+    lookFault(pubkey) {
+      const a = avatars.get(pubkey);
+      const m = a?.member.model;
+      if (!a || !m || a.model) return null;
+      const why = whyNot(a);
+      return why === "elsewhere" || why === "not-own" || why === "missing" || why === "refused" ? lookModels.fault(m) : null;
+    },
     lookInfo() {
       return [...avatars.values()].map((a) => {
         const m = a.member.model;
@@ -13089,16 +13141,16 @@ function addRoomControls(controls, presence, opts = {}) {
   if (presence.drawsModels())
     controls.add(modelsSwitch(controls));
   controls.add({
-    id: "files-anywhere",
+    id: "files-own-hosts",
     section: "people",
     icon: "link",
-    on: () => filesAnywhere(),
-    label: () => filesAnywhere() ? "Load people's files from anywhere: on" : "Load people's files from anywhere: off",
+    on: () => ownHostsOnly(),
+    label: () => ownHostsOnly() ? "Only load files from hosts I use: on" : "Only load files from hosts I use: off",
     short: "Files",
     act: () => {
-      setFilesAnywhere(!filesAnywhere());
+      setOwnHostsOnly(!ownHostsOnly());
       controls.say(
-        filesAnywhere() ? "What people carry is fetched from wherever they keep it, in this place. The place that keeps a file learns your address, and when you were near it: anyone can choose that place. It stays off in other places until you turn it on there." : "People's files are fetched only from the file hosts you already use. Anything kept elsewhere is shown as a plain box."
+        ownHostsOnly() ? "Things people carry are fetched only from the file hosts you already use. Anything kept elsewhere is shown as a plain box, and its card says where it is kept." : "Things people carry are fetched from where their makers keep them. Each maker's site learns your address, and when you were near the thing, as visiting their world would."
       );
     }
   });
@@ -13136,7 +13188,9 @@ function addRoomControls(controls, presence, opts = {}) {
             ...who2.recording ? ["Recording what they see"] : [],
             ...who2.sharing ? ["Sharing their screen"] : [],
             ...who2.music ? ["Sharing music"] : [],
-            ...presence.isMuted(who2.pubkey) ? ["You have muted their voice"] : []
+            ...presence.isMuted(who2.pubkey) ? ["You have muted their voice"] : [],
+            // Their own model, drawn as their simple look because its file didn't come: why, the Bag card's words.
+            ...((fault) => fault ? [`Their own model: ${fileFaultLine(fault)}`] : [])(presence.lookFault?.(who2.pubkey) ?? null)
           ]
         };
       }
@@ -14387,12 +14441,13 @@ var matches = async (url, sha, bytes) => {
   return checkPreviewBytes({ url, type: "pano", sha256: sha }, bytes).ok;
 };
 var fetchPicture = (picture, fetchFn) => {
+  if (!mayFetchUnasked(picture.url)) return Promise.resolve(null);
   const sha = picture.sha256.toLowerCase();
   let p = coming.get(sha);
   if (!p) {
     p = (async () => {
       try {
-        const res = await fetchFn(picture.url, { credentials: "omit", referrerPolicy: "no-referrer" });
+        const res = await fetchFn(picture.url, { credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
         if (!res.ok) return null;
         const bytes = new Uint8Array(await res.arrayBuffer());
         if (!await matches(picture.url, sha, bytes)) return null;
@@ -14928,6 +14983,7 @@ function followHall(hall, page) {
     let verified = false;
     try {
       const at = wellKnownUrl(world.url);
+      if (!mayFetchUnasked(at)) throw new Error("not a public site");
       const res = await fetchFn(at, { credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
       if (res.ok) {
         const text = await res.text();
@@ -18647,8 +18703,8 @@ function addBagControls(controls, opts) {
           proven: false,
           sub: isTryingItem3(item.id) ? TRYING_WORDS : `Made by ${item.maker.slice(0, 8)}\u2026`,
           copy: item.id,
-          // Drawn as a plain box because its files are kept somewhere they don't load files from: said, with what to do.
-          text: items.elsewhere?.(item) ? `${item.summary ? `${item.summary} ` : ""}Kept somewhere you don't load files from, so it is shown as a plain box. "Load people's files from anywhere", under People, would fetch it.` : item.summary,
+          // Drawn as a plain box: why, by its cause (file-hosts.ts, `fileFaultLine`), after what its maker says of it.
+          text: ((fault) => fault ? `${item.summary ? `${item.summary} ` : ""}${fileFaultLine(fault)}` : item.summary)(items.fault?.(item) ?? (items.elsewhere?.(item) ? { cause: "elsewhere", host: "" } : null)),
           picture: "",
           color: "",
           now: [],
@@ -18891,6 +18947,20 @@ function addBagControls(controls, opts) {
       if (holding === item) add(away());
       else if (worn === item) add(takeOff());
       else if (bag.canAdd()) add({ id: "bag-take", icon: "save", tone: "primary", label: `Put ${titleOf(item)} in my bag`, act: () => change(item, true) });
+    }
+    const known = chosen ? items.known(chosen) : null;
+    if (known && ownHostsOnly() && items.fault?.(known)?.cause === "elsewhere") {
+      add({
+        id: "bag-files-makers",
+        icon: "check",
+        label: "Load files from where their makers keep them",
+        short: "Load it",
+        act: () => {
+          setOwnHostsOnly(false);
+          say(`Things people carry are fetched from where their makers keep them again. Each maker's site learns your address, and when you were near the thing. "Only load files from hosts I use", under People, turns it back.`);
+          refresh();
+        }
+      });
     }
     cardActs = shown3.slice(firstOfTheirs);
     if (holding && holding !== chosen) add(away());
@@ -21160,7 +21230,8 @@ function wrapText2(text, perLine) {
 }
 async function hangPicture(url, sha2562, picture, maxW, maxH) {
   try {
-    const res = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer" });
+    if (!mayFetchUnasked(url)) return;
+    const res = await fetch(url, { credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
     if (!res.ok || Number(res.headers.get("content-length") ?? "0") > LAYOUT_LIMITS.pictureBytes) return;
     const bytes = new Uint8Array(await res.arrayBuffer());
     if (!checkPictureBytes(sha2562, bytes)) return;

@@ -126,7 +126,7 @@ function leavingOnPurpose() {
 }
 
 // packages/sdk/src/file-hosts.ts
-import { DEFAULT_RELAYS as DEFAULT_RELAYS2, FILE_HOST_LIST_KIND, FILE_HOSTS, fileAt, onFileHost, parseFileHostList } from "@nswp/core";
+import { DEFAULT_RELAYS as DEFAULT_RELAYS2, FILE_HOST_LIST_KIND, FILE_HOSTS, fileAt, hintProblem, isTryingHost, onFileHost, parseFileHostList } from "@nswp/core";
 
 // node_modules/@noble/hashes/_u64.js
 var fromNumH = (n) => n / 2 ** 32 | 0;
@@ -574,45 +574,51 @@ var sha256 = /* @__PURE__ */ createHasher(
 );
 
 // packages/sdk/src/file-hosts.ts
-var ANYWHERE_KEY = "nswp:files-anywhere";
+var OWN_HOSTS_KEY = "nswp:files-own-hosts";
 var watchers = /* @__PURE__ */ new Set();
-var anywhere = null;
+var ownOnly = null;
 var keep = (on) => {
   try {
-    if (on) globalThis.localStorage?.setItem(ANYWHERE_KEY, "on");
-    else globalThis.localStorage?.removeItem(ANYWHERE_KEY);
+    if (on) globalThis.localStorage?.setItem(OWN_HOSTS_KEY, "on");
+    else globalThis.localStorage?.removeItem(OWN_HOSTS_KEY);
   } catch {
   }
 };
-function filesAnywhere() {
-  if (anywhere !== null) return anywhere;
-  const came = arrivedSettings().filesAnywhere;
+function ownHostsOnly() {
+  if (ownOnly !== null) return ownOnly;
+  const came = arrivedSettings().filesOwnHosts;
   let kept = null;
   try {
-    kept = globalThis.localStorage?.getItem(ANYWHERE_KEY) ?? null;
+    kept = globalThis.localStorage?.getItem(OWN_HOSTS_KEY) ?? null;
   } catch {
   }
-  anywhere = came === false ? false : kept === "on";
-  if (came === false) keep(false);
+  ownOnly = came === true || kept === "on";
+  if (came === true) keep(true);
   reportSettings(
-    "files-anywhere",
-    () => filesAnywhere() ? {} : { filesAnywhere: false },
-    (now) => void (now.filesAnywhere === false && anywhere !== false && setFilesAnywhere(false))
+    "files-own-hosts",
+    () => ownHostsOnly() ? { filesOwnHosts: true } : {},
+    (now) => void (now.filesOwnHosts === true && ownOnly !== true && setOwnHostsOnly(true))
   );
-  return anywhere;
+  return ownOnly;
+}
+function setOwnHostsOnly(on) {
+  const was = ownHostsOnly();
+  ownOnly = on;
+  keep(on);
+  if (was !== on) for (const fn of watchers) fn();
+}
+function filesAnywhere() {
+  return !ownHostsOnly();
 }
 function setFilesAnywhere(on) {
-  filesAnywhere();
-  anywhere = on;
-  keep(on);
-  for (const fn of watchers) fn();
+  setOwnHostsOnly(!on);
 }
 function onFileHostsChange(fn) {
   watchers.add(fn);
   return () => void watchers.delete(fn);
 }
 function forgetFileHosts() {
-  anywhere = null;
+  ownOnly = null;
   own = null;
 }
 var own = null;
@@ -637,8 +643,34 @@ function learnFileHosts(pubkey, opts = {}) {
 function fileHosts() {
   return [.../* @__PURE__ */ new Set([...own?.hosts ?? [], ...FILE_HOSTS])];
 }
+var pageHostName = () => {
+  try {
+    return globalThis.location?.hostname ?? "";
+  } catch {
+    return "";
+  }
+};
+var pageOrigin = () => {
+  try {
+    const at = globalThis.location?.origin;
+    return at && at !== "null" ? at : "";
+  } catch {
+    return "";
+  }
+};
+function hintAsked(hint, sha2562, origin = pageOrigin()) {
+  const problem = hintProblem(hint, sha2562);
+  if (!problem) return true;
+  if (problem !== "name" && problem !== "port") return false;
+  try {
+    const u = new URL(hint);
+    return !!origin && u.origin === origin && isTryingHost(u.hostname);
+  } catch {
+    return false;
+  }
+}
 function keptElsewhere(hint) {
-  return !filesAnywhere() && !onFileHost(hint, fileHosts());
+  return ownHostsOnly() && !onFileHost(hint, fileHosts());
 }
 var FETCH_MS = 3e4;
 async function fetchWithin(url, most) {
@@ -653,30 +685,58 @@ async function fetchWithin(url, most) {
     return null;
   }
 }
-function addressesFor(sha2562, hint, hosts = fileHosts(), anywhereOn = filesAnywhere()) {
+function addressesFor(sha2562, hint, hosts = fileHosts(), own2 = ownHostsOnly(), origin = pageOrigin()) {
   const at = hosts.map((host) => fileAt(host, sha2562, hint));
-  const useHint = !!hint && (anywhereOn || onFileHost(hint, hosts));
+  const useHint = !!hint && hintAsked(hint, sha2562, origin) && (!own2 || onFileHost(hint, hosts));
   return [...new Set(useHint ? [hint, ...at] : at)];
 }
+var hostOf = (url) => {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+};
+function fileFaultLine(fault) {
+  const at = fault.host || "where its maker keeps it";
+  switch (fault.cause) {
+    case "elsewhere":
+      return `Kept at ${at}, and you load files only from hosts you use. "Only load files from hosts I use", under People, turned off would fetch it.`;
+    case "not-own":
+      return "Its maker named its file at an address that isn't the file's own, so it isn't fetched from there.";
+    case "missing":
+      return `Its file didn't come from ${at} just now. Its site may be down, or may not let other worlds read it.`;
+    case "wrong":
+      return `The file at ${at} isn't the one its maker signed.`;
+  }
+}
+function faultOf(sha2562, hint, origin) {
+  const host = hostOf(hint);
+  if (hint && !hintAsked(hint, sha2562, origin)) return { cause: "not-own", host };
+  if (keptElsewhere(hint)) return { cause: "elsewhere", host };
+  return { cause: "missing", host };
+}
 async function fetchByHashSaying(sha2562, hint, opts = {}) {
-  if (!/^[0-9a-f]{64}$/.test(sha2562)) return { bytes: null, wrong: false };
+  if (!/^[0-9a-f]{64}$/.test(sha2562)) return { bytes: null, wrong: false, fault: { cause: "not-own", host: hostOf(hint) } };
   const most = opts.most ?? Infinity;
   if (opts.viewer !== void 0) await learnFileHosts(opts.viewer, opts.hosts);
   const get = opts.fetchBytes ?? ((url) => fetchWithin(url, most));
-  let wrong = false;
+  let wrongAt = "";
   for (const url of addressesFor(sha2562, hint)) {
     const bytes = await get(url).catch(() => null);
-    if (bytes && bytes.length <= most && bytesToHex(sha256(bytes)) === sha2562) return { bytes, wrong: false };
-    if (bytes) wrong = true;
+    if (bytes && bytes.length <= most && bytesToHex(sha256(bytes)) === sha2562) return { bytes, wrong: false, fault: null };
+    if (bytes && !wrongAt) wrongAt = url;
   }
-  return { bytes: null, wrong };
+  if (wrongAt) return { bytes: null, wrong: true, fault: { cause: "wrong", host: hostOf(wrongAt) } };
+  return { bytes: null, wrong: false, fault: faultOf(sha2562, hint, pageOrigin()) };
 }
 async function fetchAtByHash(sha2562, url, opts = {}) {
-  if (!/^[0-9a-f]{64}$/.test(sha2562)) return { bytes: null, wrong: false };
+  if (!/^[0-9a-f]{64}$/.test(sha2562)) return { bytes: null, wrong: false, fault: { cause: "not-own", host: "" } };
   const most = opts.most ?? Infinity;
   const bytes = await (opts.fetchBytes ?? ((u) => fetchWithin(u, most)))(url).catch(() => null);
-  if (bytes && bytes.length <= most && bytesToHex(sha256(bytes)) === sha2562) return { bytes, wrong: false };
-  return { bytes: null, wrong: !!bytes };
+  if (bytes && bytes.length <= most && bytesToHex(sha256(bytes)) === sha2562) return { bytes, wrong: false, fault: null };
+  const host = hostOf(url) || pageHostName();
+  return { bytes: null, wrong: !!bytes, fault: { cause: bytes ? "wrong" : "missing", host } };
 }
 async function fetchByHash(sha2562, hint, opts = {}) {
   return (await fetchByHashSaying(sha2562, hint, opts)).bytes;
@@ -4229,14 +4289,18 @@ export {
   leavingOnPurpose,
   bytesToHex,
   sha256,
+  ownHostsOnly,
+  setOwnHostsOnly,
   filesAnywhere,
   setFilesAnywhere,
   onFileHostsChange,
   forgetFileHosts,
   learnFileHosts,
   fileHosts,
+  hintAsked,
   keptElsewhere,
   addressesFor,
+  fileFaultLine,
   fetchByHashSaying,
   fetchAtByHash,
   fetchByHash,

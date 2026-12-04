@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.127.0";
+var KIT_VERSION = "0.128.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -5935,6 +5935,38 @@ function howHeld(item) {
   };
 }
 
+// packages/core/dist/file-hosts.js
+var NOT_PUBLIC = /(^|\.)(local|localhost|internal|test|home\.arpa)$/;
+function publicAddressProblem(url) {
+  if (typeof url !== "string")
+    return "address";
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return "address";
+  }
+  if (u.protocol !== "https:" || u.username || u.password)
+    return "address";
+  const host = u.hostname.toLowerCase();
+  if (host.endsWith(".") || host.startsWith("[") || /^\d+(\.\d+){3}$/.test(host) || !host.includes(".") || NOT_PUBLIC.test(host))
+    return "name";
+  if (u.port !== "")
+    return "port";
+  return null;
+}
+function hintProblem(hint, sha2562) {
+  if (typeof hint !== "string" || /[?#]/.test(hint))
+    return "address";
+  const problem = publicAddressProblem(hint);
+  if (problem === "address")
+    return "address";
+  const last = new URL(hint).pathname.split("/").pop() ?? "";
+  if (!/^[0-9a-f]{64}$/.test(sha2562) || !new RegExp(`^${sha2562}(\\.[a-z0-9]{1,8})?$`, "i").test(last))
+    return "not-hash";
+  return problem;
+}
+
 // packages/core/dist/play.js
 var PLAY_LIMITS = {
   /** The fastest anything may be sent out, in metres a second. */
@@ -6387,6 +6419,12 @@ function servedFresh(cacheControl) {
 var VERSION = "0.1.0";
 
 // packages/cli/src/item-files.ts
+var BOUND_WORDS = {
+  address: "it must be an https address with no query, fragment, user name or password",
+  "not-hash": "its last part must be the file's own hash, with an extension at most, as a file host names it",
+  name: "it isn't on a public name (no IP address, localhost, name of one word, .local, .test or .internal name, or a name ending in a dot)",
+  port: "it names a port, and worlds ask only the default one"
+};
 var MOST = 4e6;
 function filesOfNote(event) {
   const out = [];
@@ -6416,6 +6454,11 @@ async function checkItemFiles(dir, get = getOnline) {
     }
     if (event?.kind !== ITEM_KIND || !verifyEvent(event)) continue;
     for (const file of filesOfNote(event)) {
+      const bound = hintProblem(file.url, file.sha256);
+      if (bound) {
+        checks.push({ note: `signed/items/${f}`, ...file, status: null, open: false, matches: null, bound, ok: false });
+        continue;
+      }
       let status = null;
       let open = false;
       let matches = null;
@@ -6429,12 +6472,13 @@ async function checkItemFiles(dir, get = getOnline) {
         }
       } catch {
       }
-      checks.push({ note: `signed/items/${f}`, ...file, status, open, matches, ok: status === 200 && open && matches === true });
+      checks.push({ note: `signed/items/${f}`, ...file, status, open, matches, bound: null, ok: status === 200 && open && matches === true });
     }
   }
   return checks;
 }
 function fileLine(c) {
+  if (c.bound) return `${c.note}, ${c.label}: ${c.url} isn't asked by worlds: ${BOUND_WORDS[c.bound]}. Worlds fetch it only from file hosts, by its hash.`;
   const what = c.status === null ? "doesn't answer" : c.status !== 200 ? `answers HTTP ${c.status}` : [c.open ? "sent open" : "sent without Access-Control-Allow-Origin: *", c.matches ? "its hash matches" : "its bytes aren't the file its note signed"].join(", ");
   return `${c.note}, ${c.label}: ${c.url} ${what}`;
 }
@@ -6764,7 +6808,7 @@ function makeItem(path) {
   else process.stdout.write(text);
   const say = outPath ? console.log : console.error;
   say(`${OK} ${title}: ${measured.size.join(" \xD7 ")} m, ${measured.count.triangles} triangles, ${measured.count.meshes} meshes, ${measured.count.materials} materials${measured.count.animations.length ? `, animations: ${measured.count.animations.join(", ")}` : ""}${measured.tints.length ? `, colours a holder may choose: ${measured.tints.map((t) => t.slot).join(", ")}` : ""}`);
-  say(`  Its file must be served at ${input.model.url}${files ? ` (copied to ${files}/${hash}.glb)` : ""}, with Access-Control-Allow-Origin: * so that any world can fetch it.`);
+  say(`  Its file must be served at ${input.model.url}${files ? ` (copied to ${files}/${hash}.glb)` : ""}, with Access-Control-Allow-Origin: *. Every world that allows the item fetches it from there.`);
   say(`  Then: nswp validate ${outPath ?? "<this description>"} --model ${path}, nswp sign-item ${outPath ?? "<this description>"} --key-file <your key>, and nswp publish. Edit the description first if it sits, is worn or does something.`);
   say(`  In a world made from the template, nswp is node vendor/nswp/nswp-cli.js, and its own way is: npm run try-item -- ${outPath ?? "<this description>"}, then npm run sign-item -- ${outPath ?? "<this description>"}.`);
   const guessed = heldGuessed(parseItem({ ...buildItem({ ...input, now: 0, maker: "0".repeat(64) }), pubkey: "0".repeat(64), id: "0".repeat(64), sig: "0".repeat(128) }));

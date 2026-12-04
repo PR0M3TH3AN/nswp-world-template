@@ -1,7 +1,7 @@
 import {
   DEFAULT_THEME,
   rgb
-} from "./shared-KLC7V2ST.js";
+} from "./shared-UEU3QMWH.js";
 
 // packages/sdk/src/ui/icons.ts
 var ICONS = {
