@@ -362,9 +362,19 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   per world, in `sounds/`. To give the world
   its own, put files in `sounds/` and name them under `"sounds"` in
   `world.json` (see `sounds/README.md`). From a scene, `ctx.sounds.play(cue)`
-  plays one of the cues. Don't play sound any other way: no `<audio>` tags or
-  audio contexts of your own, nothing from another site, nothing before the
-  visitor's first touch, and nothing that goes round their volumes.
+  plays one of the cues. Sound of the world's own (a choir, an organ, a
+  machine) is made in `ctx.audio.context` and connected to `ctx.audio.music`
+  or `ctx.audio.effects`, never to the context's destination: so it is at the
+  visitor's own volume and in the room's echo. Don't play sound any other way:
+  no `<audio>` tags or audio contexts of your own, nothing from another site,
+  nothing before the visitor's first touch, and nothing that goes round their
+  volumes.
+- **The room's echo.** `"acoustics": { "reverb": { "decay": 4.5 } }` in
+  `world.json` makes the place sound like a room of that size (see
+  `sounds/README.md`); `ctx.acoustics(…)` changes it as the visitor moves
+  through it. "Room echo" is the visitor's to turn off. For a moment of the
+  world's own, `ctx.holdMusicBack(reason)` steps the place's music back and
+  returns how to bring it up.
 - **Music between visitors.** A visitor can share the music they are playing
   with people near them, and others hear it only if they turned that on. It
   fades with distance. To have none of it in your world, set

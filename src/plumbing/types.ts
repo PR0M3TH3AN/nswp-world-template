@@ -43,6 +43,13 @@ export interface WorldConfig {
    */
   sharedMusic?: boolean;
   /**
+   * What this place sounds like as a room: its echo, `{ "reverb": { "decay": 4.5, "wet": 0.35 } }` for a stone hall
+   * (decay in seconds, 0.1 to 8, the one number needed; wet 0 to 1; predelay; tone; way "room" or "network"). Its
+   * cues, its music and the voices of the people in it are heard with it; the visitor's own music and the menu's
+   * sounds stay dry, and the visitor may turn it off ("Room echo"). Left out, a dry room.
+   */
+  acoustics?: unknown;
+  /**
    * Whether this world's page may run WebAssembly, for an engine shipped as WebAssembly (Godot, a voice or a physics
    * engine). The site's own setting, read by the build into the page's rules (`'wasm-unsafe-eval'`), and not part of
    * the signed announcement. Off unless true.
@@ -97,6 +104,23 @@ export interface SceneContext {
    * nothing if the visitor has effects off.
    */
   sounds: Sounds;
+  /**
+   * Change what the place sounds like as a room as the visitor goes from one part to another: a nave's long echo, a
+   * crypt's short one, none outside. `acoustics` as world.json says it, or null for a dry room.
+   */
+  acoustics(acoustics: unknown): void;
+  /**
+   * Where this world's own sound goes in, to be heard as the place's: `music` at the visitor's music volume (a choir,
+   * an organ), `effects` at their effects volume (a machine, a bell). Make nodes in `context` and connect them here:
+   * they ring with the room's echo, pass the one limiter, and go quiet at "All sound off". Never connect to the
+   * context's own destination: nothing of the visitor's would rule it.
+   */
+  audio: { context: BaseAudioContext; music: AudioNode; effects: AudioNode };
+  /**
+   * Step the place's music back to a tenth for a moment of this world's own (a performance, a speech), and have it
+   * back by calling what this returns. Counted with every other reason: the music comes up only when all let go.
+   */
+  holdMusicBack(reason: string): () => void;
   /** How the visitor arrived, or null if they came by an ordinary link. */
   arrival: Arrival | null;
   /**
