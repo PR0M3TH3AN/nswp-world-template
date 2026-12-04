@@ -15,10 +15,10 @@
  * and gaze-and-pinch all produce, so nothing here is specific to one headset.
  */
 import * as THREE from "three";
-import { cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN } from "@nswp/core";
+import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { createPortalGate, PORTAL_HEIGHT, PORTAL_WIDTH, type PortalGate } from "nswp-sdk/home";
-import { createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, DOOR_REACH, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
+import { createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -667,20 +667,22 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const anyGateFor = (object: THREE.Object3D | undefined) => gates.find((g) => g.target === object) ?? null;
   const gateAt = new THREE.Vector3();
   const eyesAt = new THREE.Vector3();
-  /** How far the visitor is from a door, over the floor. */
+  /** How far the visitor is from a door, over the floor (the kit's `floorFar`, as every page measures it). */
   const gateFar = (gate: PortalGate) => {
     camera.getWorldPosition(eyesAt);
     gate.group.getWorldPosition(gateAt);
-    return Math.hypot(gateAt.x - eyesAt.x, gateAt.z - eyesAt.z);
+    return floorFar(eyesAt, gateAt);
   };
+  /** A door as the kit's press rule names it (`pressOf`): its number here, and how far it is over the floor. */
+  const doorHit = (gate: PortalGate | null): PressHit["door"] | undefined => (gate ? { door: gates.indexOf(gate), far: gateFar(gate) } : undefined);
   /**
    * Which door a pointed-at thing is, if it is near enough to choose from where they stand: within ten feet (the
-   * kit's DOOR_REACH). A door across the place is not lit and can't be gone through by a press, so nobody leaves by
-   * a stray click on one. Walking into a doorway goes through whatever this says.
+   * kit's `doorLit`, `PRESS.doorReach`). A door across the place is not lit and can't be gone through by a press, so
+   * nobody leaves by a stray click on one. Walking into a doorway goes through whatever this says.
    */
   const gateFor = (object: THREE.Object3D | undefined) => {
     const gate = anyGateFor(object);
-    return gate && gateFar(gate) <= DOOR_REACH ? gate : null;
+    return gate && doorLit(gateFar(gate)) ? gate : null;
   };
   // ------------------------------------------------------------- moving
   // Where the visitor may stand is the scene's to say (walls, edges). Movement
@@ -799,18 +801,17 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const gameControls = () => !!fps?.enabled && !renderer.xr.isPresenting;
   /** Which of the two ways the visitor is moving now, on the device they are using: it goes with them through a door. */
   movingNow = () => ((renderer.xr.isPresenting ? input?.intense : fps?.enabled) ? "intense" : "casual");
-  /** Use what the middle of the view points at: a panel, or a door. */
+  /** Use what the middle of the view points at (F, or a click moving the intense way): a panel, or someone. */
   const use = () => {
     pointer.set(0, 0);
     raycaster.setFromCamera(pointer, camera);
     const onPanel = panels?.pick(raycaster);
-    if (onPanel) return void panels!.press(onPanel);
-    // With something in hand that does something, a tap is its first press, sent where they tapped. A press held
-    // is still how they walk, choose someone or go through a door.
-    if (itemControls?.tap(raycaster.ray, performance.now() - downAt, "mouse")) return;
-    // Someone's picture, over their head: pressing it chooses them.
-    if (roomPresence?.pressAt(raycaster)) return;
-    // Moving the intense way, a door is gone through by walking into it and no other way.
+    // The kit's one rule (`pressOf`): a panel, then someone's picture over their head, and nothing else. Moving the
+    // intense way, a door is gone through by walking into it and no other way, and the held thing fires from the
+    // mouse button itself (the kit's item controls), never from "use".
+    const press = pressOf("use", { ...(onPanel ? { panel: true } : {}), ...(roomPresence?.personAt(raycaster) ? { person: true } : {}) });
+    if (press.does === "panel") return void panels!.press(onPanel!);
+    if (press.does === "person") roomPresence?.pressAt(raycaster);
   };
   fps = createFps({ mayAsk: () => !above.has, dom: renderer.domElement, camera, rig, controls, hud, canStand, presenting: () => renderer.xr.isPresenting, onUse: use, onBlocked: () => sounds.bump(), arrived: context?.moving === "intense" && !context.immersive });
   hooks.fps = fps;
@@ -849,7 +850,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const farFromThing = (thing: THREE.Object3D) => {
     thing.getWorldPosition(meantThingAt);
     camera.getWorldPosition(headAt);
-    return Math.hypot(meantThingAt.x - headAt.x, meantThingAt.z - headAt.z);
+    return floorFar(headAt, meantThingAt);
   };
   /** A click or a tap on a thing: its meaning, at once where it reaches (fire reaches anywhere), else walked to first. */
   const meanThere = (m: { meaning: Meaning; thing: THREE.Object3D }) => {
@@ -876,31 +877,47 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     meaningAfterWalk = null;
     setPointer(e);
     raycaster.setFromCamera(pointer, camera);
-    // A panel is in front of whatever is behind it.
+    // What the press does is the kit's one rule (`pressOf`, @nswp/core): the same order in every world and engine.
     const onPanel = panels?.pick(raycaster);
-    if (onPanel) return void panels!.press(onPanel);
+    const meant = onPanel ? null : meantAt();
+    const way: PressWay = e.pointerType === "touch" ? "touch" : "click";
+    const heldMs = performance.now() - downAt;
+    const door = doorHit(anyGateFor(raycaster.intersectObjects(targets(), false)[0]?.object));
+    const hit: PressHit = {
+      ...(onPanel ? { panel: true } : {}),
+      ...(meant ? { meant: { meaning: meant.meaning, far: farFromThing(meant.thing) } } : {}),
+      ...(roomPresence?.play?.does?.use ? { item: { heldMs } } : {}),
+      ...(roomPresence?.personAt(raycaster) ? { person: true } : {}),
+      ...(door ? { door } : {}),
+      floor: true,
+    };
+    let press = pressOf(way, hit);
+    // A panel is in front of whatever is behind it.
+    if (press.does === "panel") return void panels!.press(onPanel!);
     // A thing the scene said a meaning of: a click or a tap means it (take it, press it, fire at it), on that thing.
-    const meant = meantAt();
-    if (meant) return meanThere(meant);
+    if (press.does === "mean") return meanThere(meant!);
     // A tile tapped with a finger, which has nothing to hover with: it says what it means until the next press, as
     // it would while a mouse rested on it. It is pointed at, not pressed, so nobody walks.
     const tapped = e.pointerType === "touch" ? offerAt() : null;
     if (tapped) return void (tappedTile = tapped);
     // With something in hand that does something, a quick click at a desk is its first press, sent where they
     // clicked; a press held is still how they walk. On a touch screen a tap is a walk: the presses are under the thumb.
-    if (itemControls?.tap(raycaster.ray, performance.now() - downAt, e.pointerType)) return;
-    if (roomPresence?.pressAt(raycaster)) return;
-    const any = anyGateFor(raycaster.intersectObjects(targets(), false)[0]?.object);
-    if (any && gateFar(any) <= DOOR_REACH) void go(any);
-    else if (any) {
-      // A door too far off to choose: a press on it is a few steps towards it, like a press on the floor in front of it.
-      any.group.getWorldPosition(gateAt);
-      camera.getWorldPosition(headAt);
-      stroll.to(...reachOf(headAt.x, headAt.z, gateAt.x, gateAt.z));
-    } else {
-      const spot = floorUnder();
-      if (spot) stepTo(spot);
+    if (press.does === "item") {
+      if (itemControls?.tap(raycaster.ray, heldMs, e.pointerType)) return;
+      // The thing in hand didn't take it after all: the press is what it would be with nothing in hand.
+      const { item: _notTaken, ...rest } = hit;
+      press = pressOf(way, rest);
     }
+    if (press.does === "person") return void roomPresence?.pressAt(raycaster);
+    if (press.does === "door") return void go(gates[press.door]!);
+    if (press.does === "towards-door") {
+      // A door too far off to choose: a press on it is a few steps towards it, like a press on the floor in front of it.
+      gates[press.door]!.group.getWorldPosition(gateAt);
+      camera.getWorldPosition(headAt);
+      return void stroll.to(...reachOf(headAt.x, headAt.z, gateAt.x, gateAt.z));
+    }
+    const spot = floorUnder();
+    if (spot) stepTo(spot);
   });
   renderer.domElement.addEventListener("pointerleave", () => pointer.set(2, 2));
   addEventListener("pointermove", (e) => {
@@ -931,11 +948,17 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
 
   // In VR: a `select` from any input source, aimed at a portal.
   const rotation = new THREE.Matrix4();
-  const aimFrom = (source: THREE.Object3D): PortalGate | null => {
+  /** Point the ray where this hand points, and say which door it meets first, whatever its distance (`pressOf` decides). */
+  const aimAnyFrom = (source: THREE.Object3D): PortalGate | null => {
     rotation.identity().extractRotation(source.matrixWorld);
     raycaster.ray.origin.setFromMatrixPosition(source.matrixWorld);
     raycaster.ray.direction.set(0, 0, -1).applyMatrix4(rotation);
-    return gateFor(raycaster.intersectObjects(targets(), false)[0]?.object);
+    return anyGateFor(raycaster.intersectObjects(targets(), false)[0]?.object);
+  };
+  /** Point the ray where this hand points, and say which door it meets near enough to choose. */
+  const aimFrom = (source: THREE.Object3D): PortalGate | null => {
+    const gate = aimAnyFrom(source);
+    return gate && doorLit(gateFar(gate)) ? gate : null;
   };
   const controllers: THREE.Group[] = [];
   for (let i = 0; i < 2; i++) {
@@ -949,20 +972,40 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     c.addEventListener("select", () => {
       if (input?.claimed(i)) return; // that pinch picked something up; it wasn't a press
       state.lastSelect = i;
-      const gate = aimFrom(c); // leaves the ray pointing where this hand points
+      const door = doorHit(aimAnyFrom(c)); // leaves the ray pointing where this hand points
       // While the keyboard is up it is in front of everything, the console's own button included.
       const key = panels?.keyboard.pick(raycaster) ?? null;
       const button = key ? null : xrConsole.pick(raycaster);
       const onPanel = key ?? (button ? null : (panels?.pick(raycaster) ?? null));
-      // The hand that holds something that does something: its trigger is the item's, on anything but the console.
-      if (!button && !key && !onPanel && itemControls?.trigger(i)) return void input?.pulse(i, 0.4, 25);
-      const person = button || onPanel ? null : (roomPresence?.personAt(raycaster) ?? null);
-      if (button || gate || onPanel || person) input?.pulse(i, 0.5, 30);
-      if (button) xrConsole.press(button);
-      else if (onPanel) panels!.press(onPanel);
-      else if (person) roomPresence?.pressAt(raycaster);
-      else if (gate) void go(gate);
-      else {
+      // The same rule as a click (`pressOf`): the console and the keyboard are a panel, and the hand that holds
+      // something that does something has its trigger taken by it, on anything but a panel.
+      const hit: PressHit = {
+        ...(button || key || onPanel ? { panel: true } : {}),
+        ...(roomPresence?.play?.does?.use ? { item: { hand: i === roomPresence.holdingHand } } : {}),
+        ...(roomPresence?.personAt(raycaster) ? { person: true } : {}),
+        ...(door ? { door } : {}),
+        floor: true,
+      };
+      let press = pressOf("trigger", hit);
+      if (press.does === "item") {
+        if (itemControls?.trigger(i)) return void input?.pulse(i, 0.4, 25);
+        const { item: _notTaken, ...rest } = hit;
+        press = pressOf("trigger", rest);
+      }
+      if (press.does === "panel" || press.does === "person" || press.does === "door") input?.pulse(i, 0.5, 30);
+      if (press.does === "panel") {
+        if (button) xrConsole.press(button);
+        else panels!.press((key ?? onPanel)!);
+      } else if (press.does === "person") roomPresence?.pressAt(raycaster);
+      else if (press.does === "door") void go(gates[press.door]!);
+      else if (press.does === "towards-door") {
+        // A door too far off to choose: the step a press on the floor at its foot would make, just inside reach,
+        // made the headset's way (a jump), facing as they were. It used to be the floor under the ray, or nothing.
+        gates[press.door]!.group.getWorldPosition(gateAt);
+        camera.getWorldPosition(headAt);
+        const back = Math.min(1, (PRESS.doorReach * 0.9) / Math.max(1e-6, floorFar(headAt, gateAt)));
+        stepTo(new THREE.Vector3(gateAt.x + (headAt.x - gateAt.x) * back, 0, gateAt.z + (headAt.z - gateAt.z) * back));
+      } else if (press.does === "floor") {
         const spot = floorUnder();
         if (spot) stepTo(spot);
       }

@@ -252,6 +252,14 @@ A click while they are walking adds to the path from where the last click
 ended, so a path is clicked out as it is walked, and the view turns to face
 the way they are going. Two clicks close together are a run straight there.
 
+A door is gone through by a press only from within ten feet; a press on one
+further off walks them towards it. With something in hand that does
+something, a quick click (or that hand's trigger) is the thing's, and never
+also a door's; a tap on a touch screen never is. That order is the kit's
+(`pressOf` in `@nswp/core`), the same in every world and every engine, so a
+scene that takes presses of its own asks it rather than keeping an order of
+its own.
+
 **Keeping a visitor's progress.** If your scene has something to remember
 (a score, how far someone got, what they built), keep it as a save:
 
