@@ -232,11 +232,13 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     "",
     "What changed in each version is in the protocol's changelog: https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/CHANGELOG.md",
     "",
-    "Before merging: `npm install`, `npm run check`, and look at the world. Then build and upload as usual. Nothing was built, uploaded or announced by this.",
+    // One next step, the same here and in the last line (the stranger's walk, stage B, stop 10): by hand there is
+    // nothing to merge, and the weekly job's pull request is merged once the same check passes.
+    `Next: ${tools.length ? "`npm install`, then " : ""}\`npm run check\`, and look at the world. Nothing was built, uploaded or announced by this.`,
     "",
-    "These changes are staged and not committed. Commit them once `npm run check` passes: `git commit -m \"Kit " + (theirKit ?? "update") + "\"`.",
+    "These changes are staged and not committed. Commit them once `npm run check` passes: `git commit -m \"Kit " + (theirKit ?? "update") + "\"` (from the weekly job, merge its pull request then). Then build and upload as usual.",
   ].join("\n");
   if (process.env.NSWP_UPDATE_NOTES) writeFileSync(process.env.NSWP_UPDATE_NOTES, `${notes}\n`);
   console.log(`${notes}\n`);
-  console.log(tools.length ? "Next: npm install, then npm run check." : "Next: npm run check.");
+  console.log(tools.length ? "Next: npm install, then npm run check, then commit." : "Next: npm run check, then commit.");
 }
