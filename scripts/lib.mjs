@@ -33,6 +33,12 @@ export function itemFiles(dir = ITEMS) {
   const all = existsSync(dir) ? readdirSync(dir).filter((f) => !f.startsWith(".") && f !== "README.md") : [];
   return { served: all.filter((f) => ITEM_FILE.test(f)), unnamed: all.filter((f) => !ITEM_FILE.test(f)) };
 }
+/**
+ * A host name that never exists on the internet: reserved for examples and tests (RFC 2606, RFC 6761). A world whose
+ * `url` is at one can do every step on this machine and never be put online (the stranger's walk, 2026-12-04, stop 3).
+ */
+export const madeUpHost = (host) => /\.(example|test|invalid|localhost)$/.test(host) || ["example", "test", "invalid", "localhost", "example.net", "example.org"].includes(host);
+
 /** The header rule for /items/, in both forms: open to every site, and kept, since a file there never changes. */
 export const ITEMS_RULE = ["/items/*", "/items/(.*)", [["Access-Control-Allow-Origin", "*"], ["Cache-Control", "public, max-age=31536000, immutable"]]];
 
@@ -438,6 +444,10 @@ function writeStatic({ config, signed, pictures }) {
     mkdirSync(join(dist, "items"), { recursive: true });
     for (const f of items.served) cpSync(join(ITEMS, f), join(dist, "items", f));
   }
+  // GitHub Pages, published from a branch, runs Jekyll, which leaves out every folder whose name starts with a dot,
+  // `.well-known/` among them, unless the site has an empty `.nojekyll` (GitHub's "Creating a GitHub Pages site").
+  // Every other host ignores the file.
+  writeFileSync(join(dist, ".nojekyll"), "");
   if (signed.world) {
     mkdirSync(join(dist, ".well-known"), { recursive: true });
     writeFileSync(join(dist, ".well-known", "nswp.json"), `${JSON.stringify(manifestFor(config, signed.world.pubkey), null, 2)}\n`);

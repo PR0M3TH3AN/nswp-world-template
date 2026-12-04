@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { checkEntryPlaces, doorPictureOwed, itemsOffered, KIT_VERSION, parseManifest, parseWorldEvent, portalTarget, verifyOrigin } from "../vendor/nswp/nswp-core.js";
-import { dist, itemDescriptions, itemFiles, itemFilesOwed, readConfig, readDoors, readSigned, root, scriptRulesIn, templates, upToDate, validate, webassemblyOn } from "./lib.mjs";
+import { dist, itemDescriptions, itemFiles, itemFilesOwed, madeUpHost, readConfig, readDoors, readSigned, root, scriptRulesIn, templates, upToDate, validate, webassemblyOn } from "./lib.mjs";
 
 let failed = 0;
 const ok = (msg) => console.log(`✔ ${msg}`);
@@ -63,6 +63,10 @@ if (v.errors.length === 0) ok("world.json and home.json are valid");
 }
 const placeholder = new URL(files.config.world.url).hostname === "example.com";
 if (placeholder) warn("world.json still has the placeholder address (example.com). Set `url` before you announce this world.");
+// A name that never exists on the internet (the stranger's walk, 2026-12-04, stop 3: `https://tide-clock.example/`
+// went through every step, and check said it "will show as verified"). Reserved for examples and tests (RFC 2606).
+const madeUp = !placeholder && madeUpHost(new URL(files.config.world.url).hostname);
+if (madeUp) warn(`world.json's url is at ${new URL(files.config.world.url).hostname}, a name that never exists on the internet. Choose your host and its address first (README, "Put it online"), set \`url\` to it, then take the picture and sign again: both carry the address.`);
 
 // 2. Nothing in your own code breaks the three rules.
 const RULES = [
@@ -141,7 +145,8 @@ if (!signed.world) {
     else if (!world.ok) bad(`The signed announcement is invalid: ${world.errors.map((e) => e.message).join(" ")}`);
     else {
       const result = verifyOrigin(world.value, manifest.value, new URL("/.well-known/nswp.json", world.value.url).href);
-      if (result.verified) ok(`the manifest vouches for the announcement: this world will show as verified at ${new URL(world.value.url).host}`);
+      if (result.verified && (placeholder || madeUp)) warn(`the manifest vouches for the announcement, but at ${new URL(world.value.url).host}, which can't be put online: nothing will show it as verified until \`url\` is your world's real address.`);
+      else if (result.verified) ok(`the manifest vouches for the announcement: this world will show as verified at ${new URL(world.value.url).host}, once it is online there and announced`);
       else for (const c of result.checks.filter((c) => !c.ok)) bad(`Not verified: ${c.message}`);
     }
   }
@@ -257,6 +262,19 @@ for (const p of files.config.world.previews ?? []) {
   if (!existsSync(file)) bad(`world.json names a preview that isn't in previews/ (${p.sha256.slice(0, 12)}…). Run \`npm run preview\`.`);
   else if (sha256(file) !== p.sha256) bad(`previews/${p.sha256.slice(0, 12)}….webp doesn't match its name. Run \`npm run preview\`.`);
   else ok("the preview picture matches the hash in world.json");
+}
+
+// 6. Whether the address answers yet (the stranger's walk, stop 3): said plainly, and never a failure, since a world is
+// checked here long before it is online. Only the page at `url` is asked, once, with nothing sent but the request;
+// `npm run check -- --offline` asks nothing.
+if (!placeholder && !madeUp && !process.argv.includes("--offline")) {
+  const url = files.config.world.url;
+  const answer = await fetch(url, { method: "GET", redirect: "follow", signal: AbortSignal.timeout(5000) }).then(
+    (r) => ({ status: r.status, ok: r.ok }),
+    (e) => ({ error: e?.name === "TimeoutError" ? "no answer in 5 seconds" : (e?.cause?.code ?? e?.message ?? "no answer") }),
+  );
+  if (answer.ok) ok(`${url} answers (HTTP ${answer.status}). \`npm run check:live -- ${url}\` says whether it is verified.`);
+  else warn(`${url} doesn't answer yet (${answer.error ?? `HTTP ${answer.status}`}). That is expected until dist/ is uploaded there; then \`npm run check:live -- ${url}\`.`);
 }
 
 console.log(failed ? `\n${failed} problem${failed === 1 ? "" : "s"} to fix.` : "\nAll checks passed.");

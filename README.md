@@ -369,10 +369,19 @@ Whatever you build, keep these. `npm run check` looks for all three.
 
 ## Put it online
 
-Your world is a folder of plain files. Any static host will do.
+Your world is a folder of plain files, for a static host. Choose the host and
+the address before anything else: the address goes into the world's picture
+and its signed notes, so changing it later means taking the picture and
+signing again.
 
-1. **Say where it will live.** Set `url` in `world.json` to your world's
-   address, and give it a name of its own in `d` and `title`.
+1. **Choose where it will live, and say so.** Your world needs an address of
+   its own, a whole https site such as `https://my-world.pages.dev/` (a free
+   subdomain from a host will do). On a path under someone else's address
+   (`https://name.github.io/my-world/`) it can't be verified, and a client that
+   shows only verified worlds never shows it. Which hosts work, and how, is in
+   "Hosting notes" below. Then set `url` in `world.json` to that address, and
+   give it a name of its own in `d` and `title`. Until it is online,
+   `npm run check` says the address doesn't answer yet, which is expected.
 2. **Make a key.** This is what proves the world is yours. It is saved outside
    this folder. Back it up: it can't be recovered.
    ```bash
@@ -421,6 +430,11 @@ Then sign, build, upload and announce again, because the picture's hash is
 part of the announcement.
 
 ### Hosting notes
+
+| Host | Works as it is |
+|---|---|
+| Cloudflare Pages, Netlify, Vercel | Yes: each reads the header files the build writes. |
+| GitHub Pages | Only at an address of its own: the site of a repository named `<owner>.github.io`, or any Pages site on a custom domain. A project site at `<owner>.github.io/<repo>/` is a path, and can't be verified. Published from a branch, it needs the empty `dist/.nojekyll` the build writes (without it GitHub's Jekyll leaves out `.well-known/`); published by GitHub Actions, the upload step (`actions/upload-pages-artifact`) needs `include-hidden-files: true` for the same folder. It reads neither header file: your page goes without its content rules, and an item's own code can't start, so items are only shapes there. |
 
 Your site must serve `/.well-known/nswp.json` to other sites, which means
 sending the header `Access-Control-Allow-Origin: *` for that file and for
