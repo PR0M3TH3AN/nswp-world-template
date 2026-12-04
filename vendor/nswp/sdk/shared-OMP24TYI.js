@@ -2,7 +2,7 @@ import {
   arrivedSettings,
   mayFetchUnasked,
   reportSettings
-} from "./shared-UUFJ6IV2.js";
+} from "./shared-4MHGS642.js";
 
 // packages/sdk/src/ui/theme.ts
 var DEFAULT_THEME = { accent: "#ffb65c", ink: "#eef5fb", glass: "#0a1018", warn: "#ff7566", motion: true, scale: 1, wrist: "left" };

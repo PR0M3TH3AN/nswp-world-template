@@ -7,19 +7,19 @@ import {
   keptSize,
   setDrawnAtOwnSize,
   sizeSwitch
-} from "./shared-VFX4POCM.js";
+} from "./shared-4ZCGDOUO.js";
 import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-ICCZHJWX.js";
+} from "./shared-IKFANOJA.js";
 import {
   ICONS
-} from "./shared-BTFX624W.js";
+} from "./shared-YUSR2N6F.js";
 import {
   fullscreenAction,
   watchEscape
-} from "./shared-SB4W43IJ.js";
+} from "./shared-ZK4KAMSQ.js";
 import {
   helpWords
 } from "./shared-EGXGKKYY.js";
@@ -31,18 +31,18 @@ import {
   deskMovingSwitch,
   modelsSwitch,
   picturesSwitch
-} from "./shared-UJVRWR72.js";
+} from "./shared-LVAGYL5L.js";
 import {
   BAR_FIRST,
   STANDARD_TABS,
   addViewCover,
   standardTab
-} from "./shared-BZH7F4RW.js";
+} from "./shared-OMP24TYI.js";
 import {
   arriveWith,
   changeSettings,
   currentSettings
-} from "./shared-UUFJ6IV2.js";
+} from "./shared-4MHGS642.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/ui/port-below.ts
@@ -365,7 +365,21 @@ function portBelow(frame, opts) {
         saidSettings = JSON.stringify(settings);
         const held = heldAsTheyLeft;
         heldAsTheyLeft = void 0;
-        say({ has: true, v: menuVersionOf(data), settings: held === void 0 ? settings : { ...settings, holding: held } });
+        const place = { origin, path: typeof data.at === "string" ? data.at ?? "" : "" };
+        let room = null;
+        try {
+          room = opts.room?.(place) ?? null;
+        } catch {
+          room = null;
+        }
+        let seen;
+        try {
+          seen = opts.look?.(place);
+        } catch {
+          seen = void 0;
+        }
+        const looks = seen && (seen.look === null || typeof seen.look === "string") ? seen.look === null ? { look: null, avatar: null } : { look: seen.look, ...typeof seen.avatar === "string" ? { avatar: seen.avatar } : {} } : {};
+        say({ has: true, v: menuVersionOf(data), settings: held === void 0 ? settings : { ...settings, holding: held }, ...room?.joined === true && room.mic === true ? { room: { joined: true, mic: true } } : {}, ...looks });
         saidCovers = "";
         if (coversTimer) clearTimeout(coversTimer);
         sayCovers();
