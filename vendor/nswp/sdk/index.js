@@ -15,6 +15,7 @@ import {
   guestName,
   keptElsewhere,
   learnFileHosts,
+  namedHere,
   onFileHostsChange,
   portal,
   room,
@@ -22,7 +23,7 @@ import {
   somethingBrought,
   takeBrought,
   watchBrought
-} from "./shared-H37QCVMJ.js";
+} from "./shared-TUCTU4I6.js";
 import "./shared-FWDTZDOX.js";
 import "./shared-BTGK6SC7.js";
 import {
@@ -55,6 +56,7 @@ export {
   guestName,
   keptElsewhere,
   learnFileHosts,
+  namedHere,
   onFileHostsChange,
   portal,
   reportSettings,
