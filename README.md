@@ -695,6 +695,11 @@ someone's lobby.
   signing in is the same row in your menu however someone came. A visitor
   their own client brought signs in where that client says. Nothing is
   typed in your world either way: the sign-in is a window of that address.
+  Your page loads that address's hidden signer as it starts. `"signer": ""`
+  names none: then nobody who opened your address themselves is offered a
+  sign-in, and nothing is loaded for it. Under `npm run dev`, on plain http,
+  none is offered either, since the sign-in page can't be shown inside an http
+  page: the console says so once.
 - The shared room connects visitors directly to each other, which shows them
   each other's IP addresses. The page says so before anyone joins.
 - Nothing here has been tried on a real headset yet, only in an emulated one.
