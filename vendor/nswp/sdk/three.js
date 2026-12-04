@@ -22,7 +22,9 @@ import {
   HELD_CLOSED,
   HELD_HOLD,
   HELD_HOLD_TOUCH,
+  HELD_NUDGE_MOST,
   HELD_ONE_HAND,
+  HELD_SMALLEST,
   INTENSE_COMFORT,
   ITEM_BUDGET,
   JUMP_GRAVITY,
@@ -63,6 +65,7 @@ import {
   canRecord,
   capturePanorama,
   checkHallDoor,
+  clearParts,
   createAchievements,
   createBag,
   createCancelled,
@@ -126,6 +129,7 @@ import {
   overHatLimits,
   paintHealth,
   panoramaTexture,
+  partOnView,
   readPad,
   readProfile,
   recordClip,
@@ -160,7 +164,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-TIW7FCUB.js";
+} from "./shared-VZFTLBHH.js";
 import "./shared-H37QCVMJ.js";
 import {
   addDoorControls,
@@ -183,7 +187,7 @@ import {
   createSounds,
   saveFile
 } from "./shared-MCQKALHD.js";
-import "./shared-IPC5OEYF.js";
+import "./shared-RNADMMMW.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
@@ -228,21 +232,23 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-EJJNLC35.js";
+} from "./shared-H4JL6VBP.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
   MEAN_REACH,
   OFFER_WORDS,
   PICTURE_LIMITS,
+  addViewCover,
   createControls,
   loadPicture,
   loadPictureDots,
   onPicturesChange,
   padMeanings,
   setShowsPictures,
-  showsPictures
-} from "./shared-IEKK2QR7.js";
+  showsPictures,
+  viewCovers
+} from "./shared-AV7LCUXP.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -301,7 +307,9 @@ export {
   HELD_CLOSED,
   HELD_HOLD,
   HELD_HOLD_TOUCH,
+  HELD_NUDGE_MOST,
   HELD_ONE_HAND,
+  HELD_SMALLEST,
   INTENSE_COMFORT,
   ITEM_BUDGET,
   JUMP_GRAVITY,
@@ -355,6 +363,7 @@ export {
   addScoreControls,
   addSoundControls,
   addViewControls,
+  addViewCover,
   addVrWayControls,
   allowScript,
   arriveWith,
@@ -367,6 +376,7 @@ export {
   canRecord,
   capturePanorama,
   checkHallDoor,
+  clearParts,
   clientPanelOpen,
   clientSignsInAt,
   computerVoice,
@@ -461,6 +471,7 @@ export {
   padMeanings,
   paintHealth,
   panoramaTexture,
+  partOnView,
   prefersFullscreen,
   publishBacked,
   queryBacked,
@@ -502,6 +513,7 @@ export {
   turnVisitor,
   useWorldSigner,
   usedForm,
+  viewCovers,
   viewScale,
   visitorFov,
   vouchedWords,
