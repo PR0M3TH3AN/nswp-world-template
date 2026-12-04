@@ -2974,7 +2974,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.125.0";
+var KIT_VERSION = "0.126.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -6480,6 +6480,7 @@ async function check(url) {
   const found = [];
   if (events.length === 0) out(`  ${WARN} No announcements found on these relays. The world can still be listed by URL, but not shown as verified.`);
   let anyVerified = false;
+  let seeDoor = null;
   for (const e of events) {
     const w = parseWorldEvent(e);
     if (!w.ok) {
@@ -6494,14 +6495,20 @@ async function check(url) {
     out(`      ${v?.verified ? green("verified for this origin") : yellow("listed, not verified")}`);
     if (v && !v.verified) for (const c of v.checks.filter((x) => !x.ok)) out(`      ${BAD} ${c.message}`);
     printIssues([], w.warnings, "      ");
-    out(dim(`      ${encodeNaddr({ kind: WORLD_KIND, pubkey: e.pubkey, identifier: w.value.d, relays: relays.slice(0, 2) })}`));
+    const naddr = encodeNaddr({ kind: WORLD_KIND, pubkey: e.pubkey, identifier: w.value.d, relays: relays.slice(0, 2) });
+    out(dim(`      ${naddr}`));
+    const airlock = m.manifest?.worlds[w.value.d]?.airlock;
+    if (v?.verified && airlock && !seeDoor) seeDoor = `${airlock}#to=${naddr}`;
     found.push({ id: e.id, pubkey: e.pubkey, d: w.value.d, valid: true, verified: v?.verified ?? false, checks: v?.checks ?? [] });
   }
   report.announcements = found;
   report.verified = anyVerified;
   out();
   if (json) console.log(JSON.stringify(report, null, 2));
-  else out(failed ? red("Problems found.") : anyVerified ? green("Verified world.") : yellow("Reachable, but not verified."));
+  else {
+    out(failed ? red("Problems found.") : anyVerified ? green("Verified world.") : yellow("Reachable, but not verified."));
+    if (!failed && seeDoor) out(`See your door: ${seeDoor}`);
+  }
   return failed ? 1 : 0;
 }
 function validateFile(path) {
