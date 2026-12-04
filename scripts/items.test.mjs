@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ITEMS_RULE, itemDescriptions, itemFiles, itemFilesOwed, writeHeaderFiles } from "./lib.mjs";
+import { ITEMS_RULE, itemDescriptions, itemFiles, itemFilesOwed, itemsMadeElsewhere, writeHeaderFiles } from "./lib.mjs";
 
 const HASH = "a".repeat(64);
 const MODEL = `https://my-world.example/items/${HASH}.glb`;
@@ -66,3 +66,19 @@ test("check fails on a file an item names at this world's address that isn't bui
     assert.deepEqual(itemFilesOwed("not an address", items, built), []);
   });
 });
+
+// The stranger's walk, stage B, stop 4: `url` changed, and an item made at the old address passed every check.
+test("an item whose file is kept in items/ and named at an address that isn't this world's is found", () =>
+  inFolder((dir) => {
+    const items = join(dir, "items");
+    mkdirSync(items);
+    writeFileSync(join(items, `${HASH}.glb`), "a model");
+    const old = { label: "lantern.item.json", urls: [`https://tide-clock.example/items/${HASH}.glb`] };
+    const here = { label: "mug.item.json", urls: [`https://the-tide-clock.vercel.app/items/${HASH}.glb`] };
+    const elsewhere = { label: "hat.item.json", urls: [`https://blossom.example/${"b".repeat(64)}.glb`, `https://cdn.example/${HASH}`] };
+    assert.deepEqual(itemsMadeElsewhere("https://the-tide-clock.vercel.app/", [old, here, elsewhere], items), [{ label: "lantern.item.json", url: old.urls[0], name: `${HASH}.glb` }]);
+    // Kept somewhere else on purpose, and not in items/: not this check's.
+    assert.deepEqual(itemsMadeElsewhere("https://the-tide-clock.vercel.app/", [elsewhere], items), []);
+    assert.deepEqual(itemsMadeElsewhere("not an address", [old], items), []);
+    assert.deepEqual(itemsMadeElsewhere("https://the-tide-clock.vercel.app/", [old], join(dir, "none")), []);
+  }));

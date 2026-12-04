@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { checkEntryPlaces, doorPictureOwed, itemsOffered, KIT_VERSION, parseManifest, parseWorldEvent, portalTarget, verifyOrigin } from "../vendor/nswp/nswp-core.js";
-import { dist, itemDescriptions, itemFiles, itemFilesOwed, madeUpHost, readConfig, readDoors, readSigned, root, scriptRulesIn, templates, upToDate, validate, webassemblyOn } from "./lib.mjs";
+import { dist, itemDescriptions, itemFiles, itemFilesOwed, itemsMadeElsewhere, LOCAL_MAP, madeUpHost, readConfig, readDoors, readSigned, root, scriptRulesIn, templates, upToDate, validate, webassemblyOn } from "./lib.mjs";
 
 let failed = 0;
 const ok = (msg) => console.log(`✔ ${msg}`);
@@ -173,10 +173,13 @@ if (!signed.world) {
 // said so before the item was published for good.
 {
   const owed = itemFilesOwed(files.config.world.url, itemDescriptions());
+  // Made at an address this world had before: its file is kept here, and named where this world isn't.
+  const moved = itemsMadeElsewhere(files.config.world.url, itemDescriptions());
+  for (const m of moved) bad(`${m.label} names ${m.url}: its file is kept in items/ here, but that address isn't this world's (${files.config.world.url}), so it would never answer. Make the item again with the same model and \`--host ${files.config.world.url.replace(/\/?$/, "/")}items/ --files items\`, and sign it again.`);
   for (const o of owed) bad(`${o.label} names ${o.url}, which this world would serve, and dist${o.path} isn't there: it would answer 404, and every world would draw the item as a plain block. Put the file in items/ (make-item writes it there with --files items) and run \`npm run build\`.`);
   const { served, unnamed } = itemFiles();
   for (const f of unnamed) warn(`items/${f} isn't named by its hash, so it isn't served. make-item names an item's model by its hash; name any other file the same way.`);
-  if (!owed.length && served.length) ok(`items/ is served at /items/, open to every world (${served.length} file${served.length === 1 ? "" : "s"}), and every item made here has its files there`);
+  if (!owed.length && !moved.length && served.length) ok(`items/ is served at /items/, open to every world (${served.length} file${served.length === 1 ? "" : "s"}), and every item made here has its files there`);
 }
 
 // 5a2. What this world stocks as a shop (`stock` in world.json; NSWP-17, "What a world stocks"), said so the builder
@@ -224,6 +227,7 @@ if (!signed.world) {
 // 5d. Items being tried (`npm run try-item`) are for this machine alone: never in what is deployed.
 if (existsSync(join(dist, "try"))) bad("dist/try/ is there: items being tried would be served to everyone. Run `npm run build`, which leaves try/ out.");
 else ok("no item being tried is in dist/");
+if (existsSync(LOCAL_MAP)) bad("dist/.well-known/nswp-local.json is there: it is `npm run dev`'s, for this machine alone. Run `npm run build`, which leaves it out.");
 
 // 5e. WebAssembly: allowed in this page's rules only where world.json says `"webassembly": true`, and the rules the
 // build wrote say the same, on both hosts' forms. A string run as code (`'unsafe-eval'`) is never allowed.

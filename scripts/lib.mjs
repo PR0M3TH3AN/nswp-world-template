@@ -608,6 +608,47 @@ export async function buildSite() {
 }
 
 /** Build, then keep rebuilding as files change, and serve dist/ on localhost. */
+/**
+ * What `npm run dev` answers at the kit's local map (`/.well-known/nswp-local.json`): an empty map, which the kit reads
+ * as "no local copies here". The page asks it on every local address, and a 404 there looked like the world's own
+ * fault in the console (the stranger's walk, stage B, stop 6). Only the dev server writes it: `npm run build` empties
+ * dist/ first, so it is never deployed.
+ */
+export const LOCAL_MAP = join(dist, ".well-known", "nswp-local.json");
+function writeNoLocalMap() {
+  mkdirSync(dirname(LOCAL_MAP), { recursive: true });
+  writeFileSync(LOCAL_MAP, "{}\n");
+}
+
+/**
+ * Items made here whose file is kept in items/ but named at an address that isn't this world's: made at an address
+ * the world had before. Every check passed for them, and they would be published naming a file that never answers
+ * (the stranger's walk, stage B, stop 4).
+ */
+export function itemsMadeElsewhere(worldUrl, descriptions, dir = ITEMS) {
+  let here;
+  try {
+    here = new URL(worldUrl).origin;
+  } catch {
+    return [];
+  }
+  const kept = new Set(existsSync(dir) ? readdirSync(dir) : []);
+  const out = [];
+  for (const { label, urls } of descriptions) {
+    for (const u of urls) {
+      let url;
+      try {
+        url = new URL(u);
+      } catch {
+        continue;
+      }
+      const name = url.pathname.split("/").pop() ?? "";
+      if (url.origin !== here && /^[0-9a-f]{64}\.[a-z0-9]+$/.test(name) && kept.has(name)) out.push({ label, url: u, name });
+    }
+  }
+  return out;
+}
+
 export async function serveSite(port) {
   const state = readState();
   rmSync(dist, { recursive: true, force: true });
@@ -620,7 +661,7 @@ export async function serveSite(port) {
         name: "static",
         setup(b) {
           b.onEnd((result) => {
-            if (result.errors.length === 0) writeStatic(readState());
+            if (result.errors.length === 0) writeStatic(readState()), writeNoLocalMap();
           });
         },
       },
@@ -633,6 +674,8 @@ export async function serveSite(port) {
   const copyTried = () => {
     rmSync(join(dist, "try"), { recursive: true, force: true });
     if (existsSync(tried)) cpSync(tried, join(dist, "try"), { recursive: true });
+    // Nothing tried: an empty list, not a 404 in the console of every clean `npm run dev` (stage B, stop 6).
+    if (!existsSync(join(dist, "try", "items.json"))) mkdirSync(join(dist, "try"), { recursive: true }), writeFileSync(join(dist, "try", "items.json"), "[]\n");
   };
   copyTried();
   watchFile(join(tried, "items.json"), { interval: 1000 }, copyTried);
