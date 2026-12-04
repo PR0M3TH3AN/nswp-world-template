@@ -19,6 +19,87 @@ const CUE_NAMES = ["step", "land", "bump", "grab", "drop", "hover", "press", "me
 export function soundFiles() {
   return existsSync(SOUNDS) ? readdirSync(SOUNDS).filter((f) => SOUND_FILE.test(f)) : [];
 }
+
+/**
+ * An item's own files, served by this world at /items/ (its model, and any other file its description names there):
+ * named by their hash, as `make-item … --host https://<this world>/items/ --files items` writes the model. Only
+ * those are served, since each is served as never changing. Any world may draw the item, so each is open to every
+ * site (`Access-Control-Allow-Origin: *`).
+ */
+export const ITEMS = join(root, "items");
+const ITEM_FILE = /^[0-9a-f]{64}\.[a-z0-9]{1,8}$/;
+/** The files in a folder that the build serves at /items/, and the ones it leaves out because they aren't named by their hash. */
+export function itemFiles(dir = ITEMS) {
+  const all = existsSync(dir) ? readdirSync(dir).filter((f) => !f.startsWith(".") && f !== "README.md") : [];
+  return { served: all.filter((f) => ITEM_FILE.test(f)), unnamed: all.filter((f) => !ITEM_FILE.test(f)) };
+}
+/** The header rule for /items/, in both forms: open to every site, and kept, since a file there never changes. */
+export const ITEMS_RULE = ["/items/*", "/items/(.*)", [["Access-Control-Allow-Origin", "*"], ["Cache-Control", "public, max-age=31536000, immutable"]]];
+
+/**
+ * The item descriptions made here: each `signed/items/*.event.json` (what `sign-item` writes) and each `*.item.json`
+ * beside world.json (what `make-item --out` writes), with every https address it names.
+ */
+export function itemDescriptions(dir = root) {
+  const out = [];
+  const strings = (v) => (typeof v === "string" ? [v] : Array.isArray(v) ? v.flatMap(strings) : v && typeof v === "object" ? Object.values(v).flatMap(strings) : []);
+  const add = (label, json) => out.push({ label, urls: [...new Set(strings(json).filter((x) => /^https:\/\//.test(x)))] });
+  const signedItems = join(dir, "signed", "items");
+  if (existsSync(signedItems)) for (const f of readdirSync(signedItems).filter((f) => f.endsWith(".event.json")).sort()) {
+    try {
+      add(`signed/items/${f}`, readJson(join(signedItems, f)).tags ?? []);
+    } catch {
+      add(`signed/items/${f}`, []);
+    }
+  }
+  for (const f of readdirSync(dir).filter((f) => f.endsWith(".item.json")).sort()) {
+    try {
+      add(f, readJson(join(dir, f)));
+    } catch {
+      add(f, []);
+    }
+  }
+  return out;
+}
+
+/**
+ * The files the items made here name at this world's own address that aren't in the built site: each would answer
+ * 404, and every world would draw the item as a plain block (the stranger's walk, 2026-12-04, stop 14).
+ */
+export function itemFilesOwed(worldUrl, descriptions, built = dist) {
+  let here;
+  try {
+    here = new URL(worldUrl).origin;
+  } catch {
+    return [];
+  }
+  const owed = [];
+  for (const { label, urls } of descriptions) {
+    for (const u of urls) {
+      let url;
+      try {
+        url = new URL(u);
+      } catch {
+        continue;
+      }
+      if (url.origin !== here || url.pathname.endsWith("/")) continue;
+      let path;
+      try {
+        path = decodeURIComponent(url.pathname);
+      } catch {
+        path = url.pathname;
+      }
+      if (!existsSync(join(built, path))) owed.push({ label, url: u, path });
+    }
+  }
+  return owed;
+}
+
+/** The rules each file is served with, written in the two forms static hosts read (Vercel's, and Cloudflare's and Netlify's). */
+export function writeHeaderFiles(dir, rules) {
+  writeFileSync(join(dir, "vercel.json"), `${JSON.stringify({ headers: rules.map(([, source, h]) => ({ source, headers: h.map(([key, value]) => ({ key, value })) })) }, null, 2)}\n`);
+  writeFileSync(join(dir, "_headers"), `${rules.map(([path, , h, off = []]) => `${path}\n${[...off.map((k) => `  ! ${k}`), ...h.map(([k, v]) => `  ${k}: ${v}`)].join("\n")}`).join("\n\n")}\n`);
+}
 /** What is wrong with world.json's "sounds", in words for the builder. */
 function soundProblems(sounds) {
   const out = [];
@@ -351,6 +432,12 @@ function writeStatic({ config, signed, pictures }) {
     mkdirSync(join(dist, "pictures"), { recursive: true });
     for (const f of pictures.files) cpSync(join(PICTURES, f), join(dist, "pictures", f));
   }
+  // Items' own files (items/, named by their hash): served at /items/, open to every world that draws them.
+  const items = itemFiles();
+  if (items.served.length) {
+    mkdirSync(join(dist, "items"), { recursive: true });
+    for (const f of items.served) cpSync(join(ITEMS, f), join(dist, "items", f));
+  }
   if (signed.world) {
     mkdirSync(join(dist, ".well-known"), { recursive: true });
     writeFileSync(join(dist, ".well-known", "nswp.json"), `${JSON.stringify(manifestFor(config, signed.world.pubkey), null, 2)}\n`);
@@ -417,13 +504,14 @@ function writeStatic({ config, signed, pictures }) {
     ["/doors/*", "/doors/(.*)", [["Cache-Control", "public, max-age=31536000, immutable"]]],
     // Open, so another renderer drawing this home can fetch a picture and check its hash.
     ["/pictures/*", "/pictures/(.*)", open],
+    // Items' own files: any world may draw an item made here, so each is open to every site. Named by their hash.
+    ITEMS_RULE,
   ];
-  writeFileSync(join(dist, "vercel.json"), `${JSON.stringify({ headers: rules.map(([, source, h]) => ({ source, headers: h.map(([key, value]) => ({ key, value })) })) }, null, 2)}\n`);
   // The page is marked with this kit and with everything it is served with, so that it changes whenever either
   // does. A browser that is told a page hasn't changed keeps the content rules it first had with it: a change to
   // the rules above would never reach anyone who had been here before.
   writeFileSync(join(dist, "index.html"), stampPage(readFileSync(join(dist, "index.html"), "utf8"), KIT_VERSION, rules));
-  writeFileSync(join(dist, "_headers"), `${rules.map(([path, , h, off = []]) => `${path}\n${[...off.map((k) => `  ! ${k}`), ...h.map(([k, v]) => `  ${k}: ${v}`)].join("\n")}`).join("\n\n")}\n`);
+  writeHeaderFiles(dist, rules);
 }
 
 function options(dev) {

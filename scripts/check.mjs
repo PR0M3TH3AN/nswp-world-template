@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { checkEntryPlaces, doorPictureOwed, itemsOffered, KIT_VERSION, parseManifest, parseWorldEvent, portalTarget, verifyOrigin } from "../vendor/nswp/nswp-core.js";
-import { dist, readConfig, readDoors, readSigned, root, scriptRulesIn, templates, upToDate, validate, webassemblyOn } from "./lib.mjs";
+import { dist, itemDescriptions, itemFiles, itemFilesOwed, readConfig, readDoors, readSigned, root, scriptRulesIn, templates, upToDate, validate, webassemblyOn } from "./lib.mjs";
 
 let failed = 0;
 const ok = (msg) => console.log(`✔ ${msg}`);
@@ -160,6 +160,18 @@ if (!signed.world) {
       else if (offered.length) ok(`the manifest offers what world.json does (${offered.length === 1 ? "1 item" : `${offered.length} items`}), for a visitor's bag`);
     }
   }
+}
+
+// 5a1. Items' own files that this world serves (items/, at /items/): every file an item made here names at this
+// world's own address must be in the built site, or it answers 404 and every world draws the item as a plain block.
+// Found by a stranger's walk (2026-12-04, stop 14): the guide's `--files public/items` was never served, and nothing
+// said so before the item was published for good.
+{
+  const owed = itemFilesOwed(files.config.world.url, itemDescriptions());
+  for (const o of owed) bad(`${o.label} names ${o.url}, which this world would serve, and dist${o.path} isn't there: it would answer 404, and every world would draw the item as a plain block. Put the file in items/ (make-item writes it there with --files items) and run \`npm run build\`.`);
+  const { served, unnamed } = itemFiles();
+  for (const f of unnamed) warn(`items/${f} isn't named by its hash, so it isn't served. make-item names an item's model by its hash; name any other file the same way.`);
+  if (!owed.length && served.length) ok(`items/ is served at /items/, open to every world (${served.length} file${served.length === 1 ? "" : "s"}), and every item made here has its files there`);
 }
 
 // 5a2. What this world stocks as a shop (`stock` in world.json; NSWP-17, "What a world stocks"), said so the builder

@@ -194,17 +194,28 @@ start: items are then shapes in your world, and nothing else is affected.
 
 An item is a signed description that points at its files: a model, and optionally sounds and a small script. The
 kit's guide, [making an item](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/docs/making-an-item.md),
-goes from a model file to a description with `node vendor/nswp/nswp-cli.js make-item`. Then:
+goes from a model file to a description with `node vendor/nswp/nswp-cli.js make-item`.
+
+**Its files live in `items/`, and your world serves them.** Give `make-item` your world's own address with `/items/`
+after it, and `items` as the folder:
+
+```bash
+node vendor/nswp/nswp-cli.js make-item lantern.glb --title Lantern --host https://<your world's address>/items/ --files items --out lantern.item.json
+```
+
+It copies the model into `items/`, named by its hash. `npm run build` puts every file there in `dist/items/`, and the
+header files it writes send them open to every site (`Access-Control-Allow-Origin: *`), since any world may draw your
+item. `npm run check` fails if an item made here (`*.item.json`, or `signed/items/`) names a file at your world's
+address that isn't in `dist/`, so a file that would answer 404 is found before the item is published. Then:
 
 1. **Try it, before anyone else can see it.** With `npm run dev` running:
 
    ```bash
-   npm run try-item -- lantern.item.json --files public/items
+   npm run try-item -- lantern.item.json
    ```
 
    It checks the description as a reader will, and says each word that stops it, and why. Then it copies the files it
-   names into `try/`, each checked against its SHA-256 (`--files` is the folder they are in, as `make-item --files`
-   put them; left out, the description's own folder). Your world's Bag shows it as "Try: …", seen only by you, and one
+   names into `try/`, each checked against its SHA-256 (from `items/`; `--files <folder>` names another). Your world's Bag shows it as "Try: …", seen only by you, and one
    press holds it. It works only on this machine, it is never put in a bag or shown to anyone else in the room, and
    `npm run build` leaves `try/` out. `npm run try-item -- --clear` tries nothing.
 
@@ -223,7 +234,9 @@ goes from a model file to a description with `node vendor/nswp/nswp-cli.js make-
    of that maker's items. That can't be changed later, so keep a key of its own for items if they aren't the world's.
 
 3. **Publishing it is yours to do, by hand.** `node vendor/nswp/nswp-cli.js publish signed/items/<name>.event.json`
-   sends it to public relays, for good. Its files must be online at the addresses it names first.
+   sends it to public relays, for good. Its files must be online at the addresses it names first: build, upload
+   `dist/` with the rest of your world, and open one of them in a browser (`https://<your world's address>/items/<hash>.glb`)
+   before you publish.
 
 ### Your own scene (`src/scene.ts`)
 

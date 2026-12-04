@@ -2,7 +2,7 @@
 // world on this machine (NSWP-17, "Trying an item before it is published").
 //
 //   npm run try-item -- lantern.item.json                 try it (its files are looked for beside it)
-//   npm run try-item -- lantern.item.json --files public/items
+//   npm run try-item -- lantern.item.json            (its files from items/, where make-item --files items put them)
 //                                                         …its files are in that folder, named as its addresses name them
 //   npm run try-item -- --clear                           try nothing
 //
@@ -16,7 +16,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 import { itemProblems } from "../vendor/nswp/nswp-core.js";
-import { root } from "./lib.mjs";
+import { ITEMS, root } from "./lib.mjs";
 
 export const TRY = join(root, "try");
 const LIST = join(TRY, "items.json");
@@ -82,10 +82,12 @@ const main = () => {
   const at = args.indexOf("--files");
   const input = args.find((a, i) => !a.startsWith("--") && (at < 0 || i !== at + 1));
   if (!input) {
-    console.error("Say which description to try: npm run try-item -- lantern.item.json [--files <folder>]");
+    console.error("Say which description to try: npm run try-item -- lantern.item.json [--files <folder>] (its files are looked for in items/ unless --files says another folder)");
     return 1;
   }
-  const folder = resolve(at >= 0 && args[at + 1] ? args[at + 1] : dirname(resolve(input)));
+  // The folder its files are in: --files, else items/ (where `make-item --files items` puts them, and the build serves
+  // them from), else the description's own folder.
+  const folder = resolve(at >= 0 && args[at + 1] ? args[at + 1] : existsSync(ITEMS) ? ITEMS : dirname(resolve(input)));
   const read = JSON.parse(readFileSync(input, "utf8"));
   const list = Array.isArray(read) ? read : [read];
   const had = existsSync(LIST) ? JSON.parse(readFileSync(LIST, "utf8")) : [];
