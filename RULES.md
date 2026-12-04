@@ -374,6 +374,13 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   "Try: …", seen only by them. Never hand the kit unsigned items any other
   way, never put `try/` in what is deployed, and never sign one for the
   owner: running `npm run try-item` is safe, `npm run sign-item` is theirs.
+- **An item's own files (`items/`).** An item made for this world keeps its
+  files in `items/`, named by their hash: `make-item … --host
+  https://<this world's address>/items/ --files items`. The build serves them
+  at `/items/` with `Access-Control-Allow-Origin: *` in both header files,
+  and `npm run check` fails if an item made here (`*.item.json`,
+  `signed/items/`) names a file at this world's address that isn't in
+  `dist/`. Don't serve an item's files from any other folder of this site.
 - **WebAssembly (`"webassembly"` in `world.json`, beside `world`).** Off
   unless it is `true`. Then the build lets this world's page run WebAssembly
   (`'wasm-unsafe-eval'` in its `script-src`), and nothing else changes. It is
