@@ -259,7 +259,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   };
   // Sound: the kit's cues unless world.json names this world's own, the place's music, and the visitor's own
   // songs. The volumes are the visitor's, kept for this site.
-  const sounds = createSounds({ context: THREE.AudioContext.getContext() as unknown as AudioContext, seed: config.world.title, kit: "sounds/kit/", theme: config.sounds ?? null });
+  const sounds = createSounds({ context: THREE.AudioContext.getContext() as unknown as AudioContext, seed: config.world.title, kit: "sounds/kit/", theme: config.sounds ?? null, ...(config.acoustics !== undefined ? { acoustics: config.acoustics } : {}) });
   // The menu's own cues are its client's to play where it draws the menu: played here too, they'd be heard twice.
   const MENU_CUES: readonly string[] = ["press", "menuOpen", "menuClose", "notice"];
   addSoundControls(controls, sounds, { quiet: (cue) => above.has && MENU_CUES.includes(cue) });
@@ -418,6 +418,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     layout,
     controls,
     sounds,
+    acoustics: (acoustics: unknown) => sounds.setAcoustics(acoustics),
+    audio: { context: sounds.context, music: sounds.input("music"), effects: sounds.input("effects") },
+    holdMusicBack: (reason: string) => sounds.holdBack(reason),
     arrival: context,
     play: scenePlay,
     scores,
@@ -1192,7 +1195,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     const paidShown = cancelledLists ? createPaidShown({ note: (thing) => items.note(thing), cancelled: cancelledLists }) : undefined;
     // What a thing for sale is to this visitor, and buying it through their own sign-in address (the Bag's, below).
     let selling: Selling | undefined;
-    const presence = createPresence({ ...(paidShown ? { paid: paidShown, ownPaid: (item: string) => selling?.own(item) ?? null, showsBought } : {}), scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemLists: () => itemLists, itemScripts: true, sounds, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), identity: () => hereAs(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()), onLanded: (l) => { for (const fn of [...landedFns]) fn(l); } });
+    const presence = createPresence({ ...(paidShown ? { paid: paidShown, ownPaid: (item: string) => selling?.own(item) ?? null, showsBought } : {}), scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), sounds, ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemLists: () => itemLists, itemScripts: true, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), identity: () => hereAs(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()), onLanded: (l) => { for (const fn of [...landedFns]) fn(l); } });
     presenceNow = presence;
     playNow = presence.play;
     meNow = () => presence.session?.self.pubkey ?? null;

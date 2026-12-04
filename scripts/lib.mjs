@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { buildLayoutEvent, buildWorldEvent, cleanItemLists, cleanItemsRule, cleanLightningAddress, itemListsIssue, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, stockIssue, verifyEvent } from "../vendor/nswp/nswp-core.js";
+import { acousticsProblems, buildLayoutEvent, buildWorldEvent, cleanItemLists, cleanItemsRule, cleanLightningAddress, itemListsIssue, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, stockIssue, verifyEvent } from "../vendor/nswp/nswp-core.js";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const dist = join(root, "dist");
@@ -336,6 +336,8 @@ export function validate({ config, home, pictures }) {
   else if (!["kids", "general", "adult"].includes(config.world.audience)) errors.push('world.json: "audience" is "kids", "general" or "adult".');
   errors.push(...soundProblems(config.sounds));
   if (config.sharedMusic !== undefined && typeof config.sharedMusic !== "boolean") errors.push('world.json: "sharedMusic" is true or false.');
+  // The room's echo, each number within its bounds (the kit's `acousticsProblems`).
+  errors.push(...acousticsProblems(config.acoustics).map((p) => `world.json: ${p}.`));
   const wasm = webassemblyProblem(config);
   if (wasm) errors.push(wasm);
   // Where someone signs in who opened this address themselves. Left out it is BitLogin's; "" offers none.
