@@ -18,6 +18,15 @@ import { basename, dirname, join, resolve } from "node:path";
 import { itemProblems } from "../vendor/nswp/nswp-core.js";
 import { ITEMS, root } from "./lib.mjs";
 
+/**
+ * The coordinates in world.json's `items_offered` that a tried item stands in for: those whose name (`d`, after the
+ * second colon) is the tried item's. On this machine, a press on the thing that offers one holds the tried item.
+ */
+export function standsInFor(d, world) {
+  const offered = Array.isArray(world?.items_offered) ? world.items_offered : [];
+  return offered.filter((c) => typeof c === "string" && c.split(":").length >= 3 && c.split(":").slice(2).join(":") === d);
+}
+
 export const TRY = join(root, "try");
 const LIST = join(TRY, "items.json");
 /** The address a tried file is named at: this machine's own, which `npm run dev` serves. The world asks for its path. */
@@ -72,6 +81,15 @@ export function forTrying(words, folder) {
   return { tried, copies, problems };
 }
 
+/** world.json's `world`, or nothing where it can't be read. */
+const worldHere = () => {
+  try {
+    return JSON.parse(readFileSync(join(root, "world.json"), "utf8")).world;
+  } catch {
+    return undefined;
+  }
+};
+
 const main = () => {
   const args = process.argv.slice(2);
   if (args.includes("--clear")) {
@@ -118,11 +136,13 @@ const main = () => {
     else kept.push(tried);
     now++;
     console.log(`✔ Trying ${tried.d} (${copies.length} file${copies.length === 1 ? "" : "s"}, each checked by its SHA-256).`);
+    for (const c of standsInFor(tried.d, worldHere())) console.log(`  It stands in for ${c}, which this world offers: on this machine a press on the thing that offers it holds this one.`);
   }
   if (now) {
     mkdirSync(TRY, { recursive: true });
     writeFileSync(LIST, `${JSON.stringify(kept, null, 2)}\n`);
     console.log(`In your world's Bag, with \`npm run dev\` running: "Try: …", seen only by you. Reload to see a change.`);
+    console.log("Or a picture with it in hand, with no browser: npm run look -- --hold <its name>");
     console.log("Nobody else sees it, and nothing is published. Once it is right: npm run sign-item -- <description>");
   }
   return failed ? 1 : 0;
