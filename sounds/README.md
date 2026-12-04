@@ -39,3 +39,20 @@ A visitor can play their own songs, which only they hear, and can offer them
 to people standing near. Others hear that only if they turned it on. If your
 world should have none of it (a concert, a quiet room), add
 `"sharedMusic": false` to `world.json`.
+
+## The room's echo
+
+A place can sound like the room it is. In `world.json`:
+
+```json
+"acoustics": { "reverb": { "decay": 4.5, "wet": 0.35, "predelay": 0.03, "tone": 5000 } }
+```
+
+- `decay`: seconds for the echo to die away, 0.1 to 8 (a living room 0.4, a hall 2, a stone cathedral 4 to 6). The
+  one number needed.
+- `wet`: how much echo beside the sound, 0 to 1. `predelay`: seconds before it begins, 0 to 0.2. `tone`: hertz above
+  which it is dulled, 500 to 16000. `way`: `"room"` (the default, the truest) or `"network"` (cheaper on a headset).
+- What rings: the place's cues, its music, people's voices, and the world's own sound given to `ctx.audio`. What
+  stays dry: the visitor's own music and the menu's sounds. Nothing is fetched for it.
+- `npm run check` says a number that is out of its bounds. The visitor may turn the echo off ("Room echo", under
+  Sound). A scene changes it as the visitor walks: `ctx.acoustics({ reverb: { decay: 1.2 } })`, or `null` for none.
