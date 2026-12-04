@@ -9,7 +9,7 @@ import {
   meetClient,
   onClientScreen,
   reportSettings
-} from "./shared-UUFJ6IV2.js";
+} from "./shared-4MHGS642.js";
 
 // packages/sdk/src/ui/fullscreen.ts
 var resumed = false;

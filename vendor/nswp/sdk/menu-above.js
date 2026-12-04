@@ -3,7 +3,7 @@ import {
 } from "./shared-EGXGKKYY.js";
 import {
   visitorsOwnRow
-} from "./shared-UJVRWR72.js";
+} from "./shared-LVAGYL5L.js";
 import {
   KIT_QUESTION_TABS,
   OFFER_ROW,
@@ -12,17 +12,18 @@ import {
   loadPicture,
   plainPress,
   viewCovers
-} from "./shared-BZH7F4RW.js";
+} from "./shared-OMP24TYI.js";
 import {
   changeSettings,
   currentSettings,
   framed,
   hearClientMenu,
+  heardClientHas,
   sayToClient,
   setSaver,
   sinceHere,
   speakMenu
-} from "./shared-UUFJ6IV2.js";
+} from "./shared-4MHGS642.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/menu-above.ts
@@ -451,7 +452,10 @@ function portAbove(controls, opts = {}) {
     const word = readMenuWordDown(data);
     if (!word) return;
     if (word.what === "has") {
-      if (word.has) takeSettings(word.settings);
+      if (word.has) {
+        takeSettings(word.settings);
+        heardClientHas(word.room ?? null, void 0, { ...word.look !== void 0 ? { look: word.look } : {}, ...word.avatar !== void 0 ? { avatar: word.avatar } : {} });
+      }
       return setHas(word.has);
     }
     if (!has) return;
