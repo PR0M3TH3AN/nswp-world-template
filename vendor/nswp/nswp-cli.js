@@ -2974,7 +2974,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.121.0";
+var KIT_VERSION = "0.122.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -4924,6 +4924,8 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
         ws.close();
       } catch {
       }
+      if (ws)
+        ws.onopen = ws.onerror = ws.onclose = ws.onmessage = null;
       resolve();
     };
     let timer = setTimeout(() => done("timeout"), timeoutMs);
