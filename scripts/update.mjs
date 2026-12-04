@@ -2,6 +2,9 @@
 //
 //   npm run update              take it in
 //   npm run update -- --check   say whether a newer one is out, and change nothing
+//   node scripts/update.mjs --check --exit-code
+//                               the same, and for a script: exit 10 where there is something to take in, 0 where
+//                               not (npm would wrap any exit but 0 in an error, so a person's --check always says 0)
 //
 // A world carries its own copy of the kit: nothing loads it from anywhere else
 // while the world runs. So a world's copy grows old, and this is how it is
@@ -24,7 +27,9 @@
 // there is none. Lines the template's .gitignore has and yours doesn't are added at its end; none is taken away.
 // package.json is yours too: only the versions of the tools the template needs are brought up to the template's.
 //
-// It leaves its changes in the folder, staged and not committed: commit them once `npm run check` passes.
+// It leaves its changes in the folder, staged and not committed: commit them once `npm run check` passes. It
+// remembers which of the template's commits it took, in this repository's own git settings (`nswp.updateTook`, nothing
+// in the folder), so that the next update can tell its own uncommitted changes from yours and go on over them.
 //
 // It needs git, and this folder to be a git repository. To take the kit from
 // somewhere other than the template's own repository (a fork you trust), set
@@ -77,15 +82,45 @@ export function gitignoreMissing(mine, theirs) {
   const have = new Set((mine ?? "").split("\n").map((l) => l.trim()));
   return (theirs ?? "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && !have.has(l));
 }
+/**
+ * The parts of the kit's rules that are new or changed, by their headings, in the new file's order: a heading of two
+ * or more #, and the lines under it. The part before the first such heading is "the opening".
+ */
+export function rulesChanged(old, now) {
+  const parts = (text) => {
+    const out = new Map();
+    let name = "the opening";
+    let body = [];
+    for (const line of (text ?? "").split("\n")) {
+      const m = /^#{2,}\s+(.*\S)\s*$/.exec(line);
+      if (m) {
+        out.set(name, body.join("\n").trim());
+        name = m[1];
+        body = [];
+      } else body.push(line);
+    }
+    out.set(name, body.join("\n").trim());
+    return out;
+  };
+  const before = parts(old);
+  return [...parts(now)].filter(([name, body]) => before.get(name) !== body && (body || before.has(name))).map(([name]) => name);
+}
+
 /** What an update says of the kit's rules and CLAUDE.md: once, when it brought RULES.md in, and of CLAUDE.md each time it acts. */
-export function rulesNotes(hadRules, claude) {
+export function rulesNotes(hadRules, claude, changed = []) {
   return [
     ...(hadRules ? [] : ["- This world's AGENTS.md has the kit's rules as they were. They are in RULES.md now, and RULES.md wins wherever the two differ. Your AGENTS.md was left as it is."]),
+    // Rules that changed are named, so whoever runs the update (or an assistant) reads them before going on.
+    ...(hadRules && changed.length ? [`- \`RULES.md\` has new or changed rules: ${changed.map((h) => `"${h}"`).join(", ")}. Read them before you go on: they win over AGENTS.md.`] : []),
     ...(claude === "replaced" ? ["- `CLAUDE.md` was still the template's own, so it is the newest: read `RULES.md`, then `AGENTS.md`."] : []),
     ...(claude === "theirs" && !hadRules ? ["- Your `CLAUDE.md` is your own, so it was left as it is: add `Read RULES.md first.` at its top."] : []),
   ];
 }
 const checkOnly = process.argv.includes("--check");
+/** For a script: --check exits 10 where there is something to take in. */
+const exitCode = process.argv.includes("--exit-code");
+/** Where an update remembers the template commit it took: this repository's own git settings, nothing in the folder. */
+export const UPDATE_TOOK = "nswp.updateTook";
 
 const git = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 const tryGit = (...args) => {
@@ -123,6 +158,23 @@ export function newCommands(mine, theirs) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (tryGit("rev-parse", "--is-inside-work-tree") !== "true") stop("This folder isn't a git repository, so there is nothing to compare a newer kit with.\nRun: git init && git add -A && git commit -m \"My world\"   and try again.");
 
+  /** Whether a file has nothing unstaged in it (or isn't there). */
+  const quiet = (path) => tryGit("diff", "--quiet", "--", path) !== null;
+  /**
+   * Whether the uncommitted changes to what the template owns are this update's own last output, untouched: every one
+   * staged, nothing changed or added since, and the template's files exactly as the commit it remembers taking has
+   * them. Asked before the newest template is fetched, as finding that commit may fetch it too.
+   */
+  const ownLastOutput = (() => {
+    const took = tryGit("config", "--get", UPDATE_TOOK);
+    if (!took || !/^[0-9a-f]{40}$/.test(took)) return false;
+    if (tryGit("diff", "--quiet", "--", ...OWNED) === null) return false;
+    if (tryGit("ls-files", "--others", "--exclude-standard", "--", ...OWNED)) return false;
+    if (tryGit("cat-file", "-e", `${took}^{commit}`) === null && tryGit("fetch", "--quiet", "--depth", "1", UPSTREAM, took) === null) return false;
+    const staged = tryGit("write-tree");
+    return !!staged && OWNED.every((path) => tryGit("rev-parse", "--verify", "--quiet", `${staged}:${path}`) === tryGit("rev-parse", "--verify", "--quiet", `${took}:${path}`));
+  })();
+
   // The newest template, fetched and not merged: nothing of this world's changes until the files are copied below.
   try {
     git("fetch", "--quiet", "--depth", "1", UPSTREAM, BRANCH);
@@ -142,6 +194,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
    * newer or not, so a world whose kit is current still gets them (the stranger's walk, stage B, stops 1 and 2).
    */
   const bringOnce = () => {
+    const ignoreQuiet = quiet(".gitignore");
     // The files a world gets from the template once: each replaced only while it is still the template's own, word for
     // word, by the newest list of every one the template has shipped (the stranger's walk, stage B, stops 1 and 2).
     let shipped = {};
@@ -162,6 +215,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     if (ignoreMissing.length) {
       const had = existsSync(ignoreAt) ? readFileSync(ignoreAt, "utf8") : "";
       writeFileSync(ignoreAt, `${had}${had && !had.endsWith("\n") ? "\n" : ""}${ignoreMissing.join("\n")}\n`);
+      if (ignoreQuiet) tryGit("add", "--", ".gitignore");
     }
     return [
       ...shippedNotes(shippedChanges, UPSTREAM),
@@ -171,28 +225,35 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (!differs && !checkOnly) {
     const once = bringOnce();
     if (once.length) {
-      console.log([`Your kit (${said(mineKit)}) is the template's. From the template's own files:`, "", ...once, "", "These changes are staged and not committed. Commit them once `npm run check` passes."].join("\n"));
+      console.log([`Your kit (${said(mineKit)}) is the template's. From the template's own files:`, "", ...once, "", "Next, in this order:", "  1. npm run check", "  2. Commit what changed (it is staged, not committed): git commit -m \"Files from the template\""].join("\n"));
       process.exit(0);
     }
   }
   if (!differs) {
     const staged = git("status", "--porcelain", "--", ...OWNED);
-    console.log(`Up to date: this world has kit ${said(mineKit)}, and so does the template.${staged ? "\nIts last update isn't committed yet: commit it once `npm run check` passes." : ""}`);
+    console.log(`Up to date: this world has kit ${said(mineKit)}, and so does the template.${staged ? "\nIts last update isn't committed yet: run `npm run check`, then commit it." : ""}`);
     process.exit(0);
   }
   if (checkOnly) {
     console.log(mineKit && mineKit === theirKit
       ? `The template has changes to its own files since this world's copy, at the same kit (${mineKit}).\nRun  npm run update  to take them in. Your world's own files are left alone.`
       : `A newer kit is out.\n  This world: ${said(mineKit)}\n  The template: ${said(theirKit)}\nRun  npm run update  to take it in. Your world's own files are left alone.`);
-    process.exit(0);
+    process.exit(exitCode ? 10 : 0);
   }
 
-  // Nothing of the owner's is ever overwritten unseen: what would be replaced must be as it was last committed.
+  // Nothing of the owner's is ever overwritten unseen: what would be replaced must be as it was last committed, or be
+  // exactly the last update's own output, not committed yet (the stranger's walk, 0.125.0 to 0.128.0: a world left as
+  // the last update left it could not be updated again).
   const dirty = git("status", "--porcelain", "--", ...OWNED);
-  if (dirty) stop(`These would be replaced, and have changes that aren't committed:\n${dirty}\nCommit them or put them back (git checkout -- <path>), then run this again.`);
+  if (dirty && !ownLastOutput) stop(`These would be replaced, and have changes that aren't committed:\n${dirty}\nCommit them (git commit), or put them back as they were last committed (git checkout HEAD -- <path>), then run this again.`);
 
-  // Whether the kit's rules were here before: a world from before RULES.md is told once what it is.
+  // Whether the kit's rules were here before: a world from before RULES.md is told once what it is; one that had them
+  // is told which of them are new or changed.
   const hadRules = existsSync(join(root, "RULES.md"));
+  const oldRules = hadRules ? readFileSync(join(root, "RULES.md"), "utf8") : "";
+  // What this update writes itself is staged with the rest, where nothing of the owner's waits unstaged in it: asked
+  // before anything is written.
+  const stageOwn = ["CLAUDE.md", ".gitignore", "package.json"].filter(quiet);
   for (const path of OWNED) {
     tryGit("rm", "-r", "-q", "--ignore-unmatch", "--", path);
     if (tryGit("cat-file", "-e", `FETCH_HEAD:${path}`) !== null) git("checkout", "FETCH_HEAD", "--", path);
@@ -219,26 +280,37 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   for (const [group, name, , version] of tools) (mine[group] ??= {})[name] = version;
   for (const [name, command] of commands) (mine.scripts ??= {})[name] = command;
   if (tools.length || commands.length) writeFileSync(pkgPath, `${JSON.stringify(mine, null, 2)}\n`);
+  for (const path of stageOwn) if (existsSync(join(root, path))) tryGit("add", "--", path);
+  // Which of the template's commits this was: the next update knows its own output by it.
+  tryGit("config", UPDATE_TOOK, theirs);
+  const rulesNew = hadRules ? rulesChanged(oldRules, existsSync(join(root, "RULES.md")) ? readFileSync(join(root, "RULES.md"), "utf8") : "") : [];
 
   const notes = [
     `This takes in the NSWP kit from the template (${UPSTREAM}, ${theirs.slice(0, 7)}).`,
     "",
     `- The kit: ${said(mineKit)} → ${said(theirKit)}`,
     "- Replaced: `RULES.md` (the kit's rules), `vendor/`, `src/plumbing/`, `scripts/` and the update job. Nothing of the world's own was touched.",
-    ...rulesNotes(hadRules, claude),
+    ...rulesNotes(hadRules, claude, rulesNew),
     ...once,
     ...tools.map(([, name, from, to]) => `- A tool the template needs: \`${name}\` ${from ?? "(new)"} → ${to}`),
     ...commands.map(([name]) => `- A new command: \`npm run ${name}\``),
     "",
     "What changed in each version is in the protocol's changelog: https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/CHANGELOG.md",
+    "Nothing was built, uploaded or announced by this.",
     "",
-    // One next step, the same here and in the last line (the stranger's walk, stage B, stop 10): by hand there is
-    // nothing to merge, and the weekly job's pull request is merged once the same check passes.
-    `Next: ${tools.length ? "`npm install`, then " : ""}\`npm run check\`, and look at the world. Nothing was built, uploaded or announced by this.`,
-    "",
-    "These changes are staged and not committed. Commit them once `npm run check` passes: `git commit -m \"Kit " + (theirKit ?? "update") + "\"` (from the weekly job, merge its pull request then). Then build and upload as usual.",
   ].join("\n");
-  if (process.env.NSWP_UPDATE_NOTES) writeFileSync(process.env.NSWP_UPDATE_NOTES, `${notes}\n`);
-  console.log(`${notes}\n`);
-  console.log(tools.length ? "Next: npm install, then npm run check, then commit." : "Next: npm run check, then commit.");
+  // One order, said once, ending with the commit: to a person at a terminal, what to do; to whoever reads the weekly
+  // job's pull request, what the job did and what is theirs (the stranger's walk, 0.125.0 to 0.128.0).
+  const commit = `${tools.length ? "git add package-lock.json && " : ""}git commit -m "Kit ${theirKit ?? "update"}"`;
+  const byHand = [
+    "Next, in this order:",
+    ...(tools.length ? ["  1. npm install"] : []),
+    `  ${tools.length ? 2 : 1}. npm run check`,
+    `  ${tools.length ? 3 : 2}. Look at the world.`,
+    `  ${tools.length ? 4 : 3}. Commit what the update changed (it is staged, not committed): ${commit}`,
+    "Then build and upload as usual. Until it is committed, the next update knows these changes as its own and goes on over them; anything else changed there stops it.",
+  ].join("\n");
+  const byJob = "The weekly job ran `npm install` and `npm run check` on this, and they passed. Look at the world, then merge this pull request. Then build and upload as usual.";
+  if (process.env.NSWP_UPDATE_NOTES) writeFileSync(process.env.NSWP_UPDATE_NOTES, `${notes}\n${byJob}\n`);
+  console.log(`${notes}\n${byHand}`);
 }

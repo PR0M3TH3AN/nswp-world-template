@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { claudeChange, gitignoreMissing, OWNED, rulesNotes, shippedChange, TEMPLATE_CLAUDE } from "./update.mjs";
+import { claudeChange, gitignoreMissing, OWNED, rulesChanged, rulesNotes, shippedChange, TEMPLATE_CLAUDE, UPDATE_TOOK } from "./update.mjs";
 import { blobOf, SHIPPED_FILES } from "./record-shipped.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -160,11 +160,13 @@ describe("the files a world gets from the template once, and --check after an up
     const mine = worldOf({ "README.md": OLD_README });
     const ran = update(mine, from);
     assert.equal(ran.status, 0, ran.stderr);
-    assert.match(ran.stdout, /These changes are staged and not committed\. Commit them once `npm run check` passes/);
+    assert.match(ran.stdout, /Next, in this order:\n  1\. npm run check\n  2\. Look at the world\.\n  3\. Commit what the update changed \(it is staged, not committed\): git commit -m "Kit update"/);
+    // Said once: no second "Next" line after it.
+    assert.equal(ran.stdout.match(/Next/g).length, 1);
     const check = spawnSync(process.execPath, [join(mine, "scripts", "update.mjs"), "--check"], { encoding: "utf8", env: { ...process.env, NSWP_TEMPLATE: from, NSWP_TEMPLATE_BRANCH: "main" } });
     assert.equal(check.status, 0, check.stderr);
     assert.match(check.stdout, /Up to date/);
-    assert.match(check.stdout, /isn't committed yet: commit it once `npm run check` passes/);
+    assert.match(check.stdout, /isn't committed yet: run `npm run check`, then commit it/);
     assert.doesNotMatch(check.stdout, /newer kit is out/);
     git(mine, ...T(mine), "commit", "-q", "-m", "kit");
     const committed = spawnSync(process.execPath, [join(mine, "scripts", "update.mjs"), "--check"], { encoding: "utf8", env: { ...process.env, NSWP_TEMPLATE: from, NSWP_TEMPLATE_BRANCH: "main" } });
@@ -210,5 +212,93 @@ describe("the files a world gets from the template once, and --check after an up
       const now = blobOf(path, join(here, ".."));
       if (now) assert.ok(shipped[path]?.includes(now), `${path} as it is now isn't in scripts/shipped.json: run node scripts/record-shipped.mjs`);
     }
+  });
+});
+
+// The stranger's walk, 0.125.0 to 0.128.0, in The Tide Clock: a world left as the last update left it, updated again.
+describe("an update after one that isn't committed yet, and what it says", () => {
+  const T = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"];
+  const scripts = { "scripts/update.mjs": readFileSync(join(here, "update.mjs"), "utf8"), "scripts/record-shipped.mjs": readFileSync(join(here, "record-shipped.mjs"), "utf8") };
+  const RULES_1 = "# The kit's rules\n\nThe kit's rules.\n\n## Doors\n\nEvery way out is a portal.\n\n## Keys\n\nNever ask for a key.\n";
+  const RULES_2 = "# The kit's rules\n\nThe kit's rules.\n\n## Doors\n\nEvery way out is a portal.\n\n## Keys\n\nNever ask for a key, nor hold one.\n\n## Updating the kit\n\nCommit what an update changed.\n";
+  const tpl = () => repo(`tpl2-${Math.random().toString(36).slice(2)}`, { "RULES.md": RULES_1, "vendor/nswp/nswp-core.js": 'const KIT_VERSION = "0.127.0";\n', ...scripts, "package.json": JSON.stringify({ name: "t", scripts: {} }) });
+  const newer = (from, files) => {
+    for (const [path, text] of Object.entries(files)) writeFileSync(join(from, path), text);
+    git(from, ...T, "commit", "-q", "-am", "newer");
+  };
+  const worldNow = () => repo(`w2-${Math.random().toString(36).slice(2)}`, { "RULES.md": "# rules\n", ...scripts, "package.json": JSON.stringify({ name: "mine", scripts: {} }) });
+  const run = (dir, from, args = [], env = {}) => spawnSync(process.execPath, [join(dir, "scripts", "update.mjs"), ...args], { encoding: "utf8", env: { ...process.env, NSWP_TEMPLATE: from, NSWP_TEMPLATE_BRANCH: "main", ...env } });
+
+  it("goes on over its own last output, not committed yet, and remembers which template commit it took", () => {
+    const from = tpl();
+    const mine = worldNow();
+    const first = run(mine, from);
+    assert.equal(first.status, 0, first.stderr);
+    assert.equal(git(mine, "config", "--get", UPDATE_TOOK).trim(), git(from, "rev-parse", "HEAD").trim());
+    // Not committed; the template moves on; updated again.
+    newer(from, { "RULES.md": RULES_2, "vendor/nswp/nswp-core.js": 'const KIT_VERSION = "0.128.0";\n' });
+    const second = run(mine, from);
+    assert.equal(second.status, 0, second.stderr);
+    assert.equal(readFileSync(join(mine, "RULES.md"), "utf8"), RULES_2);
+    assert.match(second.stdout, /The kit: 0\.127\.0 → 0\.128\.0/);
+    // The rules that are new or changed are named.
+    assert.match(second.stdout, /`RULES\.md` has new or changed rules: "Keys", "Updating the kit"\. Read them before you go on: they win over AGENTS\.md\./);
+    assert.equal(git(mine, "config", "--get", UPDATE_TOOK).trim(), git(from, "rev-parse", "HEAD").trim());
+  });
+
+  it("still stops where something was changed after it, and says a way back that works for staged files", () => {
+    const from = tpl();
+    const mine = worldNow();
+    assert.equal(run(mine, from).status, 0);
+    writeFileSync(join(mine, "RULES.md"), `${readFileSync(join(mine, "RULES.md"), "utf8")}\nMy own line.\n`);
+    newer(from, { "RULES.md": RULES_2 });
+    const stopped = run(mine, from);
+    assert.equal(stopped.status, 1);
+    assert.match(stopped.stderr, /These would be replaced, and have changes that aren't committed:/);
+    assert.match(stopped.stderr, /Commit them \(git commit\), or put them back as they were last committed \(git checkout HEAD -- <path>\)/);
+    // The way back it says does put a staged file back.
+    git(mine, "checkout", "HEAD", "--", "RULES.md");
+    assert.equal(readFileSync(join(mine, "RULES.md"), "utf8"), "# rules\n");
+    // Staged by hand too: not the update's own output, so it stops.
+    const other = worldNow();
+    assert.equal(run(other, from).status, 0);
+    writeFileSync(join(other, "RULES.md"), "# rules, mine\n");
+    git(other, "add", "RULES.md");
+    newer(from, { "RULES.md": `${RULES_2}\n## More\n\nMore.\n` });
+    assert.equal(run(other, from).status, 1);
+  });
+
+  it("speaks to a person at a terminal, and to whoever reads the weekly job's pull request, each once", () => {
+    const from = tpl();
+    const mine = worldNow();
+    const notesAt = join(mine, "..", `notes-${Math.random().toString(36).slice(2)}.md`);
+    const ran = run(mine, from, [], { NSWP_UPDATE_NOTES: notesAt });
+    assert.equal(ran.status, 0, ran.stderr);
+    assert.match(ran.stdout, /Next, in this order:/);
+    assert.doesNotMatch(ran.stdout, /Before merging|merge this pull request/);
+    const forPr = readFileSync(notesAt, "utf8");
+    assert.match(forPr, /The weekly job ran `npm install` and `npm run check` on this, and they passed\. Look at the world, then merge this pull request\./);
+    assert.doesNotMatch(forPr, /Next, in this order|git commit/);
+  });
+
+  it("--check says 0 to a person always, and with --exit-code 10 where there is something to take in", () => {
+    const from = tpl();
+    const mine = worldNow();
+    assert.equal(run(mine, from).status, 0);
+    git(mine, ...T, "commit", "-q", "-m", "kit");
+    assert.equal(run(mine, from, ["--check", "--exit-code"]).status, 0);
+    newer(from, { "vendor/nswp/nswp-core.js": 'const KIT_VERSION = "0.128.0";\n' });
+    const person = run(mine, from, ["--check"]);
+    assert.equal(person.status, 0);
+    assert.match(person.stdout, /A newer kit is out/);
+    assert.equal(run(mine, from, ["--check", "--exit-code"]).status, 10);
+  });
+
+  it("names the parts of the rules that are new or changed, by their headings", () => {
+    assert.deepEqual(rulesChanged(RULES_1, RULES_1), []);
+    assert.deepEqual(rulesChanged(RULES_1, RULES_2), ["Keys", "Updating the kit"]);
+    assert.deepEqual(rulesChanged("# R\n\nOld opening.\n", "# R\n\nNew opening.\n"), ["the opening"]);
+    assert.deepEqual(rulesNotes(true, "same", ["Keys"]), ['- `RULES.md` has new or changed rules: "Keys". Read them before you go on: they win over AGENTS.md.']);
+    assert.deepEqual(rulesNotes(true, "same", []), []);
   });
 });

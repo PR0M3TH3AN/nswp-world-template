@@ -130,8 +130,11 @@ owner's key they are how other places refer to this world.
   signed again; the picture is taken again and the world signed again.
   `npm run check` fails on an item whose file is kept in `items/` and named at
   an address that isn't this world's.
-- **After `npm run update`,** run `npm run check`, and commit what it changed:
-  it leaves its changes staged and not committed.
+- **After `npm run update`,** do what its last lines say, in that order:
+  `npm install` where the tools changed, `npm run check`, look at the world,
+  then commit what it changed with the command it gives (its changes are
+  staged and not committed). Read any rules it names as new or changed in
+  this file before going on.
 
 ## How to work
 

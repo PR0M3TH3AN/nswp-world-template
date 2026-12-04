@@ -360,10 +360,19 @@ It replaces what the template owns (`RULES.md`, `vendor/`, `src/plumbing/`,
 - `.gitignore`: lines the template's has and yours doesn't are added at its end.
   None of yours is taken away.
 
-Then `npm install`, `npm run check`, look at your world, and **commit what it
-changed**: the update leaves its changes staged and not committed, and a second
-`npm run update` stops on changes that aren't committed. Then build and upload
-as usual.
+It ends by saying what to do next, in this order: `npm install` (where the
+tools changed), `npm run check`, look at your world, and **commit what it
+changed**, with the command to type: the update leaves its changes staged and
+not committed. Then build and upload as usual. Where `RULES.md` has new or
+changed rules, it names them: read those before you go on.
+
+Until you commit, a second `npm run update` knows the first one's changes as
+its own and goes on over them. Anything else changed in what the template owns
+stops it, and it says how to commit or put back each file.
+
+For a script, `node scripts/update.mjs --check --exit-code` exits 10 where
+there is something to take in, and 0 where there is not. `npm run update --
+--check` always exits 0, as npm would wrap any other exit in an error.
 
 On GitHub, a job does this for you once a week and opens a pull request when
 there is something newer (`.github/workflows/update-kit.yml`). You read it
