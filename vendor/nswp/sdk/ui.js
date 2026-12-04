@@ -17,12 +17,12 @@ import {
   mountHud,
   mountMenu,
   portHere
-} from "./shared-O66YGGQA.js";
+} from "./shared-ICCZHJWX.js";
 import {
   ICONS,
   markSvg
-} from "./shared-WU5UQRH7.js";
-import "./shared-BTGK6SC7.js";
+} from "./shared-BTFX624W.js";
+import "./shared-SB4W43IJ.js";
 import {
   CHAT_KEY,
   CLICKED_MEANINGS,
@@ -50,8 +50,10 @@ import {
   setShowsPictures,
   showsChat,
   showsPictures
-} from "./shared-UEU3QMWH.js";
-import "./shared-EVOC7FRT.js";
+} from "./shared-BZH7F4RW.js";
+import {
+  mayFetchUnasked
+} from "./shared-UUFJ6IV2.js";
 import "./shared-QLSLERQ3.js";
 export {
   CHAT_KEY,
@@ -79,6 +81,7 @@ export {
   learnFrom,
   loadPicture,
   markSvg,
+  mayFetchUnasked,
   mountHud,
   mountMenu,
   onChatChange,

@@ -27,17 +27,18 @@ import {
   somethingBrought,
   takeBrought,
   watchBrought
-} from "./shared-4HRFPEB7.js";
+} from "./shared-J7W7S7CQ.js";
 import "./shared-FWDTZDOX.js";
-import "./shared-BTGK6SC7.js";
+import "./shared-SB4W43IJ.js";
 import {
   arriveWith,
   arrivedSettings,
   currentForm,
   currentSettings,
+  mayFetchUnasked,
   reportSettings,
   startingForm
-} from "./shared-EVOC7FRT.js";
+} from "./shared-UUFJ6IV2.js";
 import "./shared-QLSLERQ3.js";
 export {
   DEVICES_OUT_EVERY_MS,
@@ -62,6 +63,7 @@ export {
   hintAsked,
   keptElsewhere,
   learnFileHosts,
+  mayFetchUnasked,
   namedHere,
   onFileHostsChange,
   ownHostsOnly,
