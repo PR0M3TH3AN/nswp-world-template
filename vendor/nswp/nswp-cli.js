@@ -891,7 +891,7 @@ var require_cjs = __commonJS({
 });
 
 // packages/cli/src/index.ts
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync as existsSync2, mkdirSync, readFileSync as readFileSync2, writeFileSync } from "node:fs";
 
 // node_modules/@noble/hashes/_u64.js
 var fromNumH = (n) => n / 2 ** 32 | 0;
@@ -2965,6 +2965,10 @@ var schnorr = /* @__PURE__ */ (() => {
   });
 })();
 
+// packages/cli/src/item-files.ts
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+
 // packages/core/dist/constants.js
 var WORLD_KIND = 37300;
 var CURATION_SET_KIND = 30004;
@@ -2974,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.126.0";
+var KIT_VERSION = "0.127.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -6382,6 +6386,59 @@ function servedFresh(cacheControl) {
 // packages/core/dist/index.js
 var VERSION = "0.1.0";
 
+// packages/cli/src/item-files.ts
+var MOST = 4e6;
+function filesOfNote(event) {
+  const out = [];
+  for (const t of event.tags) {
+    if (t[0] === "model" && t[1] && t[3]) out.push({ label: "model", url: t[1], sha256: t[3] });
+    else if (t[0] === "thumb" && t[1] && t[2]) out.push({ label: "thumb", url: t[1], sha256: t[2] });
+    else if (t[0] === "script" && t[1] && t[2]) out.push({ label: "script", url: t[1], sha256: t[2] });
+    else if (t[0] === "sound" && t[2] && t[3]) out.push({ label: `sound ${t[1]}`, url: t[2], sha256: t[3] });
+    else if (t[0] === "sends" && t[2] && t[4]) out.push({ label: `sends ${t[1]}`, url: t[2], sha256: t[4] });
+  }
+  return out;
+}
+var getOnline = async (url) => {
+  const res = await fetch(url, { redirect: "manual", signal: AbortSignal.timeout(3e4) });
+  return { status: res.status, header: (n) => res.headers.get(n), bytes: async () => new Uint8Array(await res.arrayBuffer()) };
+};
+async function checkItemFiles(dir, get = getOnline) {
+  const folder = join(dir, "signed", "items");
+  if (!existsSync(folder)) return [];
+  const checks = [];
+  for (const f of readdirSync(folder).filter((f2) => f2.endsWith(".event.json")).sort()) {
+    let event;
+    try {
+      event = JSON.parse(readFileSync(join(folder, f), "utf8"));
+    } catch {
+      continue;
+    }
+    if (event?.kind !== ITEM_KIND || !verifyEvent(event)) continue;
+    for (const file of filesOfNote(event)) {
+      let status = null;
+      let open = false;
+      let matches = null;
+      try {
+        const res = await get(file.url);
+        status = res.status;
+        open = res.header("access-control-allow-origin") === "*";
+        if (status === 200) {
+          const bytes = await res.bytes();
+          matches = bytes.length <= MOST && bytesToHex(sha256(bytes)) === file.sha256;
+        }
+      } catch {
+      }
+      checks.push({ note: `signed/items/${f}`, ...file, status, open, matches, ok: status === 200 && open && matches === true });
+    }
+  }
+  return checks;
+}
+function fileLine(c) {
+  const what = c.status === null ? "doesn't answer" : c.status !== 200 ? `answers HTTP ${c.status}` : [c.open ? "sent open" : "sent without Access-Control-Allow-Origin: *", c.matches ? "its hash matches" : "its bytes aren't the file its note signed"].join(", ");
+  return `${c.note}, ${c.label}: ${c.url} ${what}`;
+}
+
 // packages/cli/src/index.ts
 var argv = process.argv.slice(2);
 var flag = (name) => {
@@ -6503,6 +6560,14 @@ async function check(url) {
   }
   report.announcements = found;
   report.verified = anyVerified;
+  const files = await checkItemFiles(process.cwd());
+  if (files.length) {
+    out();
+    out(bold("Items' files (signed/items/)"));
+    for (const f of files) out(`  ${f.ok ? OK : BAD} ${fileLine(f)}`);
+    if (files.some((f) => !f.ok)) failed = true;
+    report.itemFiles = files.map(({ note, label, url: url2, status, open, matches, ok }) => ({ note, label, url: url2, status, open, matches, ok }));
+  }
   out();
   if (json) console.log(JSON.stringify(report, null, 2));
   else {
@@ -6512,7 +6577,7 @@ async function check(url) {
   return failed ? 1 : 0;
 }
 function validateFile(path) {
-  const data = JSON.parse(readFileSync(path, "utf8"));
+  const data = JSON.parse(readFileSync2(path, "utf8"));
   let kind = "unknown";
   let r;
   if (data?.kind === ITEM_KIND) return validateItemEvent(data);
@@ -6522,7 +6587,7 @@ function validateFile(path) {
     if (hasEventShape(data)) console.log(verifyEvent(data) ? `${OK} signature valid` : `${BAD} signature INVALID`);
   } else if (typeof data?.schema === "string" && data.schema.startsWith("nswp/manifest/")) {
     kind = "manifest";
-    r = parseManifest(data, { byteLength: readFileSync(path).length });
+    r = parseManifest(data, { byteLength: readFileSync2(path).length });
   } else if (typeof data?.schema === "string" && data.schema.startsWith("nswp/portal/")) {
     kind = "portal";
     r = parsePortal(data);
@@ -6553,7 +6618,7 @@ function validateItemInput(input) {
   if (modelPath) {
     let bytes = null;
     try {
-      bytes = new Uint8Array(readFileSync(modelPath));
+      bytes = new Uint8Array(readFileSync2(modelPath));
     } catch {
       errors.push({ code: "model-file", path: "model", message: `model: ${modelPath} couldn't be read` });
     }
@@ -6603,7 +6668,7 @@ function validateItemEvent(event) {
   return signed ? 0 : 1;
 }
 function address(path) {
-  const event = JSON.parse(readFileSync(path, "utf8"));
+  const event = JSON.parse(readFileSync2(path, "utf8"));
   if (!hasEventShape(event) || !verifyEvent(event)) {
     console.log(`${BAD} ${path} isn't a signed event: sign it first (nswp sign-item, sign-world or sign-list).`);
     return 1;
@@ -6622,12 +6687,12 @@ function address(path) {
   return 0;
 }
 function readKey(path) {
-  const hex = readFileSync(path, "utf8").trim();
+  const hex = readFileSync2(path, "utf8").trim();
   if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error(`${path} must contain a 64-character hex secret key`);
   return hexToBytes(hex);
 }
 function keygen(path) {
-  if (existsSync(path)) {
+  if (existsSync2(path)) {
     console.log(`${BAD} ${path} already exists; refusing to overwrite.`);
     return 1;
   }
@@ -6648,7 +6713,7 @@ function makeItem(path) {
   }
   let bytes;
   try {
-    bytes = new Uint8Array(readFileSync(path));
+    bytes = new Uint8Array(readFileSync2(path));
   } catch {
     console.log(`${BAD} ${path} couldn't be read`);
     return 1;
@@ -6701,6 +6766,7 @@ function makeItem(path) {
   say(`${OK} ${title}: ${measured.size.join(" \xD7 ")} m, ${measured.count.triangles} triangles, ${measured.count.meshes} meshes, ${measured.count.materials} materials${measured.count.animations.length ? `, animations: ${measured.count.animations.join(", ")}` : ""}${measured.tints.length ? `, colours a holder may choose: ${measured.tints.map((t) => t.slot).join(", ")}` : ""}`);
   say(`  Its file must be served at ${input.model.url}${files ? ` (copied to ${files}/${hash}.glb)` : ""}, with Access-Control-Allow-Origin: * so that any world can fetch it.`);
   say(`  Then: nswp validate ${outPath ?? "<this description>"} --model ${path}, nswp sign-item ${outPath ?? "<this description>"} --key-file <your key>, and nswp publish. Edit the description first if it sits, is worn or does something.`);
+  say(`  In a world made from the template, nswp is node vendor/nswp/nswp-cli.js, and its own way is: npm run try-item -- ${outPath ?? "<this description>"}, then npm run sign-item -- ${outPath ?? "<this description>"}.`);
   const guessed = heldGuessed(parseItem({ ...buildItem({ ...input, now: 0, maker: "0".repeat(64) }), pubkey: "0".repeat(64), id: "0".repeat(64), sig: "0".repeat(128) }));
   if (guessed) say(`${WARN} ${guessed}`);
   if (input.sale) {
@@ -6731,7 +6797,7 @@ function sellingFrom() {
   if (!termsPath) return no2("--terms <file> is the platform's own signed terms note: what it takes, and the service it sells through. Nothing is fixed in the kit.");
   let termsNote;
   try {
-    termsNote = JSON.parse(readFileSync(termsPath, "utf8"));
+    termsNote = JSON.parse(readFileSync2(termsPath, "utf8"));
   } catch {
     return no2(`${termsPath} couldn't be read as a signed note.`);
   }
@@ -6773,7 +6839,7 @@ function signItem(inputPath) {
     console.log(`${BAD} --key-file is required`);
     return 1;
   }
-  const read = JSON.parse(readFileSync(inputPath, "utf8"));
+  const read = JSON.parse(readFileSync2(inputPath, "utf8"));
   const inputs = Array.isArray(read) ? read : [read];
   const outPath = flag("out");
   const outDir = flag("out-dir");
@@ -6814,7 +6880,7 @@ function signWorld(inputPath) {
     console.log(`${BAD} --key-file is required`);
     return 1;
   }
-  const input = JSON.parse(readFileSync(inputPath, "utf8"));
+  const input = JSON.parse(readFileSync2(inputPath, "utf8"));
   const owed = doorPictureOwed(input);
   if (owed) {
     console.log(
@@ -6917,7 +6983,7 @@ function signList(inputPath) {
     console.log(`${BAD} --key-file is required`);
     return 1;
   }
-  const input = JSON.parse(readFileSync(inputPath, "utf8"));
+  const input = JSON.parse(readFileSync2(inputPath, "utf8"));
   if (typeof input.d !== "string" || typeof input.title !== "string" || !Array.isArray(input.worlds)) {
     console.log(`${BAD} A list needs "d", "title" and "worlds" (an array of world addresses).`);
     return 1;
@@ -6951,7 +7017,7 @@ async function worlds() {
   const skip = /* @__PURE__ */ new Set();
   const notOn = flag("not-on");
   if (notOn) {
-    const file = JSON.parse(readFileSync(notOn, "utf8"));
+    const file = JSON.parse(readFileSync2(notOn, "utf8"));
     const l = parseListEvent(file?.set ?? file);
     if (!l.ok) {
       printIssues(l.errors, l.warnings);
@@ -6984,7 +7050,7 @@ ${rows.length} world${rows.length === 1 ? "" : "s"}${notOn ? " not on that list"
   return 0;
 }
 async function publish(path) {
-  const event = JSON.parse(readFileSync(path, "utf8"));
+  const event = JSON.parse(readFileSync2(path, "utf8"));
   if (!verifyEvent(event)) {
     console.log(`${BAD} ${path} is not a validly signed event.`);
     return 1;
