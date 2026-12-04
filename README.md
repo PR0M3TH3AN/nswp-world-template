@@ -224,6 +224,11 @@ address that isn't in `dist/`, so a file that would answer 404 is found before t
    press holds it. It works only on this machine, it is never put in a bag or shown to anyone else in the room, and
    `npm run build` leaves `try/` out. `npm run try-item -- --clear` tries nothing.
 
+   - **See it in hand without a browser:** `npm run look -- --hold lantern` (its `d`) writes `look.png` with it held.
+   - **Try giving it away before it is published:** if `items_offered` in `world.json` names a coordinate whose last
+     part is its `d` (`37303:<key>:lantern`, step 4), the tried item stands in for it on this machine. A press on the
+     thing that offers it holds the tried one, and `try-item` says so. Nothing is put in a bag.
+
 2. **Sign it**, once it is right:
 
    ```bash
@@ -365,7 +370,8 @@ npm run look
 ```
 
 writes `look.png`, the view from where visitors arrive (it needs Google Chrome
-installed). `npm run look -- --around` writes one picture each way. It is for
+installed). `npm run look -- --around` writes one picture each way, and
+`npm run look -- --hold <name>` holds an item `npm run try-item` is trying. It is for
 an AI assistant that can't open a browser, and for a quick check of your own.
 
 ## Three rules

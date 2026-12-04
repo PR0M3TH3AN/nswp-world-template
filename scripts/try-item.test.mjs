@@ -6,7 +6,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { filesNamed, forTrying, TRY_HOST } from "./try-item.mjs";
+import { filesNamed, forTrying, standsInFor, TRY_HOST } from "./try-item.mjs";
 
 const sha = (b) => createHash("sha256").update(b).digest("hex");
 
@@ -35,4 +35,13 @@ test("found and checked by hash, then named at this machine's own address; the d
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("a tried item stands in for what this world offers by the same name, and for nothing else", () => {
+  const key = "ab".repeat(32);
+  const world = { items_offered: [`37303:${key}:lantern`, `37303:${key}:lantern-two`, "naddr1qqqqqq", 7] };
+  assert.deepEqual(standsInFor("lantern", world), [`37303:${key}:lantern`]);
+  assert.deepEqual(standsInFor("mug", world), []);
+  assert.deepEqual(standsInFor("lantern", {}), []);
+  assert.deepEqual(standsInFor("lantern", undefined), []);
 });

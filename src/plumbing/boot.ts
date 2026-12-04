@@ -1229,8 +1229,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     // Their bag, and the one thing in their hand. A world looks through its visitor's bag; changing it is done at
     // their own client. The one exception: a thing this world offers is put in their bag by their own sign-in
     // address (BitLogin's `bagAdd`, the kit's bag-add.ts), where no client above writes the bag: an account is asked
-    // once to let this world, a guest isn't. A visitor nobody signs for has no bag, and no tab.
-    if (signerNamed()) {
+    // once to let this world, a guest isn't. A visitor nobody signs for has no bag, and no tab, except on the builder's
+    // own machine with something being tried (`npm run try-item`): `npm run dev` over http names no signer, and the
+    // tried thing is held from the Bag, so the tab is there for it, with nothing in a bag.
+    if (signerNamed() || items.trying().length > 0) {
       const me = () => (worldSigner().state === "unlocked" ? worldSigner().pubkey : null);
       const adding = worldBagAdd(controls, { presenting: () => renderer.xr.isPresenting, mayAdd: () => !above.has });
       // Things for sale, bought on the visitor's own sign-in address: closed while the kit's SELLING_OPEN is false,
@@ -1259,7 +1261,15 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
         allowed: adding.allowed,
         ask: adding.ask,
       });
-      pressOffered = (item) => bagging.press(item);
+      // On the builder's own machine, an item tried here stands in for one this world offers by the same name (`d`),
+      // so the offer can be pressed before the item is signed and published: the press holds the tried one.
+      const standIns = new Map<string, string>();
+      for (const coordinate of itemsHere.map((e) => offeredCoordinate(e))) {
+        const stand = items.trying().find((t) => t.d === coordinate.split(":").slice(2).join(":"));
+        if (stand) standIns.set(coordinate, stand.id);
+      }
+      for (const [coordinate, id] of standIns) console.info(`nswp: on this machine, ${coordinate} is the item tried here (${id.split(":").slice(2).join(":")}) until it is published.`);
+      pressOffered = (item) => bagging.press(standIns.get(item) ?? item);
       worldSigner().onChange(() => bagging.refresh());
     }
     // A proof that comes with a receipt, and showing what they bought turned on or off: said to the room again. Closed,

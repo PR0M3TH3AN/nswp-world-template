@@ -137,7 +137,8 @@ owner's key they are how other places refer to this world.
   black, or have the visitor arrive facing a wall. If you can't open a browser,
   run `npm run look`. It writes `look.png`, the view from the main entrance;
   open that file and check it. `npm run look -- --around` writes four pictures,
-  one each way, and `--at x,z` stands somewhere else. If you can't look at
+  one each way, `--at x,z` stands somewhere else, and `--hold <name>` holds
+  an item `npm run try-item` is trying. If you can't look at
   pictures either, tell the owner plainly that nobody has seen the result.
 - To look at the result in a browser, open the dev address. Add `?xr=emulate`
   for an emulated Meta Quest 3.
@@ -382,8 +383,12 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   `npm run dev` serves and `npm run build` leaves out. The plumbing hands
   `try/items.json` to `createItems({ trying })` only where the page is on
   the builder's own machine (`isTryingHost`), and the Bag shows each as
-  "Try: …", seen only by them. Never hand the kit unsigned items any other
-  way, and never put `try/` in what is deployed. Running `npm run try-item` is
+  "Try: …", seen only by them. With something tried, the Bag is there even
+  where no signer is named (`npm run dev` over http names none). A tried item
+  stands in for an `items_offered` coordinate with the same `d`, so a press
+  on the thing that offers it holds the tried one; nothing is put in a bag.
+  Never hand the kit unsigned items any other way, and never put `try/` in
+  what is deployed. Running `npm run try-item` is
   safe; `npm run sign-item` is yours only when the owner asked for the item
   to be made ready (above).
 - **An item's own files (`items/`).** An item made for this world keeps its
