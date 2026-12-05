@@ -573,6 +573,45 @@ is, and stops if the line isn't `true` or `false`, or if the rules in `dist/`
 don't match it. A string run as code (`'unsafe-eval'`) is never allowed,
 whatever you set.
 
+### Music: a choir that sings a work of the archive
+
+The kit's choir sings any work of the Thesaurus Musicae Sacrae
+(music.theologyinsights.org), each singer's own part made on the visitor's
+device from the score (NSWP-18). Three steps:
+
+1. Bring the work in, by its id on the archive (`work.html?id=…`):
+
+   ```sh
+   node vendor/nswp/nswp-cli.js music add hymns-doxology-old-hundredth
+   ```
+
+   It copies the work's files into `music/<work>/`, with the soundfonts
+   its instruments name. Each file is pinned by its hash in
+   `music/<work>/fetched.json`, and its performance is read back by the
+   kit. It fetches from the archive once, on your machine. A visitor
+   never fetches from anywhere but your site.
+2. Name the works your world performs in `world.json`, beside `world`, and
+   turn WebAssembly on (the music engine is WebAssembly):
+
+   ```json
+   "music": ["hymns-doxology-old-hundredth"],
+   "webassembly": true
+   ```
+
+3. `npm run build`. Your site then serves the kit's music engine at
+   `music/kit/`, and each work beside it:
+   - the engine is the archive's render library, the Chimera notes engine
+     and FluidSynth, each with its licence and a `provenance.json` of every
+     file's source and hash;
+   - in your scene, `makeSingerParts({ library: "/music/kit/render/renderer.js",
+     engineBase: "/music/kit/engine/", workBase: "/music/<work>/" }, onPart)`
+     from `nswp-sdk/music` makes the parts. Until a singer's part is made, a
+     stand-in voice sings it, and one voice of each section is made first.
+
+A world that names no music serves none of it. `npm run check` stops if a
+work named isn't brought in or a file isn't the one pinned, and warns if
+WebAssembly is off (then only the stand-in voices sing).
+
 ## Working on it from inside it
 
 **It moves the way people expect.** Casual, which a visitor gets: click

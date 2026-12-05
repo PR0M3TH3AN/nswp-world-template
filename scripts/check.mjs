@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { checkEntryPlaces, doorPictureOwed, softPictureMissing, itemsOffered, KIT_VERSION, parseManifest, parseWorldEvent, portalTarget, verifyOrigin } from "../vendor/nswp/nswp-core.js";
-import { dist, itemDescriptions, itemFiles, itemFilesOwed, itemsMadeElsewhere, LOCAL_MAP, madeUpHost, readConfig, readDoors, readSigned, root, scriptRulesIn, templates, upToDate, validate, webassemblyOn } from "./lib.mjs";
+import { dist, itemDescriptions, itemFiles, itemFilesOwed, itemsMadeElsewhere, LOCAL_MAP, madeUpHost, musicWorks, readConfig, readDoors, readSigned, root, scriptRulesIn, templates, upToDate, validate, webassemblyOn } from "./lib.mjs";
 
 let failed = 0;
 const ok = (msg) => console.log(`✔ ${msg}`);
@@ -222,6 +222,29 @@ if (!signed.world) {
     }
   }
   if (!missing) ok(`the kit's own files are served from this world: the Docent (docent/kit/), the held hands and the sounds`);
+}
+
+// 5c'. Music (NSWP-18): where world.json names the works this world performs, the kit's music engine is served at
+// music/kit/, every file as the kit in vendor/ has it, and each work beside it as brought in. Where it names none,
+// none of it is served.
+{
+  const works = musicWorks(files.config);
+  const kit = join(root, "vendor", "nswp", "music");
+  if (!works.length) {
+    if (existsSync(join(dist, "music"))) bad("dist/music/ is there, and world.json names no music. Run `npm run build`.");
+    else ok("music: none named in world.json, and none served");
+  } else if (!existsSync(kit)) bad("world.json names music, and the kit in vendor/ has no music/. Run `npm run update`.");
+  else {
+    const kitFiles = (function list(d, base = d) {
+      return readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? list(join(d, e.name), base) : [relative(base, join(d, e.name))]));
+    })(kit);
+    const off = kitFiles.filter((f) => !existsSync(join(dist, "music", "kit", f)) || sha256(join(kit, f)) !== sha256(join(dist, "music", "kit", f)));
+    const missing = works.filter((w) => !existsSync(join(dist, "music", w, "render.json")));
+    if (off.length) bad(`dist/music/kit/ isn't the kit's own (${off.length} file${off.length === 1 ? "" : "s"}, such as ${off[0]}). Run \`npm run build\`.`);
+    else if (missing.length) bad(`dist/music/ has no ${missing.join(", ")}. Run \`npm run build\`.`);
+    else ok(`music: the kit's engine at music/kit/ (${kitFiles.length} files), and ${works.length === 1 ? `the work ${works[0]}` : `${works.length} works`} beside it`);
+    if (!webassemblyOn(files.config)) warn('world.json names music, and WebAssembly is off: the browser will refuse the music engine, and only stand-in voices will sing. Add "webassembly": true beside "world".');
+  }
 }
 
 // 5d. Items being tried (`npm run try-item`) are for this machine alone: never in what is deployed.

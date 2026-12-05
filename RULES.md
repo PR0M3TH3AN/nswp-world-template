@@ -386,6 +386,20 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   headset as they are sung (NSWP-18). It follows the visitor's own "Words
   of what is sung": where they turned it off, the words are hidden. Don't
   show the words another way where it is off.
+- **Music the world performs (`"music"` in `world.json`, beside `world`).**
+  The works it performs, by their ids, each brought into `music/<work>/` by
+  `node vendor/nswp/nswp-cli.js music add <work>` and pinned there. Where it
+  names any, the build serves the kit's music engine at `music/kit/` (from
+  `vendor/nswp/music/`, with its provenance and licences) and each work
+  beside it. The parts are made on the visitor's device by `nswp-sdk/music`.
+  - It is the site's own setting, never part of the signed announcement.
+  - The engine is WebAssembly, so it needs `"webassembly": true`: ask the owner
+    (see WebAssembly below).
+  - Never fetch a work, the engine or a soundfont from the archive's site in
+    the page: everything is served from this site.
+  - Never edit a work's files or the engine by hand. Bring a work in again
+    with `--update`. `npm run check` fails on a file that isn't the one
+    pinned, or on a work named and not brought in.
 - **Music between visitors.** A visitor can share the music they are playing
   with people near them, and others hear it only if they turned that on. It
   fades with distance. To have none of it in your world, set

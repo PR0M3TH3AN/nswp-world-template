@@ -87,6 +87,10 @@ cpSync(join(repo, "packages", "sdk", "assets", "hands"), join(out, "hands"), { r
 // The Docent, the figure every other visitor is drawn as (the kit's docent.ts), with a note of where it came from. A
 // world that doesn't serve it draws everyone else as a plain stand-in.
 cpSync(join(repo, "packages", "sdk", "assets", "docent"), join(out, "docent"), { recursive: true });
+// The music archive's engine (NSWP-18, "Where the sound comes from"): its render library, the Chimera notes engine and
+// FluidSynth, each with its licence and a provenance file of every file's source and hash. Served at music/kit/ only by
+// a world whose world.json names music; no soundfonts (a world brings its own with `nswp music add`).
+cpSync(join(repo, "packages", "sdk", "assets", "music"), join(out, "music"), { recursive: true });
 
 const version = JSON.parse(readFileSync(join(repo, "packages/core/package.json"), "utf8")).version;
 const source = { repository: git("remote", "get-url", "origin"), commit: git("rev-parse", "HEAD"), dirty };
