@@ -7,7 +7,7 @@ import {
   keptSize,
   setDrawnAtOwnSize,
   sizeSwitch
-} from "./shared-3PI6DPEU.js";
+} from "./shared-ZXK27IZS.js";
 import {
   mountMenu,
   portHere,
@@ -34,7 +34,7 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-OF3S3BRM.js";
+} from "./shared-S2HTAOLP.js";
 import {
   BAR_FIRST,
   STANDARD_TABS,
