@@ -1,4 +1,6 @@
 import {
+  BODY_RADIUS,
+  FOOTPRINT_MOST,
   GROUND,
   MeshBuilder,
   OFFER_COLUMN_X,
@@ -6,6 +8,7 @@ import {
   OFFER_TILES_KEPT,
   PORTAL_HEIGHT,
   PORTAL_WIDTH,
+  SEAT_PLACE,
   addArchFrame,
   addBench,
   addCrystal,
@@ -22,20 +25,27 @@ import {
   addWall,
   archFrameGeometry,
   bandProfile,
+  cleanFootprint,
+  cleanSeat,
   createAlloy,
   createDoorOffers,
   createEnvironment,
   createHalo,
   createHome,
   createPortalGate,
+  createSeats,
+  createSolids,
   doorOfferPlaces,
+  inFrame,
   loopFrames,
   metalTone,
   mouldingPaint,
   mouldingProfile,
   offerTilesInfo,
+  onFootprint,
+  seatPlaces,
   wireFrameGeometry
-} from "./shared-2R3LCUIL.js";
+} from "./shared-WHGI2QUI.js";
 import "./shared-SM54PXLZ.js";
 import {
   OFFER_ICONS
@@ -51,6 +61,8 @@ import "./shared-UBZ34GUM.js";
 import "./shared-DVNNQBID.js";
 import "./shared-QLSLERQ3.js";
 export {
+  BODY_RADIUS,
+  FOOTPRINT_MOST,
   GROUND,
   MeshBuilder,
   OFFER_COLUMN_X,
@@ -59,6 +71,7 @@ export {
   OFFER_TILES_KEPT,
   PORTAL_HEIGHT,
   PORTAL_WIDTH,
+  SEAT_PLACE,
   addArchFrame,
   addBench,
   addCrystal,
@@ -75,17 +88,24 @@ export {
   addWall,
   archFrameGeometry,
   bandProfile,
+  cleanFootprint,
+  cleanSeat,
   createAlloy,
   createDoorOffers,
   createEnvironment,
   createHalo,
   createHome,
   createPortalGate,
+  createSeats,
+  createSolids,
   doorOfferPlaces,
+  inFrame,
   loopFrames,
   metalTone,
   mouldingPaint,
   mouldingProfile,
   offerTilesInfo,
+  onFootprint,
+  seatPlaces,
   wireFrameGeometry
 };

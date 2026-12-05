@@ -6415,6 +6415,9 @@ function servedFresh(cacheControl) {
   return age !== void 0 && /^\d+$/.test(age) && Number(age) === 0;
 }
 
+// packages/core/dist/performance.js
+var PERFORMANCE_SECONDS_MOST = 4 * 3600;
+
 // packages/core/dist/index.js
 var VERSION = "0.1.0";
 

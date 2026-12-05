@@ -36,8 +36,12 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
     halo.position.set(x, 1.64, z);
     scene.add(halo);
   }
-  addBench(builder.at([-5, 0, 2], 60), soft);
-  addBench(builder.at([5, 0, 2], -60), soft);
+  // A bench is solid, and a seat: each piece hands back its footprint (and a bench its seat), and `ctx.solid` keeps
+  // visitors from walking through it.
+  for (const bench of [addBench(builder.at([-5, 0, 2], 60), soft), addBench(builder.at([5, 0, 2], -60), soft)]) {
+    ctx.solid(bench.footprint);
+    ctx.seat(bench.seat);
+  }
   addCrystal(builder, 1.1, 4, [-8, 0, -12], 30);
   addCrystal(builder, 0.8, 7, [9, 0, -6], 200);
   addCrystal(builder, 0.6, 2, [1, 0, -15], 90);
