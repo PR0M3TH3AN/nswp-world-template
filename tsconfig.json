@@ -17,7 +17,8 @@
       "nswp-sdk/ui": ["./vendor/nswp/sdk-types/ui.d.ts"],
       "nswp-sdk/terminal": ["./vendor/nswp/sdk-types/terminal.d.ts"],
       "nswp-sdk/menu-above": ["./vendor/nswp/sdk-types/menu-above.d.ts"],
-      "nswp-sdk/menu": ["./vendor/nswp/sdk-types/menu.d.ts"]
+      "nswp-sdk/menu": ["./vendor/nswp/sdk-types/menu.d.ts"],
+      "nswp-sdk/music": ["./vendor/nswp/sdk-types/music.d.ts"]
     }
   },
   "include": ["src"]

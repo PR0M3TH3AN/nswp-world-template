@@ -4,6 +4,7 @@ import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@ns
 import type { PortalGate } from "nswp-sdk/home";
 import type { Achievements, DoorHall, FigureStyle, GrabOptions, PanelContent, PanelPlace, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
+import type { Captions, Performer } from "nswp-sdk/music";
 
 /** world.json */
 export interface WorldConfig {
@@ -121,6 +122,12 @@ export interface SceneContext {
    * back by calling what this returns. Counted with every other reason: the music comes up only when all let go.
    */
   holdMusicBack(reason: string): () => void;
+  /**
+   * The words of a performance on the visitor's screen and in a headset, as they are sung (NSWP-18, "The words on
+   * screen"): the kit's captions for a singer, already following the visitor's own "Words of what is sung" (off, they
+   * are hidden). Call `update(time, distance, xr)` each frame, and `dispose()` when it is over.
+   */
+  captions(performer: Performer, options?: { near?: number; far?: number }): Captions;
   /** How the visitor arrived, or null if they came by an ordinary link. */
   arrival: Arrival | null;
   /**

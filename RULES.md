@@ -375,6 +375,11 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   through it. "Room echo" is the visitor's to turn off. For a moment of the
   world's own, `ctx.holdMusicBack(reason)` steps the place's music back and
   returns how to bring it up.
+- **The words of what is sung.** For a performance of the world's own,
+  `ctx.captions(singer)` shows its words on the visitor's screen and in a
+  headset as they are sung (NSWP-18). It follows the visitor's own "Words
+  of what is sung": where they turned it off, the words are hidden. Don't
+  show the words another way where it is off.
 - **Music between visitors.** A visitor can share the music they are playing
   with people near them, and others hear it only if they turned that on. It
   fades with distance. To have none of it in your world, set

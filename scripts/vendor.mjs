@@ -65,6 +65,8 @@ run(esbuild, [
   "menu=packages/sdk/src/menu.ts",
   // A terminal on the owner's own computer, for a world they are building. Fetched only when they bring one.
   "terminal=packages/sdk/src/terminal.ts",
+  // Performances (NSWP-18): the words of what is sung on the visitor's screen and in a headset (`ctx.captions`).
+  "music=packages/sdk/src/music.ts",
   ...common,
   "--splitting",
   "--chunk-names=shared-[hash]",
