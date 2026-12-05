@@ -23,6 +23,7 @@ import { addDoorControls, createControls, type Controls, type ControlsMoving, ty
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
 import { helpWords, keepMenu, portAbove } from "nswp-sdk/menu-above";
+import { Captions } from "nswp-sdk/music";
 import site from "virtual:site";
 import configJson from "../../world.json";
 import type { BuildScene, PortalOptions, SceneContext, WorldConfig } from "./types.js";
@@ -421,6 +422,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     acoustics: (acoustics: unknown) => sounds.setAcoustics(acoustics),
     audio: { context: sounds.context, music: sounds.input("music"), effects: sounds.input("effects") },
     holdMusicBack: (reason: string) => sounds.holdBack(reason),
+    captions: (performer, options = {}) => new Captions(performer, document.body, { ...options, sounds }),
     arrival: context,
     play: scenePlay,
     scores,
