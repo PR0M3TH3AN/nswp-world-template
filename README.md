@@ -120,7 +120,8 @@ In your world's room, everyone is the kit's **Docent**, a robot in their own loo
 its head, and what its eye and chest show. You add nothing. To fit everyone's colours to your world, return
 `figureStyle: { palette: [...] }` from your scene ([`RULES.md`](RULES.md), "Other people"). A visitor changes their
 look in their own client, never in your world: the menu's "Change how you look" takes them there, and BitPortal shows
-"Your look" over every world opened from it.
+"Your look" over every world opened from it. A look they change while they are here, their client saying so after your world
+came up, is worn at once, and everyone in your world's room sees the new one: you add nothing for that either.
 The Docent's file comes with the kit and your build serves it from your own site (`docent/kit/`): upload the whole of
 `dist/`, or other visitors are drawn as plain stand-ins. `npm run check` fails if it is missing.
 
