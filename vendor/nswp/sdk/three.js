@@ -33,6 +33,7 @@ import {
   PAD_SIZES,
   PANEL_LIMITS,
   PANEL_LOOKS,
+  PORTAL_PICTURE_FADE_S,
   PORTAL_WATER,
   RUN_PAST,
   SITE_CHECK_KEPT_MS,
@@ -124,6 +125,7 @@ import {
   paintHealth,
   panoramaTexture,
   partOnView,
+  portalPictureShown,
   readPad,
   readProfile,
   recordClip,
@@ -133,6 +135,7 @@ import {
   salePrice,
   scriptAllowed,
   seekPass,
+  setPortalPicture,
   setShowsBought,
   setShowsItems,
   showsBought,
@@ -158,7 +161,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-JTSJ5FU6.js";
+} from "./shared-IHQ47CJB.js";
 import "./shared-LYS2LTQ7.js";
 import {
   addDoorControls,
@@ -334,6 +337,7 @@ export {
   PERSON_FACES,
   PICTURE_LIMITS,
   PITCH_LIMIT,
+  PORTAL_PICTURE_FADE_S,
   PORTAL_WATER,
   RUN,
   RUN_PAST,
@@ -474,6 +478,7 @@ export {
   paintHealth,
   panoramaTexture,
   partOnView,
+  portalPictureShown,
   prefersFullscreen,
   publishBacked,
   queryBacked,
@@ -495,6 +500,7 @@ export {
   seekPass,
   sendWell,
   setLookScale,
+  setPortalPicture,
   setShowsBought,
   setShowsItems,
   setShowsPictures,

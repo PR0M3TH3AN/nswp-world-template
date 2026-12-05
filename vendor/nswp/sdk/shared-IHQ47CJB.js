@@ -1388,7 +1388,7 @@ function layRows(o, s, scale, inner) {
     y += h + gap;
     open = [];
   };
-  const full = (b) => {
+  const full2 = (b) => {
     close();
     const box = { ...b, x: 0, y, w: inner };
     boxes.push(box);
@@ -1397,14 +1397,14 @@ function layRows(o, s, scale, inner) {
     return box;
   };
   const half = (b) => {
-    if (!two) return full(b);
+    if (!two) return full2(b);
     const box = { ...b, x: open.length ? colW + gap : 0, y, w: colW };
     boxes.push(box);
     open.push(box);
     if (open.length === 2) close();
     return box;
   };
-  if (s.card) full(layCard(m, scale, s.card, inner, two));
+  if (s.card) full2(layCard(m, scale, s.card, inner, two));
   let whose = "";
   let run = null;
   const flushRun = () => {
@@ -1417,7 +1417,7 @@ function layRows(o, s, scale, inner) {
       const per = Math.max(1, Math.floor((inner - pad[1] * 2 + SHEET_LOOK.swatches.gap[1]) / (W3.width + SHEET_LOOK.swatches.gap[1])));
       const each = W3.arch[1] + W3.gap + Math.max(0, W3.sill[1] + W3.sillAt) + W3.gap + W3.text * S * scale * LH;
       const rows = Math.ceil(r.items.length / per);
-      const box = full({ id: `swatches:${r.items[0].id}`, kind: "swatches", h: pad[0] + rows * each + (rows - 1) * SHEET_LOOK.swatches.gap[0] + pad[2] });
+      const box = full2({ id: `swatches:${r.items[0].id}`, kind: "swatches", h: pad[0] + rows * each + (rows - 1) * SHEET_LOOK.swatches.gap[0] + pad[2] });
       r.items.forEach((item, i) => boxes.push({ id: `act:${item.id}`, kind: "swatch", item, x: box.x + pad[1] + i % per * (W3.width + SHEET_LOOK.swatches.gap[1]), y: box.y + pad[0] + Math.floor(i / per) * (each + SHEET_LOOK.swatches.gap[0]), w: W3.width, h: each, lines: [item.label] }));
     } else {
       const T = SHEET_LOOK.tile;
@@ -1429,7 +1429,7 @@ function layRows(o, s, scale, inner) {
       const heights = r.items.map((item) => 2 + T.pad[0] + T.pad[2] + pic + T.gap + words(item).length * T.text * S * scale * T.line);
       const rows = Math.ceil(r.items.length / per);
       const rowH = Array.from({ length: rows }, (_, k) => Math.max(...heights.slice(k * per, k * per + per)));
-      const box = full({ id: `tiles:${r.items[0].id}`, kind: "tiles", h: SHEET_LOOK.tiles.pad[0] + rowH.reduce((a, b) => a + b, 0) + (rows - 1) * SHEET_LOOK.tiles.gap + SHEET_LOOK.tiles.pad[2] });
+      const box = full2({ id: `tiles:${r.items[0].id}`, kind: "tiles", h: SHEET_LOOK.tiles.pad[0] + rowH.reduce((a, b) => a + b, 0) + (rows - 1) * SHEET_LOOK.tiles.gap + SHEET_LOOK.tiles.pad[2] });
       let ty = box.y + SHEET_LOOK.tiles.pad[0];
       for (let k = 0; k < rows; k++) {
         r.items.slice(k * per, k * per + per).forEach((item, i) => boxes.push({ id: `act:${item.id}`, kind: "tile", item, x: i * (tw + SHEET_LOOK.tiles.gap), y: ty, w: tw, h: rowH[k], lines: words(item) }));
@@ -1441,7 +1441,7 @@ function layRows(o, s, scale, inner) {
     if ((item.from ?? "") !== whose) {
       flushRun();
       whose = item.from ?? "";
-      if (whose) full({ id: `from:${whose}`, kind: "from", h: SHEET_LOOK.from.top + SHEET_LOOK.from.text * S * scale * LH, lines: [whose.toUpperCase()] });
+      if (whose) full2({ id: `from:${whose}`, kind: "from", h: SHEET_LOOK.from.top + SHEET_LOOK.from.text * S * scale * LH, lines: [whose.toUpperCase()] });
     }
     const laid = kindLaid(item);
     if (laid === "run") {
@@ -1453,21 +1453,21 @@ function layRows(o, s, scale, inner) {
     flushRun();
     if (item.kind === "line") {
       const lines = wrapWords2(m, item.label, font(scale), inner - 2 * SHEET_LOOK.line.pad[1] - SHEET_LOOK.text.icon * S * scale - SHEET_LOOK.line.gap);
-      full({ id: `line:${item.id}`, kind: "line", item, lines, h: 2 * SHEET_LOOK.line.pad[0] + Math.max(lines.length * S * scale * LH, SHEET_LOOK.line.iconAt + SHEET_LOOK.text.icon * S * scale) });
+      full2({ id: `line:${item.id}`, kind: "line", item, lines, h: 2 * SHEET_LOOK.line.pad[0] + Math.max(lines.length * S * scale * LH, SHEET_LOOK.line.iconAt + SHEET_LOOK.text.icon * S * scale) });
     } else if (item.kind === "field") {
       const F = SHEET_LOOK.field;
       const to = o.title ? [`What you type here goes to ${o.title}.`] : [];
-      full({ id: `act:${item.id}`, kind: "field", item, lines: to, h: 2 + 2 * F.pad[0] + F.box + (to.length ? F.gap[0] + F.to * S * scale * LH : 0) });
+      full2({ id: `act:${item.id}`, kind: "field", item, lines: to, h: 2 + 2 * F.pad[0] + F.box + (to.length ? F.gap[0] + F.to * S * scale * LH : 0) });
     } else if (item.kind === "slider") {
       const D = SHEET_LOOK.slide;
-      full({ id: `act:${item.id}`, kind: "slider", item, h: 2 + 2 * D.pad[0] + Math.max(SHEET_LOOK.text.icon * S * scale, S * scale * LH) + D.gap[0] + D.bar });
+      full2({ id: `act:${item.id}`, kind: "slider", item, h: 2 + 2 * D.pad[0] + Math.max(SHEET_LOOK.text.icon * S * scale, S * scale * LH) + D.gap[0] + D.bar });
     } else if (item.kind === "file") {
       const parts = rowParts(m, scale, item, inner);
       const to = o.title ? [`The file you choose goes to ${o.title}.`] : [];
-      full({ id: `act:${item.id}`, kind: "file", item, lines: parts.lines, h: parts.h + (to.length ? SHEET_LOOK.takes.gap + SHEET_LOOK.takes.to * S * scale * LH : 0) });
+      full2({ id: `act:${item.id}`, kind: "file", item, lines: parts.lines, h: parts.h + (to.length ? SHEET_LOOK.takes.gap + SHEET_LOOK.takes.to * S * scale * LH : 0) });
     } else {
       const parts = rowParts(m, scale, item, laid === "full" ? inner : colW);
-      (laid === "full" ? full : half)({ id: `act:${item.id}`, kind: "row", item, lines: parts.lines, h: parts.h });
+      (laid === "full" ? full2 : half)({ id: `act:${item.id}`, kind: "row", item, lines: parts.lines, h: parts.h });
     }
   }
   flushRun();
@@ -2566,27 +2566,27 @@ function createProfiles(opts = {}) {
   })();
   const watchers3 = /* @__PURE__ */ new Set();
   const noAnswer = createNoAnswer(now);
-  let kept3 = null;
+  let kept2 = null;
   const all = () => {
-    if (kept3) return kept3;
-    kept3 = {};
+    if (kept2) return kept2;
+    kept2 = {};
     try {
       const read = JSON.parse(store?.getItem(KEY) ?? "{}");
       if (read && typeof read === "object" && !Array.isArray(read)) {
         for (const [k, v] of Object.entries(read)) {
           if (!isHex64(k) || !v || typeof v !== "object") continue;
-          kept3[k] = { name: cleanName(typeof v.name === "string" ? v.name : ""), picture: cleanPicture(v.picture), about: cleanAbout(v.about), at: typeof v.at === "number" ? v.at : 0, asked: typeof v.asked === "number" ? v.asked : 0 };
+          kept2[k] = { name: cleanName(typeof v.name === "string" ? v.name : ""), picture: cleanPicture(v.picture), about: cleanAbout(v.about), at: typeof v.at === "number" ? v.at : 0, asked: typeof v.asked === "number" ? v.asked : 0 };
         }
       }
     } catch {
     }
-    return kept3;
+    return kept2;
   };
   const save = () => {
     const entries = Object.entries(all());
-    if (entries.length > MOST) kept3 = Object.fromEntries(entries.sort((a, b) => b[1].asked - a[1].asked).slice(0, MOST));
+    if (entries.length > MOST) kept2 = Object.fromEntries(entries.sort((a, b) => b[1].asked - a[1].asked).slice(0, MOST));
     try {
-      store?.setItem(KEY, JSON.stringify(kept3));
+      store?.setItem(KEY, JSON.stringify(kept2));
     } catch {
     }
   };
@@ -3043,8 +3043,8 @@ var GATE_TIMES = { grace: 120, look: 300, goodFor: 86400 };
 var LISTS_KEY = "nswp:owner-lists";
 function rememberedLists() {
   try {
-    const kept3 = JSON.parse(globalThis.localStorage?.getItem(LISTS_KEY) ?? "{}");
-    return kept3 && typeof kept3 === "object" && !Array.isArray(kept3) ? kept3 : {};
+    const kept2 = JSON.parse(globalThis.localStorage?.getItem(LISTS_KEY) ?? "{}");
+    return kept2 && typeof kept2 === "object" && !Array.isArray(kept2) ? kept2 : {};
   } catch {
     return {};
   }
@@ -3052,16 +3052,16 @@ function rememberedLists() {
 function rememberList(d, event) {
   try {
     const all = { ...rememberedLists(), [d]: event };
-    const kept3 = Object.entries(all).sort((a, b) => (b[1]?.created_at ?? 0) - (a[1]?.created_at ?? 0)).slice(0, 24);
-    globalThis.localStorage?.setItem(LISTS_KEY, JSON.stringify(Object.fromEntries(kept3)));
+    const kept2 = Object.entries(all).sort((a, b) => (b[1]?.created_at ?? 0) - (a[1]?.created_at ?? 0)).slice(0, 24);
+    globalThis.localStorage?.setItem(LISTS_KEY, JSON.stringify(Object.fromEntries(kept2)));
   } catch {
   }
 }
 var GOOD_KEY = "nswp:receipts:good";
 function goodAt() {
   try {
-    const kept3 = JSON.parse(globalThis.localStorage?.getItem(GOOD_KEY) ?? "{}");
-    return kept3 && typeof kept3 === "object" && !Array.isArray(kept3) ? kept3 : {};
+    const kept2 = JSON.parse(globalThis.localStorage?.getItem(GOOD_KEY) ?? "{}");
+    return kept2 && typeof kept2 === "object" && !Array.isArray(kept2) ? kept2 : {};
   } catch {
     return {};
   }
@@ -3294,17 +3294,17 @@ function createPaidGate(opts) {
   const isBlocked = (key) => !!lists && !!key && ownerBlocked.includes(key) && !isKeeper(key);
   const isInvited = (key) => isKeeper(key) || inviteState === "read" && invited.includes(key) || inviteState === "unanswered" && invited.includes(key);
   const chooseList = (scope, events, answered) => {
-    const kept3 = rememberedLists();
+    const kept2 = rememberedLists();
     const people = /* @__PURE__ */ new Set();
     let state2 = "not-found";
     let found = false;
     for (const subject of lists.subjects) {
       const d = listD(scope, subject);
       const root = rootOf(subject);
-      const all = [...events, ...kept3[d] ? [kept3[d]] : []];
+      const all = [...events, ...kept2[d] ? [kept2[d]] : []];
       const r = resolveOwnerList(all, { scope, subject, root, now: sec() });
       const newest = all.filter((e) => e && e.kind === LIST_KIND && root.includes(e.pubkey) && e.created_at <= sec() + OWNER_LIST_LIMITS.ahead && Array.isArray(e.tags) && e.tags.some((t) => t[0] === "d" && t[1] === d)).sort((a, b) => b.created_at - a.created_at || (a.id < b.id ? -1 : 1))[0];
-      if (newest && (!kept3[d] || newest.created_at > kept3[d].created_at || newest.created_at === kept3[d].created_at && newest.id < kept3[d].id)) rememberList(d, newest);
+      if (newest && (!kept2[d] || newest.created_at > kept2[d].created_at || newest.created_at === kept2[d].created_at && newest.id < kept2[d].id)) rememberList(d, newest);
       if (r.ok) {
         for (const key of r.entries) people.add(key);
         state2 = "read";
@@ -3777,8 +3777,8 @@ function createPeople(opts) {
   const keyFor = (who) => `nswp:follows:${who}`;
   const readKept = (who) => {
     try {
-      const kept3 = JSON.parse(store?.getItem(keyFor(who)) ?? "null");
-      return verifyEvent2(kept3) && kept3.kind === FOLLOWS_KIND && kept3.pubkey === who ? kept3 : null;
+      const kept2 = JSON.parse(store?.getItem(keyFor(who)) ?? "null");
+      return verifyEvent2(kept2) && kept2.kind === FOLLOWS_KIND && kept2.pubkey === who ? kept2 : null;
     } catch {
       return null;
     }
@@ -3796,7 +3796,7 @@ function createPeople(opts) {
   let looking = null;
   let offered = null;
   const look = async (who) => {
-    const kept3 = readKept(who);
+    const kept2 = readKept(who);
     const onNewer = (later) => {
       const newer = newestFollows(later.events.filter((e) => verifyEvent2(e)), who);
       if (!newer || !known || known.who !== who || known.list && newer.created_at <= known.list.created_at) return;
@@ -3804,13 +3804,13 @@ function createPeople(opts) {
       known = { ...known, list: newer, answered: true };
       changed();
     };
-    const got = await askOwn({ kinds: [FOLLOWS_KIND], authors: [who], limit: 4 }, who, { usual: usual(), mine: { kept: kept3 }, query, publish, timeoutMs: 4e3, now, onNewer }).catch(() => null);
+    const got = await askOwn({ kinds: [FOLLOWS_KIND], authors: [who], limit: 4 }, who, { usual: usual(), mine: { kept: kept2 }, query, publish, timeoutMs: 4e3, now, onNewer }).catch(() => null);
     const answered = !!got && got.state !== "unreached";
     const own = got?.own ?? [];
     const found = newestFollows((got?.events ?? []).filter((e) => verifyEvent2(e)), who);
-    const list = found && kept3 ? kept3.created_at > found.created_at ? kept3 : found : found ?? kept3;
-    if (kept3 && list === kept3 && answered && (!found || found.id !== kept3.id)) void sendWell(kept3, { own, usual: usual(), publish, query, now }).catch(() => null);
-    if (list && list !== kept3) keep2(list);
+    const list = found && kept2 ? kept2.created_at > found.created_at ? kept2 : found : found ?? kept2;
+    if (kept2 && list === kept2 && answered && (!found || found.id !== kept2.id)) void sendWell(kept2, { own, usual: usual(), publish, query, now }).catch(() => null);
+    if (list && list !== kept2) keep2(list);
     if (hand.pubkey() !== who) return;
     known = { who, list, answered, own, at: now() };
     changed();
@@ -3897,16 +3897,16 @@ function createSaves(opts = {}) {
   const keyFor = (who, slot) => `nswp:save:${who ?? "guest"}:${slot}`;
   const readLocal = (who, slot) => {
     try {
-      const kept3 = JSON.parse(store?.getItem(keyFor(who, slot)) ?? "null");
-      return kept3 && typeof kept3.data === "string" && typeof kept3.at === "number" ? { data: kept3.data, at: kept3.at } : null;
+      const kept2 = JSON.parse(store?.getItem(keyFor(who, slot)) ?? "null");
+      return kept2 && typeof kept2.data === "string" && typeof kept2.at === "number" ? { data: kept2.data, at: kept2.at } : null;
     } catch {
       return null;
     }
   };
-  const writeLocal = (who, slot, kept3) => {
+  const writeLocal = (who, slot, kept2) => {
     try {
       if (!store) return false;
-      store.setItem(keyFor(who, slot), JSON.stringify(kept3));
+      store.setItem(keyFor(who, slot), JSON.stringify(kept2));
       return true;
     } catch {
       return false;
@@ -4053,13 +4053,13 @@ function createWorldSigner(opts) {
   const test = new URLSearchParams(opts.search ?? location.search).get("signer") === "test";
   const watchers3 = /* @__PURE__ */ new Set();
   const pending = /* @__PURE__ */ new Map();
-  const kept3 = /* @__PURE__ */ new Map();
+  const kept2 = /* @__PURE__ */ new Map();
   const askAbout = (request, read, ms = 8e3) => new Promise((done) => {
     const timer = setTimeout(() => {
-      kept3.delete(request.id);
+      kept2.delete(request.id);
       done(null);
     }, ms);
-    kept3.set(request.id, { answer: (reply) => done(reply ? read(reply) : null), timer });
+    kept2.set(request.id, { answer: (reply) => done(reply ? read(reply) : null), timer });
     tell(request);
   });
   const put = /* @__PURE__ */ new Map();
@@ -4222,9 +4222,9 @@ function createWorldSigner(opts) {
       if (!showPage()) end(null);
       return;
     }
-    const question = kept3.get(reply.id);
+    const question = kept2.get(reply.id);
     if (question) {
-      kept3.delete(reply.id);
+      kept2.delete(reply.id);
       clearTimeout(question.timer);
       if (reply.t === "refused") heard(reply.words);
       return question.answer(reply.t === "refused" && !reply.why ? null : reply);
@@ -4626,11 +4626,11 @@ function createWorldSigner(opts) {
         w.done(null);
       }
       pending.clear();
-      for (const k of kept3.values()) {
+      for (const k of kept2.values()) {
         clearTimeout(k.timer);
         k.answer(null);
       }
-      kept3.clear();
+      kept2.clear();
       state = "none";
     }
   };
@@ -5189,14 +5189,14 @@ function createSheetMenu(controls, opts) {
     const onBar = hit.startsWith("bar:");
     const id = hit.slice(onBar ? 4 : 6);
     let box = null;
-    const full = document.createElement("canvas");
-    const g = full.getContext("2d");
+    const full2 = document.createElement("canvas");
+    const g = full2.getContext("2d");
     if (onBar) {
       const B = d.barLayout;
       box = B?.keys.find((k) => k.id === id) ?? null;
       if (!B || !box) return false;
-      full.width = Math.round(B.width * SCALE);
-      full.height = Math.round(B.height * SCALE);
+      full2.width = Math.round(B.width * SCALE);
+      full2.height = Math.round(B.height * SCALE);
       drawBar(g, view, B, { scale: SCALE, glass: 0.95, hot: id, open: d.section });
       box = { ...box, y: box.y - 6, h: box.h + 6 };
     } else {
@@ -5204,14 +5204,14 @@ function createSheetMenu(controls, opts) {
       if (!L2) return false;
       box = boxAt(L2, id, d.rowsScroll);
       if (!box) return false;
-      full.width = Math.round(L2.width * SCALE);
-      full.height = Math.round(L2.height * SCALE);
+      full2.width = Math.round(L2.width * SCALE);
+      full2.height = Math.round(L2.height * SCALE);
       drawSheet(g, view, L2, { scale: SCALE, glass: 0.95, hot: id, rowsScroll: d.rowsScroll });
     }
     const cut = document.createElement("canvas");
     cut.width = Math.max(1, Math.round(box.w * SCALE));
     cut.height = Math.max(1, Math.round(box.h * SCALE));
-    cut.getContext("2d").drawImage(full, box.x * SCALE, box.y * SCALE, box.w * SCALE, box.h * SCALE, 0, 0, cut.width, cut.height);
+    cut.getContext("2d").drawImage(full2, box.x * SCALE, box.y * SCALE, box.w * SCALE, box.h * SCALE, 0, 0, cut.width, cut.height);
     upload(piece, cut);
     const per = perPx();
     const from = onBar ? bar : sheet;
@@ -7299,8 +7299,8 @@ function createItemKeep(o = {}) {
   const stillKey = (model, tints) => `${model}|${Object.entries(tints ?? {}).sort(([a], [b]) => a < b ? -1 : 1).map(([slot, color]) => `${slot}=${color}`).join(",")}`;
   return {
     async note(coordinate) {
-      const kept3 = await read("notes", coordinate);
-      return noteFor(coordinate, kept3) ? kept3 : null;
+      const kept2 = await read("notes", coordinate);
+      return noteFor(coordinate, kept2) ? kept2 : null;
     },
     async keepNote(coordinate, note) {
       if (note === null) return void await use((b) => b.remove("notes", [coordinate]), void 0);
@@ -7308,16 +7308,16 @@ function createItemKeep(o = {}) {
       await write("notes", coordinate, note, 1);
     },
     async still(model, tints) {
-      const kept3 = await read("stills", stillKey(model, tints));
-      return typeof Blob !== "undefined" && kept3 instanceof Blob ? kept3 : null;
+      const kept2 = await read("stills", stillKey(model, tints));
+      return typeof Blob !== "undefined" && kept2 instanceof Blob ? kept2 : null;
     },
     async keepStill(model, tints, picture) {
       if (await write("stills", stillKey(model, tints), picture, 1)) keptFlag("stills", true);
     },
     mayHaveStills: () => allowed() && keptFlag("stills"),
     async file(sha2562) {
-      const kept3 = await read("files", sha2562);
-      return kept3 instanceof Uint8Array ? kept3 : kept3 instanceof ArrayBuffer ? new Uint8Array(kept3) : null;
+      const kept2 = await read("files", sha2562);
+      return kept2 instanceof Uint8Array ? kept2 : kept2 instanceof ArrayBuffer ? new Uint8Array(kept2) : null;
     },
     async keepFile(sha2562, bytes) {
       if (bytes.length > ITEM_KEEP_LIMITS.files) return;
@@ -7355,12 +7355,12 @@ var keep = (on) => {
 function showsItems() {
   if (shown !== null) return shown;
   const came = arrivedSettings().items;
-  let kept3 = null;
+  let kept2 = null;
   try {
-    kept3 = globalThis.localStorage?.getItem(ITEMS_KEY) ?? null;
+    kept2 = globalThis.localStorage?.getItem(ITEMS_KEY) ?? null;
   } catch {
   }
-  shown = came ?? kept3 !== "off";
+  shown = came ?? kept2 !== "off";
   if (came !== void 0) keep(shown);
   reportSettings("items", () => ({ items: showsItems() }), (now) => void (now.items !== void 0 && now.items !== shown && setShowsItems(now.items)));
   return shown;
@@ -7454,9 +7454,9 @@ function createItemStore(opts = {}) {
   };
   const files = /* @__PURE__ */ new Map();
   const models = /* @__PURE__ */ new Map();
-  const forgetSoon = (kept3, key, asked) => {
+  const forgetSoon = (kept2, key, asked) => {
     setTimeout(() => {
-      if (kept3.get(key) === asked) kept3.delete(key);
+      if (kept2.get(key) === asked) kept2.delete(key);
     }, AGAIN_MS);
   };
   const keptFile = async (sha, most) => {
@@ -7539,12 +7539,12 @@ function createItemStore(opts = {}) {
             answered = true;
             first(settled.get(coordinate) ?? null);
           };
-          const kept3 = keep2 && showsItems() ? keep2.note(coordinate).then((note) => !!note && (heard(note, true), true), () => false) : Promise.resolve(false);
+          const kept2 = keep2 && showsItems() ? keep2.note(coordinate).then((note) => !!note && (heard(note, true), true), () => false) : Promise.resolve(false);
           const asking = Promise.all([
             // The first valid note is taken the moment it comes; the rest are heard out for a newer one.
             askWell({ kinds: [ITEM_KIND2], authors: [maker], "#d": [rest.join(":")], limit: 4 }, { own: [], usual, query, timeoutMs: 4e3, now, onEvent: (e) => heard(e) }),
             // A kept note its maker has since deleted (kind 5 naming it) is dropped: asked only where one was kept.
-            kept3.then((was) => was ? askWell({ kinds: [5], authors: [maker], "#a": [coordinate], limit: 4 }, { own: [], usual, query, timeoutMs: 4e3, now }).catch(() => null) : null)
+            kept2.then((was) => was ? askWell({ kinds: [5], authors: [maker], "#a": [coordinate], limit: 4 }, { own: [], usual, query, timeoutMs: 4e3, now }).catch(() => null) : null)
           ]).then(([got, deletions]) => {
             for (const e of got.events) heard(e);
             const note = newest.get(coordinate);
@@ -7605,12 +7605,12 @@ function createItemStore(opts = {}) {
       if (!got) {
         const sha = named.model.sha256;
         const coordinate = named.id;
-        const asking = keptFile(sha, ITEM_BUDGET.bytes).then(async (kept3) => {
-          const bytes = kept3 ?? await file(named.model, ITEM_BUDGET.bytes, coordinate);
+        const asking = keptFile(sha, ITEM_BUDGET.bytes).then(async (kept2) => {
+          const bytes = kept2 ?? await file(named.model, ITEM_BUDGET.bytes, coordinate);
           const read = bytes ? readGlb(bytes) : null;
           if (!bytes && !refused.has(sha)) forgetSoon(models, sha, asking);
           if (!bytes || !read?.ok) return null;
-          if (!kept3) void keep2?.keepFile(sha, bytes).catch(() => {
+          if (!kept2) void keep2?.keepFile(sha, bytes).catch(() => {
           });
           return { bytes, count: read.count };
         });
@@ -7846,8 +7846,8 @@ function scriptAllowed(sha2562) {
 }
 function allowScript(sha2562) {
   try {
-    const kept3 = JSON.parse(globalThis.localStorage?.getItem(SCRIPT_KEPT) ?? "[]").filter((x) => typeof x === "string" && x !== sha2562);
-    globalThis.localStorage?.setItem(SCRIPT_KEPT, JSON.stringify([...kept3, sha2562].slice(-64)));
+    const kept2 = JSON.parse(globalThis.localStorage?.getItem(SCRIPT_KEPT) ?? "[]").filter((x) => typeof x === "string" && x !== sha2562);
+    globalThis.localStorage?.setItem(SCRIPT_KEPT, JSON.stringify([...kept2, sha2562].slice(-64)));
   } catch {
   }
 }
@@ -7948,9 +7948,9 @@ var HEAD_BALL = { radius: 0.14, back: 0.06, up: 0.04 };
 var HIT_MARGIN = { metres: 1, seconds: 0.5 };
 function drawn(width, height, paint) {
   if (typeof document === "undefined") {
-    const blank = new THREE16.Sprite(new THREE16.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
-    blank.userData.nswpNoHit = true;
-    return blank;
+    const blank2 = new THREE16.Sprite(new THREE16.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false }));
+    blank2.userData.nswpNoHit = true;
+    return blank2;
   }
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -9092,11 +9092,11 @@ function createPlay(o) {
       return () => void landedFns.delete(fn);
     },
     supply(name, given, body) {
-      const kept3 = body === void 0 ? supplies : bodySupplies.get(body) ?? bodySupplies.set(body, /* @__PURE__ */ new Map()).get(body);
-      if (!given) kept3.delete(name);
+      const kept2 = body === void 0 ? supplies : bodySupplies.get(body) ?? bodySupplies.set(body, /* @__PURE__ */ new Map()).get(body);
+      if (!given) kept2.delete(name);
       else {
         const most = Math.max(0, Math.floor(given.most));
-        kept3.set(name, { most, carried: Math.max(0, Math.min(most, Math.floor(given.carried))) });
+        kept2.set(name, { most, carried: Math.max(0, Math.min(most, Math.floor(given.carried))) });
       }
       paintWords();
     },
@@ -9245,7 +9245,7 @@ var sizeSteps = () => {
 function createSizeReader(from = null) {
   const R2 = SIZE_READING;
   const eyes = sizeSteps();
-  const kept3 = [];
+  const kept2 = [];
   const reaches = sizeSteps();
   let clock = 0;
   let since = 0;
@@ -9290,10 +9290,10 @@ function createSizeReader(from = null) {
       lastEye = eye;
       if (Number.isFinite(eye) && eye > 0 && pitch <= R2.pitch && roll <= R2.roll && rising < R2.steady) {
         eyes.add(eye);
-        kept3.push({ at: clock, eye });
+        kept2.push({ at: clock, eye });
         counted += step;
       }
-      while (kept3.length && kept3[0].at < clock - R2.windowSeconds) eyes.remove(kept3.shift().eye);
+      while (kept2.length && kept2[0].at < clock - R2.windowSeconds) eyes.remove(kept2.shift().eye);
       const standing = eyes.at(R2.eyeAt) ?? eye;
       const [lx, lz] = leftOf(turn2);
       const k = sizeBody(standing);
@@ -9356,8 +9356,8 @@ function createLookModels(opts = {}) {
       }
   });
   const keyOf = (model, budget) => `${model.sha256}:${budget.bytes}:${budget.triangles}`;
-  const forgetSoon = (kept3, key, asked) => setTimeout(() => {
-    if (kept3.get(key) === asked) kept3.delete(key);
+  const forgetSoon = (kept2, key, asked) => setTimeout(() => {
+    if (kept2.get(key) === asked) kept2.delete(key);
   }, AGAIN_MS2);
   const bytes = (model, budget = LOOK_BUDGET) => {
     const key = keyOf(model, budget);
@@ -11293,9 +11293,9 @@ function createMessages(opts) {
     if (marks) return marks;
     marks = {};
     try {
-      const kept3 = JSON.parse(who && store?.getItem(seenKey(who)) || "{}");
-      if (kept3 && typeof kept3 === "object" && !Array.isArray(kept3)) {
-        for (const [k, v] of Object.entries(kept3)) if (isHex645(k) && typeof v === "number") marks[k] = v;
+      const kept2 = JSON.parse(who && store?.getItem(seenKey(who)) || "{}");
+      if (kept2 && typeof kept2 === "object" && !Array.isArray(kept2)) {
+        for (const [k, v] of Object.entries(kept2)) if (isHex645(k) && typeof v === "number") marks[k] = v;
       }
     } catch {
     }
@@ -11426,7 +11426,7 @@ function createMessages(opts) {
       if (sent2) learnFrom(sent2.relays, now());
       if (!sent2 || !Object.values(sent2.relays).some((said) => said === "ok")) return { ok: false, said: `None of the relays ${them === "them" ? "they use" : `${them} uses`} for messages took it. It wasn't sent.` };
       tried.add(forMe.id);
-      void publish(inbox, forMe).then((kept3) => learnFrom(kept3.relays, now())).catch(() => void 0);
+      void publish(inbox, forMe).then((kept2) => learnFrom(kept2.relays, now())).catch(() => void 0);
       const m = sealed.message;
       read.set(m.id, { id: m.id, from: me, to: [to], text: m.content, at: m.created_at });
       changed();
@@ -12171,11 +12171,11 @@ function addRoomControls(controls, presence, opts = {}) {
     const note = signed && verifyEvent8(signed) && signed.kind === 1 && signed.content === words ? signed : null;
     if (!note) return { ok: false, said: refusedWords("That wasn't sent: your sign-in said no.") };
     const to = await sendWell(note, { own: await ownRelays(note.pubkey), usual: usualRelays() }).catch(() => null);
-    const kept4 = to?.took ?? 0;
+    const kept3 = to?.took ?? 0;
     const n = to?.relays.length ?? 0;
     const own = to?.own ?? 0;
-    const where = own === n ? `${kept4} of your ${n} relays` : own ? `${kept4} of ${n} relays: yours, and the usual ones because too few of your own were answering` : `${kept4} of the ${n} usual relays: you have published no relay list of your own`;
-    return kept4 ? { ok: true, said: `Sent out, to ${where}. Anyone can read it now.`, id: note.id } : { ok: false, said: "Signed, but no relay took it. It wasn't sent." };
+    const where = own === n ? `${kept3} of your ${n} relays` : own ? `${kept3} of ${n} relays: yours, and the usual ones because too few of your own were answering` : `${kept3} of the ${n} usual relays: you have published no relay list of your own`;
+    return kept3 ? { ok: true, said: `Sent out, to ${where}. Anyone can read it now.`, id: note.id } : { ok: false, said: "Signed, but no relay took it. It wasn't sent." };
   };
   const removeNote = async (id) => {
     const host = notes.host?.() ?? "your sign-in address";
@@ -12195,8 +12195,8 @@ function addRoomControls(controls, presence, opts = {}) {
     const note = signed && verifyEvent8(signed) && signed.kind === DELETION_KIND && (!key || signed.pubkey === key) && names.length === 1 && names[0][1] === id ? signed : null;
     if (!note) return { ok: false, said: refusedWords(`Not deleted: ${host} didn't sign it. Either you said no there, or it can't do this yet.`) };
     const to = await sendWell(note, { own: await ownRelays(note.pubkey), usual: usualRelays() }).catch(() => null);
-    const kept4 = to?.took ?? 0;
-    return kept4 ? { ok: true, said: `Deleted: ${kept4} ${kept4 === 1 ? "relay was" : "relays were"} asked to drop it. A copy kept somewhere else may remain.` } : { ok: false, said: "Signed, but no relay took it. It wasn't deleted." };
+    const kept3 = to?.took ?? 0;
+    return kept3 ? { ok: true, said: `Deleted: ${kept3} ${kept3 === 1 ? "relay was" : "relays were"} asked to drop it. A copy kept somewhere else may remain.` } : { ok: false, said: "Signed, but no relay took it. It wasn't deleted." };
   };
   const loadPosts = async () => {
     const key = notes.pubkey?.();
@@ -12468,13 +12468,13 @@ function addRoomControls(controls, presence, opts = {}) {
     presence.setVolume(l.off ? 0 : l.voices);
     presence.setHearShared(!!sounds && !l.off && l.hearShared, l.shared);
   });
-  let kept3 = null;
+  let kept2 = null;
   try {
-    kept3 = wasRefreshed() ? sessionStorage.getItem(JOINED_KEY()) : null;
+    kept2 = wasRefreshed() ? sessionStorage.getItem(JOINED_KEY()) : null;
   } catch {
   }
   refresh();
-  const carried = carriedOver(opts.arrived, kept3) ?? (!invited && !leftHere && opts.arrive !== "asked" ? { from: "arrived", mic: false } : null);
+  const carried = carriedOver(opts.arrived, kept2) ?? (!invited && !leftHere && opts.arrive !== "asked" ? { from: "arrived", mic: false } : null);
   if (carried && (carried.from === "refresh" || !invited)) {
     busy = true;
     void (async () => {
@@ -12510,9 +12510,9 @@ function addRoomControls(controls, presence, opts = {}) {
     travelling: () => ({ joined: !!presence.session && !presence.roomPrivate, mic: !!presence.session && !presence.roomPrivate && presence.micOn, blocked: presence.newlyBlocked() })
   };
 }
-function carriedOver(arrived, kept3) {
+function carriedOver(arrived, kept2) {
   if (arrived?.joined) return { from: "there", mic: false, ...arrived.mic === true ? { offerMic: true } : {} };
-  return kept3 && kept3 !== "left" ? { from: "refresh", mic: kept3 === "mic" } : null;
+  return kept2 && kept2 !== "left" ? { from: "refresh", mic: kept2 === "mic" } : null;
 }
 function carriedWords(carried, heard) {
   if (carried.from === "arrived") return "You are in the room: others here can see you. Your microphone is off: Mic, beside Leave, turns it on. Leave is where Join was. Arrive unseen, in Room, keeps you out until you join.";
@@ -12858,8 +12858,8 @@ function addLookEditor(controls, opts) {
     const look = now();
     if (part === "color" || part === "accent" || part === "light") {
       const list = part === "light" ? GLOWS : SHELLS;
-      const kept3 = (opts.look() ?? generatedLook3(""))[part];
-      const theirs = list.some(([, h]) => h === kept3) ? [] : [["Your own", kept3]];
+      const kept2 = (opts.look() ?? generatedLook3(""))[part];
+      const theirs = list.some(([, h]) => h === kept2) ? [] : [["Your own", kept2]];
       return [...theirs, ...list].map(([name, hex2]) => ({ id: `your-look-${part}-${hex2.slice(1)}`, kind: "swatch", color: hex2, label: name, on: () => now()[part] === hex2, act: () => change({ [part]: hex2 }) }));
     }
     if (part === "finish") return LOOK_PARTS.finish.map((f) => ({ id: `your-look-finish-${f}`, icon: "look", label: FINISHES[f], on: () => now().finish === f, act: () => change({ finish: f }) }));
@@ -12914,8 +12914,8 @@ function addLookEditor(controls, opts) {
   };
   const keep2 = async () => {
     if (!draft) return;
-    const kept3 = draft;
-    await opts.save(kept3);
+    const kept2 = draft;
+    await opts.save(kept2);
     draft = null;
     controls.say("Kept. Others see you so from now on.");
     refresh();
@@ -13157,75 +13157,97 @@ var HALL_WORDS = {
   retrying: "Couldn't load more. Trying again.",
   end: "That's all for now"
 };
+var HALL_WATER_MOST = { desk: 24, phone: 16, headset: 16 };
+var HALL_SOFT_SIZE = { width: 256, height: 128 };
+var HALL_SOFTS_KEPT = 48;
+var HALL_FETCHING = { softs: 3, softS: 8, full: 2, fullS: 20 };
+var HALL_PICTURE_HOLD_M = 2;
+var HALL_ARRIVING = { gapS: 0.15, settleS: 0.6, rise: 0.25, riseHeadset: 0.08 };
 var FIRST = 3;
 var SIDE = 2.2;
 var FLOOR_HALF = 2.05;
 var LEAD_ROWS = 8;
 var PLACEHOLDER_ROWS = 2;
 var PAGE_MOST = 60;
-var kept2 = /* @__PURE__ */ new Map();
-var coming = /* @__PURE__ */ new Map();
-function hallPicturesInfo() {
-  return { kept: kept2.size, idle: [...kept2.values()].filter((k) => k.users === 0).length, coming: coming.size };
-}
-var takePicture = (sha) => {
-  const k = kept2.get(sha);
-  if (!k) return null;
-  kept2.delete(sha);
-  k.users++;
-  kept2.set(sha, k);
-  return k.texture;
-};
-var givePicture = (sha) => {
-  const k = kept2.get(sha);
-  if (!k) return;
-  k.users = Math.max(0, k.users - 1);
-  let idle = 0;
-  for (const v of kept2.values()) if (v.users === 0) idle++;
-  for (const [key, v] of kept2) {
-    if (idle <= HALL_PICTURES_KEPT) break;
-    if (v.users > 0) continue;
-    kept2.delete(key);
-    v.texture.dispose();
-    idle--;
-  }
-};
 var hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
-var matches = async (url, sha, bytes) => {
-  if (bytes.length > PREVIEW_LIMITS.pano.bytes) return false;
-  const subtle = globalThis.crypto?.subtle;
-  if (subtle) return hex(await subtle.digest("SHA-256", bytes)) === sha.toLowerCase();
-  return checkPreviewBytes({ url, type: "pano", sha256: sha }, bytes).ok;
-};
-var fetchPicture = (picture, fetchFn) => {
-  if (!mayFetchUnasked(picture.url)) return Promise.resolve(null);
-  const sha = picture.sha256.toLowerCase();
-  let p = coming.get(sha);
-  if (!p) {
-    p = (async () => {
+function pictureStore(o) {
+  const kept2 = /* @__PURE__ */ new Map();
+  const coming = /* @__PURE__ */ new Map();
+  const take = (sha) => {
+    const k = kept2.get(sha);
+    if (!k) return null;
+    kept2.delete(sha);
+    k.users++;
+    kept2.set(sha, k);
+    return k.texture;
+  };
+  const give = (sha) => {
+    const k = kept2.get(sha);
+    if (!k) return;
+    k.users = Math.max(0, k.users - 1);
+    let idle = 0;
+    for (const v of kept2.values()) if (v.users === 0) idle++;
+    for (const [key, v] of kept2) {
+      if (idle <= o.keptMost) break;
+      if (v.users > 0) continue;
+      kept2.delete(key);
+      v.texture.dispose();
+      idle--;
+    }
+  };
+  const matches = async (url, sha, bytes) => {
+    if (bytes.length > PREVIEW_LIMITS[o.type].bytes) return false;
+    const subtle = globalThis.crypto?.subtle;
+    if (subtle) return hex(await subtle.digest("SHA-256", bytes)) === sha.toLowerCase();
+    return checkPreviewBytes({ url, type: o.type, sha256: sha }, bytes).ok;
+  };
+  const fetchOne = (picture, fetchFn, giveUpS) => {
+    if (!mayFetchUnasked(picture.url)) return Promise.resolve(null);
+    const sha = picture.sha256.toLowerCase();
+    const was = coming.get(sha);
+    if (was) {
+      was.wanted++;
+      return was.promise;
+    }
+    const stop = new AbortController();
+    const late = setTimeout(() => stop.abort(), giveUpS * 1e3);
+    const promise = (async () => {
       try {
-        const res = await fetchFn(picture.url, { credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
+        const res = await fetchFn(picture.url, { credentials: "omit", referrerPolicy: "no-referrer", redirect: "error", signal: stop.signal });
         if (!res.ok) return null;
         const bytes = new Uint8Array(await res.arrayBuffer());
-        if (!await matches(picture.url, sha, bytes)) return null;
-        const texture = await decodePanorama(bytes, HALL_PICTURE_SIZE);
+        if (stop.signal.aborted || !await matches(picture.url, sha, bytes)) return null;
+        const texture = await decodePanorama(bytes, o.size);
         if (kept2.has(sha)) {
           texture.dispose();
           return kept2.get(sha).texture;
         }
         kept2.set(sha, { texture, users: 1 });
-        givePicture(sha);
+        give(sha);
         return texture;
       } catch {
         return null;
       } finally {
+        clearTimeout(late);
         coming.delete(sha);
       }
     })();
-    coming.set(sha, p);
-  }
-  return p;
-};
+    coming.set(sha, { promise, wanted: 1, stop });
+    return promise;
+  };
+  const release = (sha) => {
+    const c = coming.get(sha.toLowerCase());
+    if (!c) return;
+    c.wanted--;
+    if (c.wanted <= 0) c.stop.abort();
+  };
+  return { kept: kept2, coming, take, give, fetchOne, release };
+}
+var full = pictureStore({ keptMost: HALL_PICTURES_KEPT, size: HALL_PICTURE_SIZE, type: "pano" });
+var softs = pictureStore({ keptMost: HALL_SOFTS_KEPT, size: HALL_SOFT_SIZE, type: "pano-soft" });
+function hallPicturesInfo() {
+  return { kept: full.kept.size, idle: [...full.kept.values()].filter((k) => k.users === 0).length, coming: full.coming.size + softs.coming.size, softKept: softs.kept.size };
+}
 var clean = (text, most) => typeof text === "string" ? [...text.replace(/[\u0000-\u001f\u007f]+/g, " ").replace(/\s+/g, " ").trim()].slice(0, most).join("") : "";
 var rowZ = (row) => -(FIRST + row * DOOR_SPACING);
 function createDoorHall(o) {
@@ -13247,7 +13269,19 @@ function createDoorHall(o) {
   const standing = /* @__PURE__ */ new Map();
   const doorAt = /* @__PURE__ */ new Map();
   const asked = /* @__PURE__ */ new Set();
+  const windows = /* @__PURE__ */ new Map();
   const pictures = /* @__PURE__ */ new Map();
+  const softOf = /* @__PURE__ */ new Map();
+  const softGivenUp = /* @__PURE__ */ new Set();
+  const fadingOut = [];
+  const stillWater = /* @__PURE__ */ new Set();
+  const fresh = /* @__PURE__ */ new Set();
+  let nextArrival = 0;
+  const arriving = /* @__PURE__ */ new Map();
+  const leaving = [];
+  let run = 0;
+  let answered = false;
+  const moving = () => o.motion?.() ?? true;
   const keptGates = /* @__PURE__ */ new Map();
   const watchers3 = /* @__PURE__ */ new Set();
   const pageWatchers = /* @__PURE__ */ new Set();
@@ -13258,7 +13292,8 @@ function createDoorHall(o) {
   beyond.name = "hall-beyond";
   group.add(beyond);
   let beyondShows = null;
-  let beyondAt = -1;
+  let beyondWords = null;
+  const end = { at: FIRST - DOOR_SPACING / 2, to: FIRST - DOOR_SPACING / 2, from: FIRST - DOOR_SPACING / 2, since: 0, s: 0 };
   const dim = new THREE21.MeshBasicMaterial({ color: color.clone().multiplyScalar(0.22), toneMapped: false });
   const lit = new THREE21.MeshBasicMaterial({ color, toneMapped: false });
   const clearBeyond = () => {
@@ -13271,37 +13306,55 @@ function createDoorHall(o) {
       }
     }
   };
-  const drawBeyond = (shows, fromRow) => {
-    if (shows === beyondShows && fromRow === beyondAt) return;
+  const wordsFor = (shows) => {
+    if (shows === "retrying") return HALL_WORDS.retrying;
+    if (shows === "coming") return HALL_WORDS.coming;
+    const own = o.endWords ? o.endWords(doors.length) : void 0;
+    return own === void 0 ? HALL_WORDS.end : own === null ? null : clean(own, 40) || null;
+  };
+  const drawBeyond = (shows) => {
+    const words = wordsFor(shows);
+    if (shows === beyondShows && words === beyondWords) return;
     clearBeyond();
     beyondShows = shows;
-    beyondAt = fromRow;
-    const words = shows === "end" ? HALL_WORDS.end : shows === "retrying" ? HALL_WORDS.retrying : HALL_WORDS.coming;
+    beyondWords = words;
     if (shows === "end") {
       const arch = new THREE21.Mesh(wireFrameGeometry(), lit);
-      arch.position.set(0, 0, rowZ(fromRow) + DOOR_SPACING / 2);
       beyond.add(arch);
     } else {
       for (let r = 0; r < PLACEHOLDER_ROWS; r++)
         for (const side of [-1, 1]) {
           const arch = new THREE21.Mesh(wireFrameGeometry(), dim);
-          arch.position.set(side * SIDE, 0, rowZ(fromRow + r));
+          arch.position.set(side * SIDE, 0, -DOOR_SPACING / 2 - r * DOOR_SPACING);
           arch.rotation.y = -side * Math.PI / 2;
           beyond.add(arch);
         }
     }
-    const sign = textSprite(words, textColor, 2.6);
-    sign.userData.words = words;
-    sign.position.set(0, PORTAL_HEIGHT + 0.4, rowZ(fromRow) + (shows === "end" ? DOOR_SPACING / 2 : 0));
-    beyond.add(sign);
+    if (words) {
+      const sign = textSprite(words, textColor, 2.6);
+      sign.userData.words = words;
+      sign.position.set(0, PORTAL_HEIGHT + 0.4, shows === "end" ? 0 : -DOOR_SPACING / 2);
+      beyond.add(sign);
+    }
+  };
+  const endTo = (to, s) => {
+    if (Math.abs(to - end.to) < 1e-6 && (s > 0 || end.at === to)) return;
+    end.from = end.at;
+    end.to = to;
+    end.since = t;
+    end.s = s;
+    if (s <= 0) end.at = to;
   };
   const ask = () => {
     if (asking || done || disposed) return;
     asking = true;
     const at = cursor;
+    const mine = run;
     void Promise.resolve().then(() => o.feed(at)).then(
       (page) => {
+        if (mine !== run) return;
         asking = false;
+        answered = true;
         if (disposed) return;
         failures = 0;
         const before = doors.length;
@@ -13313,12 +13366,17 @@ function createDoorHall(o) {
             label: clean(d.label, 60) || "A door",
             ...clean(d.why, 80) ? { why: clean(d.why, 80) } : {},
             ...d.picture && typeof d.picture.url === "string" && typeof d.picture.sha256 === "string" ? { picture: { url: d.picture.url, sha256: d.picture.sha256 } } : {},
+            ...d.soft && typeof d.soft.url === "string" && typeof d.soft.sha256 === "string" ? { soft: { url: d.soft.url, sha256: d.soft.sha256 } } : {},
             pictureNow: d.pictureNow === true,
             ...hasEventShape(d.announcement) ? { announcement: d.announcement } : {},
             ...hasEventShape(d.listedBy) ? { listedBy: d.listedBy } : {}
           });
         }
         const came = doors.slice(before);
+        if (o.arriving && moving()) {
+          for (let i = before; i < doors.length; i++) fresh.add(i);
+          nextArrival = t;
+        }
         if (came.length) for (const fn of [...pageWatchers]) fn(came);
         const next = typeof page?.next === "string" && page.next ? page.next : null;
         cursor = next;
@@ -13326,6 +13384,7 @@ function createDoorHall(o) {
         drawEnd();
       },
       () => {
+        if (mine !== run) return;
         asking = false;
         failures++;
         retryAt = now() + Math.min(3e4, 1e3 * 2 ** (failures - 1));
@@ -13333,36 +13392,60 @@ function createDoorHall(o) {
       }
     );
   };
-  const loadPicture2 = async (index) => {
+  const load = async (index, kind) => {
     const door = doors[index];
-    const slot = pictures.get(index);
-    if (!door?.picture || !slot || slot.loading || slot.window) return;
-    const sha = door.picture.sha256.toLowerCase();
+    const slots = kind === "soft" ? softOf : pictures;
+    const store = kind === "soft" ? softs : full;
+    const picture = kind === "soft" ? door?.soft : door?.picture;
+    const slot = slots.get(index);
+    if (!picture || !slot || slot.loading || slot.sha) return;
+    const sha = picture.sha256.toLowerCase();
+    const myRun = run;
     const show = () => {
-      const gate = standing.get(index);
-      if (!gate || pictures.get(index) !== slot || disposed) return;
-      const texture = takePicture(sha);
+      const window2 = windows.get(index);
+      if (!window2 || slots.get(index) !== slot || disposed || myRun !== run) return;
+      const texture = store.take(sha);
       if (!texture) return;
       slot.sha = sha;
-      slot.window = gate.showThrough(texture, { motion: () => o.motion?.() ?? true, keepPicture: true });
+      setPortalPicture(window2, texture, { fade: PORTAL_PICTURE_FADE_S, layer: kind });
     };
-    if (kept2.has(sha)) return show();
+    if (store.kept.has(sha)) return show();
     slot.loading = true;
+    slot.wants = sha;
     try {
-      if (await fetchPicture(door.picture, fetchFn)) show();
+      const got = await store.fetchOne(picture, fetchFn, kind === "soft" ? HALL_FETCHING.softS : HALL_FETCHING.fullS);
+      if (got) show();
+      else if (kind === "soft" && slots.get(index) === slot) softGivenUp.add(sha);
     } finally {
       slot.loading = false;
+      slot.wants = null;
     }
   };
-  const dropPicture = (index) => {
+  const dropPicture = (index, fade = 0) => {
     const slot = pictures.get(index);
     if (!slot) return;
     pictures.delete(index);
-    if (slot.window) {
-      slot.window.removeFromParent();
-      slot.window.material.dispose();
+    if (slot.wants) full.release(slot.wants);
+    const window2 = windows.get(index);
+    if (window2 && slot.sha) setPortalPicture(window2, null, { fade });
+    if (slot.sha) {
+      if (fade > 0) fadingOut.push({ sha: slot.sha, at: t + fade + 0.05 });
+      else full.give(slot.sha);
     }
-    if (slot.sha) givePicture(slot.sha);
+  };
+  const dropSoft = (index) => {
+    const slot = softOf.get(index);
+    if (!slot) return;
+    softOf.delete(index);
+    if (slot.wants) softs.release(slot.wants);
+    const window2 = windows.get(index);
+    if (window2 && slot.sha) setPortalPicture(window2, null, { fade: 0, layer: "soft" });
+    if (slot.sha) softs.give(slot.sha);
+  };
+  const dropWindow = (window2) => {
+    if (!window2) return;
+    window2.removeFromParent();
+    window2.material.dispose();
   };
   const label = (index) => {
     const door = doors[index];
@@ -13381,12 +13464,34 @@ function createDoorHall(o) {
     group.add(gate.group);
     standing.set(index, gate);
     doorAt.set(gate, index);
+    windows.set(index, gate.showThrough(null, { motion: () => moving() && !stillWater.has(index), field: color, keepPicture: true }));
+    if (fresh.has(index) && moving()) {
+      const at = Math.max(t, nextArrival);
+      nextArrival = at + HALL_ARRIVING.gapS;
+      arriving.set(index, at);
+      pose(gate, 0);
+    } else {
+      arriving.delete(index);
+      pose(gate, 1);
+    }
+    fresh.delete(index);
+  };
+  const pose = (gate, k) => {
+    const e = k * k * (3 - 2 * k);
+    gate.group.visible = k > 0;
+    gate.group.scale.set(1, Math.max(1e-3, e), 1);
+    gate.group.position.y = (1 - e) * (device() === "headset" ? HALL_ARRIVING.riseHeadset : HALL_ARRIVING.rise);
   };
   const goneNow = [];
   const takeAway = (index, keep2) => {
     const gate = standing.get(index);
     if (!gate) return;
     dropPicture(index);
+    dropSoft(index);
+    dropWindow(windows.get(index));
+    windows.delete(index);
+    arriving.delete(index);
+    pose(gate, 1);
     standing.delete(index);
     if (!keep2) doorAt.delete(gate);
     goneNow.push({ gate, index, keep: keep2 });
@@ -13411,10 +13516,18 @@ function createDoorHall(o) {
   let lastRow = 0;
   const drawEnd = () => {
     if (disposed) return;
-    lastRow = Math.ceil(doors.length / 2);
-    if (done) drawBeyond("end", lastRow);
-    else drawBeyond(failures > 0 ? "retrying" : "coming", lastRow);
+    const rows = Math.ceil(doors.length / 2);
+    const grew = rows - lastRow;
+    lastRow = rows;
+    const shows = done ? "end" : failures > 0 ? "retrying" : "coming";
+    drawBeyond(shows);
+    const to = -(rowZ(lastRow) + DOOR_SPACING / 2);
+    const coming = Math.min(Math.abs(grew) * 2, HALL_DOORS_MOST[device()]);
+    const travel = o.arriving && moving() ? Math.min(4, coming * HALL_ARRIVING.gapS + HALL_ARRIVING.settleS) : 0;
+    endTo(Math.max(FIRST - DOOR_SPACING / 2, to), travel);
   };
+  let floorEnd = 0;
+  const floorTo = () => done ? -end.to + 0.6 : -end.to - DOOR_SPACING / 2 - (PLACEHOLDER_ROWS - 1) * DOOR_SPACING - 0.4;
   const local2 = new THREE21.Vector3();
   const update = (dt, head) => {
     if (disposed) return;
@@ -13423,6 +13536,35 @@ function createDoorHall(o) {
     local2.copy(head);
     group.worldToLocal(local2);
     const along = Math.max(0, -local2.z);
+    if (end.at !== end.to) {
+      const k = end.s <= 0 ? 1 : Math.min(1, (t - end.since) / end.s);
+      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      end.at = k >= 1 ? end.to : end.from + (end.to - end.from) * e;
+    }
+    beyond.position.z = -end.at;
+    const target = floorTo();
+    floorEnd = target <= floorEnd ? target : Math.max(floorEnd, Math.min(target, local2.z - 0.6));
+    let settledNow = false;
+    for (const [index, since] of arriving) {
+      const gate = standing.get(index);
+      if (!gate) continue;
+      const k = moving() ? THREE21.MathUtils.clamp((t - since) / HALL_ARRIVING.settleS, 0, 1) : 1;
+      pose(gate, k);
+      if (k >= 1) {
+        arriving.delete(index);
+        settledNow = true;
+      }
+    }
+    for (let i = leaving.length - 1; i >= 0; i--) {
+      const l = leaving[i];
+      const k = moving() ? THREE21.MathUtils.clamp(1 - (t - l.at) / HALL_ARRIVING.settleS, 0, 1) : 0;
+      pose(l.gate, k);
+      if (k <= 0) {
+        leaving.splice(i, 1);
+        dropWindow(l.window);
+        l.gate.dispose();
+      }
+    }
     const rows = Math.max(1, Math.floor(HALL_DOORS_MOST[device()] / 2));
     const behind = Math.max(1, Math.floor(rows / 4));
     const rowNow = Math.max(0, Math.round((along - FIRST) / DOOR_SPACING));
@@ -13446,16 +13588,50 @@ function createDoorHall(o) {
           moved = true;
         }
     drawEnd();
+    const where = new THREE21.Vector3();
+    const byNear = [...standing.entries()].map(([index, gate]) => ({ index, far: gate.group.getWorldPosition(where).distanceTo(head), asked: asked.has(index) })).sort((a, b) => a.asked === b.asked ? a.far - b.far : a.asked ? -1 : 1);
+    const moves = o.waterMost ?? HALL_WATER_MOST[device()];
+    stillWater.clear();
+    byNear.forEach((n, rank) => rank >= moves && stillWater.add(n.index));
+    const mayLoad = (index) => doors[index].pictureNow || asked.has(index);
+    let softsComing = [...softOf.values()].filter((s) => s.loading).length;
+    let softsWaiting = 0;
+    for (const { index } of byNear) {
+      const soft = doors[index].soft;
+      if (!soft || !mayLoad(index) || softGivenUp.has(soft.sha256.toLowerCase())) continue;
+      const slot = softOf.get(index);
+      if (slot?.sha) continue;
+      softsWaiting++;
+      if (slot || softsComing >= HALL_FETCHING.softs) continue;
+      softOf.set(index, { sha: null, loading: false, wants: null });
+      softsComing++;
+      void load(index, "soft");
+    }
     const most = HALL_PICTURES_MOST[device()];
-    const near = [...standing.entries()].filter(([index]) => !!doors[index].picture && (doors[index].pictureNow || asked.has(index))).map(([index, gate]) => ({ index, far: (asked.has(index) ? -1e6 : 0) + gate.group.getWorldPosition(new THREE21.Vector3()).distanceTo(head) })).sort((a, b) => a.far - b.far).slice(0, most).map((n) => n.index);
-    for (const index of [...pictures.keys()]) if (!near.includes(index)) dropPicture(index);
-    for (const index of near)
-      if (!pictures.has(index)) {
-        pictures.set(index, { window: null, sha: null, loading: false });
-        void loadPicture2(index);
+    const fullOk = (index) => !!doors[index].picture && mayLoad(index) && (o.sharpen !== "never" || !doors[index].soft || asked.has(index));
+    const wanted = byNear.filter((n) => fullOk(n.index));
+    const edge = wanted.length ? wanted[Math.min(most, wanted.length) - 1].far : 0;
+    const keep2 = /* @__PURE__ */ new Set();
+    for (const n of wanted) if (keep2.size < most && pictures.get(n.index)?.sha && (n.asked || n.far <= edge + HALL_PICTURE_HOLD_M)) keep2.add(n.index);
+    for (const n of wanted) if (keep2.size < most && !keep2.has(n.index)) keep2.add(n.index);
+    const near = wanted.filter((n) => keep2.has(n.index));
+    for (const index of [...pictures.keys()]) if (!keep2.has(index)) dropPicture(index, PORTAL_PICTURE_FADE_S);
+    let fullComing = [...pictures.values()].filter((p) => p.loading).length;
+    if (softsWaiting === 0)
+      for (const n of near) {
+        if (pictures.has(n.index)) continue;
+        if (fullComing >= HALL_FETCHING.full) break;
+        pictures.set(n.index, { sha: null, loading: false, wants: null });
+        fullComing++;
+        void load(n.index, "full");
+      }
+    for (let i = fadingOut.length - 1; i >= 0; i--)
+      if (t >= fadingOut[i].at) {
+        full.give(fadingOut[i].sha);
+        fadingOut.splice(i, 1);
       }
     for (const gate of standing.values()) gate.update(t, dt);
-    if (moved) changed();
+    if (moved || settledNow) changed();
     putAway();
   };
   return {
@@ -13464,11 +13640,11 @@ function createDoorHall(o) {
       if (disposed) return false;
       group.updateWorldMatrix(true, false);
       const p = group.worldToLocal(new THREE21.Vector3(x, 0, z));
-      const end = done ? rowZ(lastRow) + DOOR_SPACING / 2 + 0.6 : rowZ(lastRow + PLACEHOLDER_ROWS - 1) - 0.4;
-      return Math.abs(p.x) < FLOOR_HALF && p.z <= FIRST && p.z >= end;
+      return Math.abs(p.x) < FLOOR_HALF && p.z <= FIRST && p.z >= Math.min(floorEnd, floorTo());
     },
     update,
-    gates: () => [...standing.values()],
+    // Only doorways that have settled: one still drawing in can't be pressed or walked into.
+    gates: () => [...standing.entries()].filter(([index]) => !arriving.has(index)).map(([, gate]) => gate),
     onGates(fn) {
       watchers3.add(fn);
       return () => void watchers3.delete(fn);
@@ -13487,18 +13663,66 @@ function createDoorHall(o) {
       asked.add(index);
       gate.setLabel(label(index));
       if (!pictures.has(index)) {
-        pictures.set(index, { window: null, sha: null, loading: false });
-        void loadPicture2(index);
+        pictures.set(index, { sha: null, loading: false, wants: null });
+        void load(index, "full");
       }
+      if (doors[index].soft && !softOf.has(index)) {
+        softOf.set(index, { sha: null, loading: false, wants: null });
+        void load(index, "soft");
+      }
+    },
+    again() {
+      if (disposed) return;
+      run++;
+      for (const index of [...standing.keys()]) {
+        const gate = standing.get(index);
+        dropPicture(index);
+        dropSoft(index);
+        const window2 = windows.get(index) ?? null;
+        windows.delete(index);
+        standing.delete(index);
+        doorAt.delete(gate);
+        const was = arriving.get(index);
+        arriving.delete(index);
+        const k = was === void 0 ? 1 : THREE21.MathUtils.clamp((t - was) / HALL_ARRIVING.settleS, 0, 1);
+        if (moving() && k > 0) leaving.push({ gate, window: window2, at: t - (1 - k) * HALL_ARRIVING.settleS });
+        else {
+          dropWindow(window2);
+          gate.dispose();
+        }
+      }
+      for (const gate of keptGates.values()) gate.dispose();
+      keptGates.clear();
+      doorAt.clear();
+      for (const l of leaving) doorAt.delete(l.gate);
+      doors.length = 0;
+      asked.clear();
+      fresh.clear();
+      pictures.clear();
+      softOf.clear();
+      cursor = null;
+      done = false;
+      asking = false;
+      failures = 0;
+      retryAt = 0;
+      answered = false;
+      changed();
+      drawEnd();
+      ask();
     },
     info: () => ({
       doors: doors.length,
       gates: standing.size,
-      pictures: [...pictures.values()].filter((p) => !!p.window).length,
+      pictures: [...pictures.values()].filter((p) => !!p.sha).length,
+      softs: [...softOf.values()].filter((p) => !!p.sha).length,
+      still: [...standing.keys()].filter((index) => stillWater.has(index)).length,
       asking,
       state: done ? "done" : asking ? "asking" : failures > 0 ? "retrying" : "more",
-      says: beyondShows === "end" ? HALL_WORDS.end : beyondShows === "retrying" ? HALL_WORDS.retrying : beyondShows === "coming" ? HALL_WORDS.coming : null,
-      to: lastRow
+      says: beyondWords,
+      to: lastRow,
+      arriving: arriving.size,
+      end: { at: Math.round(end.at * 1e3) / 1e3, to: Math.round(end.to * 1e3) / 1e3 },
+      settled: answered && arriving.size === 0 && leaving.length === 0 && end.at === end.to && !asking
     }),
     dispose() {
       if (disposed) return;
@@ -13506,6 +13730,11 @@ function createDoorHall(o) {
       for (const index of [...standing.keys()]) takeAway(index, false);
       changed();
       putAway();
+      for (const l of leaving.splice(0)) {
+        dropWindow(l.window);
+        l.gate.dispose();
+      }
+      for (const f of fadingOut.splice(0)) full.give(f.sha);
       for (const gate of keptGates.values()) gate.dispose();
       keptGates.clear();
       doorAt.clear();
@@ -13641,8 +13870,8 @@ function followHall(hall, page) {
   const siteKey = (world) => `nswp:site-vouched:${world.coordinate ?? world.url}`;
   const keptAnswer = (world) => {
     try {
-      const kept3 = JSON.parse(store?.getItem(siteKey(world)) ?? "null");
-      return kept3 && typeof kept3.verified === "boolean" && typeof kept3.at === "number" && now() - kept3.at < SITE_CHECK_KEPT_MS ? kept3.verified : null;
+      const kept2 = JSON.parse(store?.getItem(siteKey(world)) ?? "null");
+      return kept2 && typeof kept2.verified === "boolean" && typeof kept2.at === "number" && now() - kept2.at < SITE_CHECK_KEPT_MS ? kept2.verified : null;
     } catch {
       return null;
     }
@@ -13733,8 +13962,8 @@ function followHall(hall, page) {
     const door = doorOf(gate);
     const world = door ? checkOf(door).world : null;
     if (!door || !world || checking.has(door)) return null;
-    const kept3 = keptAnswer(world);
-    if (kept3 !== null) return kept3;
+    const kept2 = keptAnswer(world);
+    if (kept2 !== null) return kept2;
     checking.add(door);
     menu.refresh();
     let verified = false;
@@ -14452,8 +14681,8 @@ function createXrInput(opts) {
     }
     if (!best) return false;
     const object = best.object;
-    const coming2 = returning.findIndex((r) => r.object === object);
-    if (coming2 >= 0) returning.splice(coming2, 1);
+    const coming = returning.findIndex((r) => r.object === object);
+    if (coming >= 0) returning.splice(coming, 1);
     const inAir = flying.findIndex((f) => f.object === object);
     if (inAir >= 0) flying.splice(inAir, 1);
     handSamples.set(slot, []);
@@ -14567,10 +14796,10 @@ function createXrInput(opts) {
         const hand = s.grip.visible ? s.grip : s.ray;
         const at = hand.getWorldPosition(new THREE22.Vector3());
         const turn2 = hand.getWorldQuaternion(new THREE22.Quaternion());
-        const kept3 = handSamples.get(slot) ?? [];
-        kept3.push({ t: handClock, at: [at.x, at.y, at.z], turn: [turn2.x, turn2.y, turn2.z, turn2.w] });
-        while (kept3.length > HAND_SAMPLES_KEPT || kept3.length > 2 && handClock - kept3[0].t > THROW_WINDOW * 2) kept3.shift();
-        handSamples.set(slot, kept3);
+        const kept2 = handSamples.get(slot) ?? [];
+        kept2.push({ t: handClock, at: [at.x, at.y, at.z], turn: [turn2.x, turn2.y, turn2.z, turn2.w] });
+        while (kept2.length > HAND_SAMPLES_KEPT || kept2.length > 2 && handClock - kept2[0].t > THROW_WINDOW * 2) kept2.shift();
+        handSamples.set(slot, kept2);
       }
     });
     guardFrame("strikes and blocks", () => {
@@ -15911,12 +16140,12 @@ function createPanels(o) {
   };
   const restored = (async () => {
     if (!o.keep) return;
-    let kept3 = [];
+    let kept2 = [];
     try {
-      kept3 = cleanRecords(JSON.parse(localStorage.getItem(o.keep) ?? "[]"));
+      kept2 = cleanRecords(JSON.parse(localStorage.getItem(o.keep) ?? "[]"));
     } catch {
     }
-    for (const r of kept3) {
+    for (const r of kept2) {
       const place = cleanPlace(r.place);
       if (place) open(r.source, { id: r.id, place, ...r.look ? { look: r.look } : {}, ...r.pin ? { pin: r.pin } : {} });
     }
@@ -16396,15 +16625,15 @@ function createScores(opts) {
   const keyFor = (who) => `nswp:scores:${world}:${who ?? "guest"}`;
   const read = (who) => {
     try {
-      const kept3 = JSON.parse(store?.getItem(keyFor(who)) ?? "{}");
-      return kept3 && typeof kept3 === "object" && !Array.isArray(kept3) ? kept3 : {};
+      const kept2 = JSON.parse(store?.getItem(keyFor(who)) ?? "{}");
+      return kept2 && typeof kept2 === "object" && !Array.isArray(kept2) ? kept2 : {};
     } catch {
       return {};
     }
   };
-  const write = (who, kept3) => {
+  const write = (who, kept2) => {
     try {
-      store?.setItem(keyFor(who), JSON.stringify(kept3));
+      store?.setItem(keyFor(who), JSON.stringify(kept2));
     } catch {
     }
   };
@@ -16443,9 +16672,9 @@ function createScores(opts) {
       const made2 = cleanScore(score);
       if (!world || !b || made2 === null || !better(b, made2, best(id))) return false;
       const who = opts.hand.pubkey();
-      const kept3 = of(who);
-      kept3[id] = { ...kept3[id], best: made2 };
-      write(who, kept3);
+      const kept2 = of(who);
+      kept2[id] = { ...kept2[id], best: made2 };
+      write(who, kept2);
       changed();
       return true;
     },
@@ -16456,15 +16685,15 @@ function createScores(opts) {
       if (!who) return { ok: false, said: "Sign in to post a score." };
       const mine = best(id);
       if (mine === null) return { ok: false, said: "You have no score here yet." };
-      const kept3 = of(who);
-      const had = cleanScore(kept3[id]?.posted);
+      const kept2 = of(who);
+      const had = cleanScore(kept2[id]?.posted);
       if (had !== null && !better(b, mine, had)) return { ok: true, said: `Your best, ${scoreWords(b, mine)}, is already on the board.` };
       const signed = await opts.hand.sign(world, id, mine, { title: b.title, format: b.format }).catch(() => null);
       if (!signed) return { ok: false, said: refusedWords("It couldn't be signed, so nothing was posted. Your best is still kept on this device.") };
       const sent2 = await sendWell(signed, { own: await ownRelays(who), usual: usual(), publish, query, now }).catch(() => null);
       if (!sent2 || sent2.took === 0) return { ok: false, said: "No relay took it. Your best is still kept on this device: try again in a moment." };
-      kept3[id] = { best: mine, posted: mine };
-      write(who, kept3);
+      kept2[id] = { best: mine, posted: mine };
+      write(who, kept2);
       events = [...events.filter((e) => e.id !== signed.id), signed];
       changed();
       return { ok: true, said: `${scoreWords(b, mine)} is on the board, as yours. Anyone can see it.` };
@@ -16613,8 +16842,8 @@ function createBag(opts) {
   const keyFor = (who) => `nswp:bag:${who}`;
   const readKept = (who) => {
     try {
-      const kept3 = JSON.parse(store?.getItem(keyFor(who)) ?? "null");
-      return verifyEvent10(kept3) && kept3.kind === BAG_KIND && kept3.pubkey === who ? kept3 : null;
+      const kept2 = JSON.parse(store?.getItem(keyFor(who)) ?? "null");
+      return verifyEvent10(kept2) && kept2.kind === BAG_KIND && kept2.pubkey === who ? kept2 : null;
     } catch {
       return null;
     }
@@ -16644,7 +16873,7 @@ function createBag(opts) {
   let looking = null;
   let progress = null;
   const look = async (who) => {
-    const kept3 = readKept(who);
+    const kept2 = readKept(who);
     const onNewer = (later) => {
       const newer = newestBag(later.events.filter((e) => verifyEvent10(e)), who);
       if (!newer || !known || known.who !== who || known.bag && newer.created_at <= known.bag.created_at) return;
@@ -16657,14 +16886,14 @@ function createBag(opts) {
       progress = { asked, of };
       changed();
     };
-    const got = await askOwn({ kinds: [BAG_KIND], authors: [who], limit: 4 }, who, { usual: usual(), mine: { kept: kept3 }, query, publish, timeoutMs: 4e3, now, onNewer, onWave }).catch(() => null).finally(() => progress = null);
+    const got = await askOwn({ kinds: [BAG_KIND], authors: [who], limit: 4 }, who, { usual: usual(), mine: { kept: kept2 }, query, publish, timeoutMs: 4e3, now, onNewer, onWave }).catch(() => null).finally(() => progress = null);
     const answered = !!got && got.state !== "unreached";
     const own = got?.own ?? [];
     const found = newestBag((got?.events ?? []).filter((e) => verifyEvent10(e)), who);
-    const bag = found && kept3 ? kept3.created_at > found.created_at ? kept3 : found : found ?? kept3;
-    if (kept3 && bag === kept3 && (unsent(who) === kept3.id || answered && (!found || found.id !== kept3.id)))
-      void sendWell(kept3, { own, usual: usual(), publish, query, now }).then((sent2) => markSent(kept3, sent2.took)).catch(() => null);
-    if (bag && bag !== kept3) keep2(bag);
+    const bag = found && kept2 ? kept2.created_at > found.created_at ? kept2 : found : found ?? kept2;
+    if (kept2 && bag === kept2 && (unsent(who) === kept2.id || answered && (!found || found.id !== kept2.id)))
+      void sendWell(kept2, { own, usual: usual(), publish, query, now }).then((sent2) => markSent(kept2, sent2.took)).catch(() => null);
+    if (bag && bag !== kept2) keep2(bag);
     if (opts.me() !== who) return;
     known = { who, bag, answered, own, at: now(), none: !bag && got?.state === "none" };
     changed();
@@ -16769,8 +16998,8 @@ function createBag(opts) {
   const TINTS_KEY = "nswp:tints";
   const keptTints = () => {
     try {
-      const kept3 = JSON.parse(store?.getItem(TINTS_KEY) ?? "{}");
-      return kept3 && typeof kept3 === "object" && !Array.isArray(kept3) ? kept3 : {};
+      const kept2 = JSON.parse(store?.getItem(TINTS_KEY) ?? "{}");
+      return kept2 && typeof kept2 === "object" && !Array.isArray(kept2) ? kept2 : {};
     } catch {
       return {};
     }
@@ -16924,7 +17153,7 @@ function keptStills(inner, o = {}) {
   const tell = () => {
     for (const fn of [...watchers3]) fn();
   };
-  const kept3 = /* @__PURE__ */ new Map();
+  const kept2 = /* @__PURE__ */ new Map();
   const looking = /* @__PURE__ */ new Map();
   const keeping = /* @__PURE__ */ new Set();
   const thumbs = /* @__PURE__ */ new Map();
@@ -16954,7 +17183,7 @@ function keptStills(inner, o = {}) {
   const keepDrawn = (key, item, tints, picture) => {
     if (!keep2 || keeping.has(key)) return;
     keeping.add(key);
-    kept3.set(key, picture);
+    kept2.set(key, picture);
     idle(
       () => void encode(picture).then((blob) => blob ? keep2.keepStill(item.model.sha256, tints ?? {}, blob) : void 0).catch(() => {
       })
@@ -16963,7 +17192,7 @@ function keptStills(inner, o = {}) {
   const still = (item, tints) => {
     if (!showsItems()) return null;
     const key = keyOf(item, tints);
-    const had = kept3.get(key);
+    const had = kept2.get(key);
     if (had) return had;
     if (keep2 && had === void 0 && keep2.mayHaveStills() && !(looking.has(key) && now() - looking.get(key) > grace)) {
       if (!looking.has(key)) {
@@ -16971,8 +17200,8 @@ function keptStills(inner, o = {}) {
         if (grace > 0) setTimeout(() => looking.has(key) && tell(), grace + 1);
         void keep2.still(item.model.sha256, tints ?? {}).then((blob) => blob ? decode(blob) : null).catch(() => null).then((canvas) => {
           looking.delete(key);
-          if (kept3.get(key)) return;
-          kept3.set(key, canvas);
+          if (kept2.get(key)) return;
+          kept2.set(key, canvas);
           if (canvas || !keeping.has(key)) tell();
         });
       }
@@ -17085,12 +17314,12 @@ var watchers2 = /* @__PURE__ */ new Set();
 var shown2 = null;
 function showsBought() {
   if (shown2 !== null) return shown2;
-  let kept3 = null;
+  let kept2 = null;
   try {
-    kept3 = globalThis.localStorage?.getItem(KEY4) ?? null;
+    kept2 = globalThis.localStorage?.getItem(KEY4) ?? null;
   } catch {
   }
-  shown2 = kept3 !== "off";
+  shown2 = kept2 !== "off";
   return shown2;
 }
 function setShowsBought(on) {
@@ -17118,8 +17347,8 @@ function onBoughtChange(fn) {
 var HELD_KEY = "nswp:holding";
 function keptHolding() {
   try {
-    const kept3 = globalThis.localStorage?.getItem(HELD_KEY);
-    return kept3 ? cleanSettings({ holding: JSON.parse(kept3) }).holding : void 0;
+    const kept2 = globalThis.localStorage?.getItem(HELD_KEY);
+    return kept2 ? cleanSettings({ holding: JSON.parse(kept2) }).holding : void 0;
   } catch {
     return void 0;
   }
@@ -17127,8 +17356,8 @@ function keptHolding() {
 var WORN_KEY = "nswp:wearing";
 function keptWearing() {
   try {
-    const kept3 = globalThis.localStorage?.getItem(WORN_KEY);
-    return kept3 ? cleanSettings({ wearing: JSON.parse(kept3) }).wearing : void 0;
+    const kept2 = globalThis.localStorage?.getItem(WORN_KEY);
+    return kept2 ? cleanSettings({ wearing: JSON.parse(kept2) }).wearing : void 0;
   } catch {
     return void 0;
   }
@@ -17142,8 +17371,8 @@ function keepWearing(worn) {
 var PINNED_KEY = "nswp:bag:pinned";
 function keptPinned() {
   try {
-    const kept3 = globalThis.localStorage?.getItem(PINNED_KEY);
-    return kept3 ? cleanSettings({ pinnedItems: JSON.parse(kept3) }).pinnedItems ?? null : null;
+    const kept2 = globalThis.localStorage?.getItem(PINNED_KEY);
+    return kept2 ? cleanSettings({ pinnedItems: JSON.parse(kept2) }).pinnedItems ?? null : null;
   } catch {
     return null;
   }
@@ -17937,7 +18166,7 @@ function createCancelled(o = {}) {
   const issuers = o.issuers ?? RECEIPT_ISSUERS;
   const source = o.source ?? fetchCancelled;
   const now = o.now ?? (() => Math.floor(Date.now() / 1e3));
-  const kept3 = /* @__PURE__ */ new Map();
+  const kept2 = /* @__PURE__ */ new Map();
   const nextTry = /* @__PURE__ */ new Map();
   const fetching = /* @__PURE__ */ new Map();
   const split = /* @__PURE__ */ new Set();
@@ -17951,7 +18180,7 @@ function createCancelled(o = {}) {
     }
   };
   const said = (mark, issuer, at) => {
-    const copies = [kept3.get(`${issuer} *`), kept3.get(`${issuer} ${mark[0]}`)].filter((c) => !!c);
+    const copies = [kept2.get(`${issuer} *`), kept2.get(`${issuer} ${mark[0]}`)].filter((c) => !!c);
     const answers = copies.map((c) => cancelledAnswer(c, mark, at));
     const issued = copies.length ? Math.max(...copies.map((c) => c.issuedAt)) : null;
     return { said: answers.includes("cancelled") ? "cancelled" : answers.includes("clear") ? "clear" : "unknown", issued };
@@ -17960,9 +18189,9 @@ function createCancelled(o = {}) {
     const read = readCancelled(event, { issuers });
     if (!read.ok) return false;
     const k = `${read.list.issuer.pubkey} ${read.list.part ?? "*"}`;
-    const had = kept3.get(k);
+    const had = kept2.get(k);
     if (had && had.signedAt >= read.list.signedAt) return false;
-    kept3.set(k, read.list);
+    kept2.set(k, read.list);
     return true;
   };
   const fetchOne = (issuer, part) => {
@@ -18527,14 +18756,14 @@ function createAchievements(opts) {
   const of = (who) => {
     const k = keyFor(who);
     if (!held.has(k)) {
-      let kept3 = { earned: [], shown: [] };
+      let kept2 = { earned: [], shown: [] };
       try {
         const read = JSON.parse(store?.getItem(k) ?? "{}");
         const ids = (v) => Array.isArray(v) ? v.filter((id) => !!cleanAchievementId(id)) : [];
-        kept3 = { earned: ids(read?.earned), shown: ids(read?.shown) };
+        kept2 = { earned: ids(read?.earned), shown: ids(read?.shown) };
       } catch {
       }
-      held.set(k, kept3);
+      held.set(k, kept2);
     }
     return held.get(k);
   };
@@ -18571,8 +18800,8 @@ function createAchievements(opts) {
       const who = opts.hand.pubkey();
       if (!world) return { ok: false, said: "This world has no achievements." };
       if (!who) return { ok: false, said: "Sign in to show what you have earned." };
-      const kept3 = of(who);
-      const waiting = earned().filter((id) => !kept3.shown.includes(id));
+      const kept2 = of(who);
+      const waiting = earned().filter((id) => !kept2.shown.includes(id));
       if (waiting.length === 0) return { ok: true, said: earned().length ? "Everything you have earned here is already shown." : "You haven't earned anything here yet." };
       const own = await ownRelays(who);
       let done = 0;
@@ -18582,8 +18811,8 @@ function createAchievements(opts) {
         if (!signed) break;
         const sent2 = await sendWell(signed, { own, usual: usual(), publish, query, now }).catch(() => null);
         if (!sent2 || sent2.took === 0) break;
-        kept3.shown.push(id);
-        if (!kept3.earned.includes(id)) kept3.earned.push(id);
+        kept2.shown.push(id);
+        if (!kept2.earned.includes(id)) kept2.earned.push(id);
         write(who);
         events = [...events.filter((e) => e.id !== signed.id), signed];
         done++;
@@ -19010,7 +19239,7 @@ async function toJpeg(drawn2, quality = 0.92) {
   if (!blob) throw new Error("nswp-sdk: this browser couldn't encode the picture");
   return blob;
 }
-async function takePicture2(renderer, scene, camera, opts = {}) {
+async function takePicture(renderer, scene, camera, opts = {}) {
   return toJpeg(draw(renderer, scene, camera, opts), opts.quality);
 }
 async function takeSelfie(renderer, scene, head, look, opts = {}) {
@@ -19094,7 +19323,7 @@ var slug = (text) => text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+
 function addCameraControls(controls, d) {
   const name = slug(d.name ?? "world");
   const presenting = () => d.renderer.xr.isPresenting;
-  const kept3 = [];
+  const kept2 = [];
   let clip = null;
   const plain = `plain-${Math.random().toString(36).slice(2, 12)}`;
   let last = "Pictures and clips are saved to this device. Nothing is sent anywhere.";
@@ -19107,12 +19336,12 @@ function addCameraControls(controls, d) {
     latest = capture;
     d.onCapture?.(capture);
     if (presenting()) {
-      kept3.push(capture);
-      if (keepsElsewhere()) tell(`Kept. Save ${kept3.length === 1 ? "it" : `all ${kept3.length}`} to your BitLogin files from the Camera menu.`);
-      else tell(`Kept. Save ${kept3.length === 1 ? "it" : `all ${kept3.length}`} from the Camera menu when you leave VR.`);
+      kept2.push(capture);
+      if (keepsElsewhere()) tell(`Kept. Save ${kept2.length === 1 ? "it" : `all ${kept2.length}`} to your BitLogin files from the Camera menu.`);
+      else tell(`Kept. Save ${kept2.length === 1 ? "it" : `all ${kept2.length}`} from the Camera menu when you leave VR.`);
     } else if (savesWait()) {
-      kept3.push(capture);
-      tell(`Kept. Save ${kept3.length === 1 ? "it" : `all ${kept3.length}`} from the Camera menu.`);
+      kept2.push(capture);
+      tell(`Kept. Save ${kept2.length === 1 ? "it" : `all ${kept2.length}`} from the Camera menu.`);
     } else if (!saveFile(capture.blob, capture.name)) {
       tell(capture.kind === "clip" ? "Clip saved to this device." : "Picture saved to this device.");
     }
@@ -19121,7 +19350,7 @@ function addCameraControls(controls, d) {
     if (making()) await sent();
     try {
       const hide = d.hide?.() ?? [];
-      const blob = kind === "selfie" ? await takeSelfie(d.renderer, d.scene, d.camera, d.look?.() ?? plain, { hide, docent: d.docent?.() ?? null }) : await takePicture2(d.renderer, d.scene, d.camera, { hide });
+      const blob = kind === "selfie" ? await takeSelfie(d.renderer, d.scene, d.camera, d.look?.() ?? plain, { hide, docent: d.docent?.() ?? null }) : await takePicture(d.renderer, d.scene, d.camera, { hide });
       keep2({ kind, blob, name: `${name}-${kind === "selfie" ? "selfie-" : ""}${stamp()}.jpg` });
     } catch {
       tell("That picture couldn't be taken on this device.");
@@ -19170,32 +19399,32 @@ function addCameraControls(controls, d) {
       section: "camera",
       icon: "save",
       kind: "save",
-      label: () => presenting() && keepsElsewhere() ? kept3.length === 1 ? "Save 1 picture to your BitLogin files" : `Save ${kept3.length} pictures to your BitLogin files` : kept3.length === 1 ? "Save 1 picture" : `Save ${kept3.length} pictures`,
+      label: () => presenting() && keepsElsewhere() ? kept2.length === 1 ? "Save 1 picture to your BitLogin files" : `Save ${kept2.length} pictures to your BitLogin files` : kept2.length === 1 ? "Save 1 picture" : `Save ${kept2.length} pictures`,
       short: "Save",
       tone: "primary",
-      hidden: () => kept3.length === 0 || presenting() && !keepsElsewhere(),
+      hidden: () => kept2.length === 0 || presenting() && !keepsElsewhere(),
       act: async () => {
         if (presenting()) {
-          const c = kept3[0];
+          const c = kept2[0];
           if (!c) return;
           if (await keepElsewhere(c.blob, c.name)) {
-            kept3.splice(kept3.indexOf(c), 1);
-            tell(kept3.length ? `Saved to your BitLogin files. ${kept3.length} more: press again.` : "Saved to your BitLogin files.");
+            kept2.splice(kept2.indexOf(c), 1);
+            tell(kept2.length ? `Saved to your BitLogin files. ${kept2.length} more: press again.` : "Saved to your BitLogin files.");
           }
           return;
         }
         let here = 0;
-        while (kept3.length && !savesWait()) {
-          const c = kept3.shift();
+        while (kept2.length && !savesWait()) {
+          const c = kept2.shift();
           if (!saveFile(c.blob, c.name)) here++;
         }
-        if (kept3.length) tell(`${kept3.length} more to save. Press again.`);
+        if (kept2.length) tell(`${kept2.length} more to save. Press again.`);
         else if (here) tell("Saved to this device.");
       }
     }
   );
   return {
-    waiting: () => [...kept3],
+    waiting: () => [...kept2],
     last: () => latest,
     get recording() {
       return !!clip;
@@ -19274,7 +19503,43 @@ function panoramaTexture(image) {
   texture.needsUpdate = true;
   return texture;
 }
+var PORTAL_PICTURE_FADE_S = 0.4;
 var PORTAL_WATER = { ripples: 8, rippleS: 2.5 };
+var noPicture = null;
+var blank = () => {
+  if (!noPicture) {
+    noPicture = new THREE30.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+    noPicture.userData.shared = true;
+    noPicture.needsUpdate = true;
+  }
+  return noPicture;
+};
+var fadeNow = (hold, a) => {
+  const k = a.s <= 0 ? 1 : THREE30.MathUtils.clamp((hold.clock() - a.at) / a.s, 0, 1);
+  const e = k * k * (3 - 2 * k);
+  return a.from + (a.to - a.from) * e;
+};
+var amountNow = (hold) => fadeNow(hold, hold.amount);
+function setPortalPicture(window2, pano, o = {}) {
+  const hold = waters.get(window2);
+  if (!hold) return;
+  const fade = Math.max(0, o.fade ?? PORTAL_PICTURE_FADE_S);
+  const soft = o.layer === "soft";
+  const which = soft ? hold.soft : hold.amount;
+  const uniform = soft ? hold.material.uniforms.soft : hold.material.uniforms.pano;
+  const now = fadeNow(hold, which);
+  if (pano) uniform.value = pano;
+  const next = { from: now, to: pano ? 1 : 0, at: hold.clock(), s: fade };
+  if (soft) hold.soft = next;
+  else hold.amount = next;
+  if (!pano && fade === 0) uniform.value = blank();
+  hold.material.uniforms.amount.value = amountNow(hold);
+  hold.material.uniforms.softAmount.value = fadeNow(hold, hold.soft);
+}
+function portalPictureShown(window2, layer = "full") {
+  const hold = waters.get(window2);
+  return hold ? fadeNow(hold, layer === "soft" ? hold.soft : hold.amount) : null;
+}
 var waters = /* @__PURE__ */ new WeakMap();
 function ripplePortal(window2, at, strength = 1) {
   const hold = waters.get(window2);
@@ -19304,7 +19569,11 @@ function createPortalWindow(geometry, pano, opts = {}) {
   const motion = opts.motion ?? (() => !reduced());
   const material = new THREE30.ShaderMaterial({
     uniforms: {
-      pano: { value: pano },
+      pano: { value: pano ?? blank() },
+      amount: { value: pano ? 1 : 0 },
+      soft: { value: blank() },
+      softAmount: { value: 0 },
+      field: { value: new THREE30.Color(opts.field ?? 1915474) },
       mask: { value: opts.mask ?? null },
       useMask: { value: opts.mask ? 1 : 0 },
       toLocal: { value: new THREE30.Matrix3() },
@@ -19321,7 +19590,7 @@ function createPortalWindow(geometry, pano, opts = {}) {
     },
     vertexShader: `varying vec3 vWorld; varying vec2 vUv;
       void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vWorld = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragmentShader: `uniform sampler2D pano; uniform sampler2D mask; uniform float useMask; uniform mat3 toLocal; uniform vec3 center; uniform float reach;
+    fragmentShader: `uniform sampler2D pano; uniform float amount; uniform sampler2D soft; uniform float softAmount; uniform vec3 field; uniform sampler2D mask; uniform float useMask; uniform mat3 toLocal; uniform vec3 center; uniform float reach;
       uniform float flatPicture; uniform float water; uniform float still; uniform float time; uniform float aspect; uniform float rippleS; uniform float rippling;
       uniform vec4 ripples[${PORTAL_WATER.ripples}];
       varying vec3 vWorld; varying vec2 vUv;
@@ -19334,10 +19603,13 @@ function createPortalWindow(geometry, pano, opts = {}) {
         float glint = 0.0;
         if (water > 0.5) {
           vec2 p = vec2(vUv.x * aspect, vUv.y);
-          float t = still > 0.5 ? 0.0 : time;
-          // Calm until touched: a slow swell, and a faint shimmer on it.
-          bend += 0.0011 * vec2(sin(p.y * 7.0 + t * 0.6) + sin((p.x + p.y) * 4.5 - t * 0.45), sin(p.x * 6.0 - t * 0.5) + sin((p.x - p.y) * 4.0 + t * 0.35));
-          light += 0.03 * sin(p.x * 11.0 + p.y * 7.0 + t * 0.9) * sin(p.y * 9.0 - t * 0.8);
+          // Calm until touched: a slow swell, and a faint shimmer on it. Still water (reduced motion, or a door far down a
+          // hall) has neither, and costs nothing for it.
+          if (still < 0.5) {
+            float t = time;
+            bend += 0.0011 * vec2(sin(p.y * 7.0 + t * 0.6) + sin((p.x + p.y) * 4.5 - t * 0.45), sin(p.x * 6.0 - t * 0.5) + sin((p.x - p.y) * 4.0 + t * 0.35));
+            light += 0.03 * sin(p.x * 11.0 + p.y * 7.0 + t * 0.9) * sin(p.y * 9.0 - t * 0.8);
+          }
           // The ripples, only while one is spreading (said from the mesh as it is drawn): nothing to work out otherwise.
           if (rippling > 0.5) for (int i = 0; i < ${PORTAL_WATER.ripples}; i++) {
             vec4 r = ripples[i];
@@ -19360,19 +19632,30 @@ function createPortalWindow(geometry, pano, opts = {}) {
             glint += max(ring, 0.0) * 0.05;
           }
         }
-        vec3 colour;
-        if (flatPicture > 0.5) {
-          colour = texture2D(pano, clamp(vUv + bend, 0.0, 1.0)).rgb;
-        } else {
-          vec3 eye = cameraPosition;
-          if (reach > 0.0) {
-            vec3 away = cameraPosition - center;
-            eye = center + away * (reach / (length(away) + reach));
+        // Under the water before any picture: a soft field of the door's own colour, dim at the foot and the sides and
+        // lighter towards the top of the arch, bent by the same water so it reads as depth, not paint.
+        vec2 q = vUv + bend * 6.0;
+        vec3 under = field * (0.28 + 0.5 * smoothstep(0.0, 1.0, q.y) * (1.0 - 0.6 * abs(q.x - 0.5)));
+        vec3 colour = under;
+        // Its pictures: the small soft one over the field, and the full one over that. Neither is read where it
+        // doesn't show, and the soft one isn't where the full one covers it.
+        if (amount > 0.001 || softAmount > 0.001) {
+          vec2 at;
+          if (flatPicture > 0.5) {
+            at = clamp(vUv + bend, 0.0, 1.0);
+          } else {
+            vec3 eye = cameraPosition;
+            if (reach > 0.0) {
+              vec3 away = cameraPosition - center;
+              eye = center + away * (reach / (length(away) + reach));
+            }
+            vec3 dir = normalize(toLocal * (vWorld - eye));
+            float lon = atan(dir.x, -dir.z);
+            float lat = asin(clamp(dir.y, -1.0, 1.0));
+            at = vec2(lon / 6.283185307179586 + 0.5, lat / 3.141592653589793 + 0.5) + bend;
           }
-          vec3 dir = normalize(toLocal * (vWorld - eye));
-          float lon = atan(dir.x, -dir.z);
-          float lat = asin(clamp(dir.y, -1.0, 1.0));
-          colour = texture2D(pano, vec2(lon / 6.283185307179586 + 0.5, lat / 3.141592653589793 + 0.5) + bend).rgb;
+          if (softAmount > 0.001 && amount < 0.999) colour = mix(colour, texture2D(soft, at).rgb, softAmount);
+          if (amount > 0.001) colour = mix(colour, texture2D(pano, at).rgb, amount);
         }
         if (water > 0.5) {
           // A soft glow at the edge: the arch, where there is one, else the window's own border.
@@ -19395,8 +19678,11 @@ function createPortalWindow(geometry, pano, opts = {}) {
   const rotation = new THREE30.Matrix4();
   const born = performance.now();
   const clock = () => (performance.now() - born) / 1e3;
-  waters.set(mesh, { material, clock, box, next: 0 });
+  const hold = { material, clock, box, next: 0, amount: { from: pano ? 1 : 0, to: pano ? 1 : 0, at: 0, s: 0 }, soft: { from: 0, to: 0, at: 0, s: 0 } };
+  waters.set(mesh, hold);
   mesh.onBeforeRender = () => {
+    material.uniforms.amount.value = amountNow(hold);
+    material.uniforms.softAmount.value = fadeNow(hold, hold.soft);
     rotation.extractRotation(mesh.matrixWorld);
     material.uniforms.toLocal.value.setFromMatrix4(rotation).invert();
     material.uniforms.center.value.setFromMatrixPosition(mesh.matrixWorld);
@@ -20049,7 +20335,7 @@ ${items}` : ""}`, textColor, 2.2);
       for (const w of windows) {
         const material = w.material;
         for (const u of Object.values(material.uniforms ?? {}))
-          if (u.value instanceof THREE32.Texture && u.value !== archMask && !(w.userData.keepPicture && u.value === material.uniforms.pano?.value)) u.value.dispose();
+          if (u.value instanceof THREE32.Texture && u.value !== archMask && !u.value.userData.shared && !(w.userData.keepPicture && (u.value === material.uniforms.pano?.value || u.value === material.uniforms.soft?.value))) u.value.dispose();
         material.dispose();
       }
       windows.length = 0;
@@ -20423,7 +20709,7 @@ export {
   CHAMBER_ORDER,
   createChamber,
   createCrossing,
-  takePicture2 as takePicture,
+  takePicture,
   takeSelfie,
   canRecord,
   recordClip,
@@ -20431,7 +20717,10 @@ export {
   capturePanorama,
   decodePanorama,
   panoramaTexture,
+  PORTAL_PICTURE_FADE_S,
   PORTAL_WATER,
+  setPortalPicture,
+  portalPictureShown,
   ripplePortal,
   createPortalWindow,
   addViewControls
