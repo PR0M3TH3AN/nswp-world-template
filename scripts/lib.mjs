@@ -340,6 +340,10 @@ export function validate({ config, home, pictures }) {
   errors.push(...acousticsProblems(config.acoustics).map((p) => `world.json: ${p}.`));
   const wasm = webassemblyProblem(config);
   if (wasm) errors.push(wasm);
+  // The works it performs, each brought in and as its pins say. Its engine is WebAssembly: without it on, the browser
+  // refuses the engine and only the stand-in voices sing.
+  errors.push(...musicProblems(config));
+  if (musicWorks(config).length && !webassemblyOn(config)) warnings.push('world.json names music, and WebAssembly is off: the browser will refuse the music engine, and only stand-in voices will sing. Add "webassembly": true beside "world".');
   // Where someone signs in who opened this address themselves. Left out it is BitLogin's; "" offers none.
   if (config.signer !== undefined && config.signer !== "" && signerAt(config.signer) === null) errors.push('world.json: "signer" is an https address, such as "https://bitlogin.network/", or "" for none.');
   if (config.owner !== undefined && ownerKey(config) === null) errors.push('world.json: "owner" isn\'t a public key. It is your own, the way your sign-in shows it: npub1… and 63 characters long. Never a secret key.');
@@ -359,6 +363,55 @@ export function webassemblyProblem(config) {
   const v = config?.webassembly;
   return v === undefined || typeof v === "boolean" ? null : `world.json: "webassembly" is true or false (it is ${JSON.stringify(v)}). Left out, it is off.`;
 }
+/**
+ * The works this world performs (NSWP-18, "Where the sound comes from"): `"music": ["<work>", …]` in world.json, beside
+ * `world` (the site's own setting, never part of the signed announcement). Each is brought into music/<work>/ by
+ * `node vendor/nswp/nswp-cli.js music add <work>`, its files pinned in its fetched.json. Where it names any, the build serves the kit's
+ * music engine at music/kit/ (vendor/nswp/music/, with its provenance and licences) and each work beside it, so the
+ * kit's `makeSingerParts` makes each singer's part on the visitor's device. Left out, none of it is served.
+ */
+export const musicWorks = (config) => (Array.isArray(config?.music) ? config.music : []);
+const MUSIC = join(root, "music");
+/**
+ * What is wrong with world.json's "music", in words for the builder: its shape, each work brought in, and every file
+ * of it (and every soundfont it names) as its fetched.json pins it.
+ */
+export function musicProblems(config, at = root) {
+  const said = config?.music;
+  if (said === undefined) return [];
+  if (!Array.isArray(said) || !said.length || said.some((w) => typeof w !== "string" || !/^[a-z0-9-]{3,120}$/.test(w)) || new Set(said).size !== said.length)
+    return ['world.json: "music" is a list of the works this world performs, by their ids, each once, such as ["hymns-doxology-old-hundredth"]. Bring each in with `node vendor/nswp/nswp-cli.js music add <work>`.'];
+  const problems = [];
+  for (const work of said) {
+    const pins = join(at, "music", work, "fetched.json");
+    if (!existsSync(pins)) {
+      problems.push(`world.json names the work ${work}, and it isn't in music/${work}/. Bring it in: node vendor/nswp/nswp-cli.js music add ${work}`);
+      continue;
+    }
+    const record = JSON.parse(readFileSync(pins, "utf8"));
+    const fonts = record.soundfonts ?? [];
+    if (fonts.some((f) => !/^music\/kit\/engine\/instruments\/[\w.-]+$/.test(f.file ?? ""))) {
+      problems.push(`music/${work}/fetched.json names a soundfont outside music/kit/engine/instruments/.`);
+      continue;
+    }
+    const files = [...(record.files ?? []).map((f) => ({ ...f, path: join(at, "music", work, f.file) })), ...fonts.map((f) => ({ ...f, path: join(at, f.file) }))];
+    const off = files.filter((f) => !existsSync(f.path) || createHash("sha256").update(readFileSync(f.path)).digest("hex") !== f.sha256);
+    if (!files.length || off.length) problems.push(`music/${work}: ${files.length ? `${off.map((f) => f.file).join(", ")} isn't the file its fetched.json pins` : "its fetched.json pins no files"}. Check it with node vendor/nswp/nswp-cli.js music check ${work}, or bring it in again.`);
+  }
+  return problems;
+}
+/** Into the built site: the kit's music engine at music/kit/ and each work world.json names, with its soundfonts. */
+function serveMusic(config, dist) {
+  const works = musicWorks(config);
+  const kit = join(root, "vendor", "nswp", "music");
+  if (!works.length || !existsSync(kit)) return;
+  cpSync(kit, join(dist, "music", "kit"), { recursive: true });
+  for (const work of works) {
+    cpSync(join(MUSIC, work), join(dist, "music", work), { recursive: true });
+    for (const f of JSON.parse(readFileSync(join(MUSIC, work, "fetched.json"), "utf8")).soundfonts ?? []) cpSync(join(root, f.file), join(dist, f.file));
+  }
+}
+
 /**
  * This page's script rules: its own files, and WebAssembly only where world.json turns it on
  * (`'wasm-unsafe-eval'`, which compiles WebAssembly and nothing else). `'unsafe-eval'`, which would let a string run as
@@ -482,6 +535,8 @@ function writeStatic({ config, signed, pictures }) {
   // nowhere else. Without it, other visitors are drawn as plain stand-ins. `npm run check` says if it's missing.
   const kitDocent = join(root, "vendor", "nswp", "docent");
   if (existsSync(kitDocent)) cpSync(kitDocent, join(dist, "docent", "kit"), { recursive: true });
+  // The kit's music engine and the works this world performs, only where world.json names music (`"music"`).
+  serveMusic(config, dist);
   const sounds = soundFiles();
   if (sounds.length) {
     mkdirSync(join(dist, "sounds"), { recursive: true });
