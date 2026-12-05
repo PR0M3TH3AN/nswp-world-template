@@ -1,7 +1,7 @@
 /** What your scene is given, and what it hands back. */
 import type * as THREE from "three";
 import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@nswp/core";
-import type { PortalGate } from "nswp-sdk/home";
+import type { Footprint, PortalGate, Seat } from "nswp-sdk/home";
 import type { Achievements, DoorHall, FigureStyle, GrabOptions, PanelContent, PanelPlace, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
 import type { Captions, Performer } from "nswp-sdk/music";
@@ -128,6 +128,20 @@ export interface SceneContext {
    * are hidden). Call `update(time, distance, xr)` each frame, and `dispose()` when it is over.
    */
   captions(performer: Performer, options?: { near?: number; far?: number }): Captions;
+  /**
+   * Make a thing solid: no one walks through it. Its footprint, as the kit's pieces hand it back
+   * (`ctx.solid(addBench(...).footprint)`; addPlinth, addTable, addLamp and addPlant hand theirs back too), or as you
+   * say it for a model of your own: `{ at: [x, z], w, d, facing, height }`, in metres, `facing` in degrees (0 toward
+   * +z, 90 toward +x). The keys, a tap's walk, a stick and a headset's step all stop at its edge, a person's width
+   * away; a thing thrown passes over it above its `height`. Returns how to take it away again.
+   */
+  solid(footprint: Footprint): () => void;
+  /**
+   * A place to sit: `ctx.seat(addBench(...).seat)`, or `{ at: [x, y, z], facing, height, w? }` for a seat of your own
+   * (`facing` is the way someone sitting looks). Kept as data for now: sitting on it comes with the kit's seats (NSWP
+   * docs/plans/seats.md, part 3), and a seat said now is ready for it. Returns how to take it away again.
+   */
+  seat(seat: Seat): () => void;
   /** How the visitor arrived, or null if they came by an ordinary link. */
   arrival: Arrival | null;
   /**
@@ -199,7 +213,8 @@ export interface SceneHandle {
    * May a visitor stand with their head above this spot on the floor? Return
    * false inside walls and past edges. Walking with the keyboard and stepping
    * both ask first. A visitor walking about their real room in a headset can't
-   * be stopped, and shouldn't be moved against their will.
+   * be stopped, and shouldn't be moved against their will. What you made solid
+   * (`ctx.solid`) is refused as well, so a bench needs no line here.
    */
   canStand?(x: number, z: number): boolean;
   /** Set false to turn off stepping (point at the floor and select to stand there). On by default. */

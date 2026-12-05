@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
-import { createPortalGate, PORTAL_HEIGHT, PORTAL_WIDTH, type PortalGate } from "nswp-sdk/home";
+import { createPortalGate, createSeats, createSolids, PORTAL_HEIGHT, PORTAL_WIDTH, type Footprint, type PortalGate, type Seat } from "nswp-sdk/home";
 import { hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
@@ -29,6 +29,9 @@ import configJson from "../../world.json";
 import type { BuildScene, PortalOptions, SceneContext, WorldConfig } from "./types.js";
 
 interface TestHooks {
+  /** What is solid here, and where one may sit (`ctx.solid`, `ctx.seat`): for a trial. */
+  solids?: () => readonly Footprint[];
+  seats?: () => readonly Seat[];
   /** Where what the visitor holds shows on the page, in pixels (the kit's `Presence.heldOnView`). */
   heldOnView?: () => { x: number; y: number; w: number; h: number } | null;
   /** A trial's: the world's own `update` throws every frame from now on (true), or is its own again (false). */
@@ -401,8 +404,16 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const itemsHere = itemsOffered(config.world).filter((e) => itemAllowed({ items: itemsRule, ...itemLists }, offeredCoordinate(e)));
   let pressOffered: (item: string) => Promise<void> = async () => {};
   const offerItem = offerItemFor(controls, { offered: () => itemsHere, press: (item) => pressOffered(item) });
+  // What no one walks through, and where one may sit (`ctx.solid`, `ctx.seat`): one list each for this page, which its
+  // walking asks (`canStand`, below).
+  const solids = createSolids();
+  const seats = createSeats();
+  hooks.solids = () => solids.list;
+  hooks.seats = () => seats.list;
   const ctx: SceneContext = {
     offerItem: (thing, item) => offerItem(thing, item),
+    solid: (footprint) => solids.add(footprint),
+    seat: (seat) => seats.add(seat),
     grabbable(object, options) {
       if (input) input.grabbable(object, options);
       else toHold.push([object, options]);
@@ -699,7 +710,12 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // Where the visitor may stand is the scene's to say (walls, edges). Movement
   // of every kind asks first, so a scene blocks all of them in one place.
   // Where the scene lets them, or along a hall of doors it stands, however far it runs.
-  const canStand = (x: number, z: number) => crossing.allows(x, z) && ((handle.canStand?.(x, z) ?? true) || halls.some((h) => h.hall.canStand(x, z)));
+  const groundAllows = (x: number, z: number) => crossing.allows(x, z) && ((handle.canStand?.(x, z) ?? true) || halls.some((h) => h.hall.canStand(x, z)));
+  // And nobody stands in a solid thing (`ctx.solid`: a bench, a plinth): the keys, a tap's walk, a stick and a
+  // headset's step all stop at its edge, a person's width away.
+  const canStand = (x: number, z: number) => groundAllows(x, z) && !solids.blocks(x, z);
+  // A thing thrown goes where the ground lets it, and over a solid thing above its height, never through it.
+  const canFlyThrough = (x: number, z: number, y: number) => groundAllows(x, z) && !solids.blocks(x, z, { y, pad: 0 });
   const headAt = new THREE.Vector3();
   /** Move the visitor's head towards (x, z) in a straight line, stopping at the first place they may not stand. */
   const moveTowards = (x: number, z: number) => {
@@ -1037,6 +1053,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     arrivedIntense: context?.moving === "intense" && !!context.immersive,
     camera,
     canStand,
+    canFlyThrough,
     controls,
     pace,
     stepFrom: (i) => {

@@ -294,7 +294,9 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
     `addPlant(b, colour, seed)`, `addPlinth(b)`, `addTree(b, leafColour,
     seed, height)`, `addCrystal(b, size, seed, [x, y, z], degrees)`, and three
     sculptures centred on the builder's place: `addKnot(b, size)`,
-    `addGyro(b, size)`, `addSpiral(b, size)`.
+    `addGyro(b, size)`, `addSpiral(b, size)`. A bench, table, lamp, plant and
+    plinth hand back their `footprint` where you placed them, and a bench its
+    `seat` too: pass them to `ctx.solid` and `ctx.seat` (below).
   - Shapes of your own: `b.box([w, h, d], [x, y, z], { bevel, panel, glow,
     shade, color })` (the second triple is its centre; `bevel` cuts the edges
     so they catch light; `glow: 1` makes it a light), `b.lathe([[radius,
@@ -488,6 +490,16 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   the visitor back yourself: someone walking about their real room in a headset
   can step through a virtual wall, and moving them against their will makes
   people ill.
+- **Solid things and seats.** Make every bench, table, plinth and model of
+  your own that people shouldn't walk through solid: `ctx.solid(addBench(b,
+  colour).footprint)`, or `ctx.solid({ at: [x, z], w, d, facing, height })`
+  for your own (metres; `facing` in degrees, 0 toward +z, 90 toward +x; `w`
+  across, `d` front to back, before it is turned). The keys, a click's walk, a
+  stick and a headset's step all stop at its edge, a person's width off it, and
+  a thing thrown flies over it above its `height`. Your `canStand` needs no line
+  for it. Say each seat with `ctx.seat(bench.seat)`, or `{ at: [x, y, z],
+  facing, height, w }` for your own: sitting comes with the kit later, and a
+  seat said now is ready for it. Each returns how to take it away again.
 - **The visitor's position** is `ctx.camera.getWorldPosition(v)`. It works the
   same in VR and on a flat screen.
 - **Your own interactions.** A click on something solid never steps: the
