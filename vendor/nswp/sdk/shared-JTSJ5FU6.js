@@ -13,7 +13,7 @@ import {
   room,
   setOwnHostsOnly,
   sha256
-} from "./shared-SM54PXLZ.js";
+} from "./shared-LYS2LTQ7.js";
 import {
   OFFER_ICONS,
   addDoorControls,
@@ -9632,6 +9632,7 @@ function createPresence(d) {
   const goneFns = /* @__PURE__ */ new Set();
   let quitting = false;
   let roomName = null;
+  let roomOpen = false;
   let sendTimer;
   let micTrack = null;
   let offsetApplied = false;
@@ -10464,9 +10465,10 @@ function createPresence(d) {
     pendingStreams.clear();
     changed();
   };
-  const join = async (name) => {
+  const join = async (name, options = {}) => {
     leave2();
     roomName = name;
+    roomOpen = !!name && options.open === true;
     void listener.context.resume();
     if (listener.context.state !== "running") {
       const wake = () => {
@@ -10492,7 +10494,7 @@ function createPresence(d) {
     if (asGuest && rules.takesGuests === false) throw new Error("this world doesn't take guests. Secure your account to come in.");
     const avatar = identity ? await (typeof d.avatar === "function" ? d.avatar() : d.avatar !== void 0 ? d.avatar : drawsModels() ? ownLookNote() : null) : null;
     if (identity?.device) void devicesOut().ask(whose);
-    const s = await room.join({ devicesOut: devicesOut(), ...name ? { name } : {}, ...look ? { look } : {}, ...identity ? { identity } : {}, ...avatar ? { avatar } : {}, blocked: blockedKeys(), ownerBlocked: rules.blocked, namedOnly: rules.namedOnly, invited: invitedOnly, ...rules.takesGuests === false ? { takesGuests: false } : {} });
+    const s = await room.join({ devicesOut: devicesOut(), ...name ? { name } : {}, ...roomOpen ? { open: true } : {}, ...look ? { look } : {}, ...identity ? { identity } : {}, ...avatar ? { avatar } : {}, blocked: blockedKeys(), ownerBlocked: rules.blocked, namedOnly: rules.namedOnly, invited: invitedOnly, ...rules.takesGuests === false ? { takesGuests: false } : {} });
     session = s;
     if (!offsetApplied) {
       offsetApplied = true;
@@ -10631,6 +10633,9 @@ function createPresence(d) {
     },
     get roomName() {
       return roomName;
+    },
+    get roomPrivate() {
+      return !!roomName && !roomOpen;
     },
     get micOn() {
       return !!micTrack;
@@ -11595,6 +11600,10 @@ function addMessagingControls(controls, opts) {
 }
 
 // packages/sdk/src/room-controls.ts
+function openLobbyOf(sessionName, base) {
+  const m = sessionName.match(/^(.*)-(\d+)$/);
+  return m && m[1] === (base ?? "lobby") ? m[2] : null;
+}
 function roomNameFromHash(hash) {
   for (const part of hash.replace(/^#/, "").split("&")) {
     if (part.startsWith("room=")) {
@@ -11638,7 +11647,8 @@ function addRoomControls(controls, presence, opts = {}) {
     const who = lost && s.status !== "no-relays" ? `${reached}, and ${lost === 1 ? "1 person" : `${lost} people`} couldn't be reached` : reached;
     const thin = thinRelays && s.status !== "no-relays" && s.relays.length >= 2 && s.relayCount < 2 ? ` ${relaysWords(s)}` : "";
     const as = s.self.guest ? "" : ` You are here as ${s.self.name}.`;
-    return `${presence.roomName ? "Private room" : s.name.startsWith("lobby-") ? `Open room, ${s.name.replace(/^lobby-/, "Lobby ")}` : "Open room"}: ${who}.${thin}${as}${presence.micOn ? " Your microphone is on." : ""}${presence.musicOn ? ` Your music is offered to people near you: ${presence.musicListeners === 0 ? "nobody is hearing it" : presence.musicListeners === 1 ? "1 person is hearing it" : `${presence.musicListeners} people are hearing it`}.` : ""}${presence.screenOn ? ` You are sharing your screen: ${presence.screenViewers === 0 ? "nobody is watching" : presence.screenViewers === 1 ? "1 person is watching" : `${presence.screenViewers} people are watching`}.` : ""}`;
+    const lobby = presence.roomPrivate ? null : openLobbyOf(s.name, presence.roomName);
+    return `${presence.roomPrivate ? "Private room" : lobby ? `Open room, Lobby ${lobby}` : "Open room"}: ${who}.${thin}${as}${presence.micOn ? " Your microphone is on." : ""}${presence.musicOn ? ` Your music is offered to people near you: ${presence.musicListeners === 0 ? "nobody is hearing it" : presence.musicListeners === 1 ? "1 person is hearing it" : `${presence.musicListeners} people are hearing it`}.` : ""}${presence.screenOn ? ` You are sharing your screen: ${presence.screenViewers === 0 ? "nobody is watching" : presence.screenViewers === 1 ? "1 person is watching" : `${presence.screenViewers} people are watching`}.` : ""}`;
   };
   const askSigner = askWorldSigner(controls, { presenting: () => !!opts.presenting?.() });
   const signedInHere = () => signerNamed() && worldSigner().state === "unlocked" ? worldSigner().pubkey : null;
@@ -11744,7 +11754,7 @@ function addRoomControls(controls, presence, opts = {}) {
   const refresh = () => {
     const s = presence.session;
     opts.onState?.(
-      s ? { name: s.name, private: !!presence.roomName, status: s.status, self: s.self.pubkey, members: s.members.map((m) => m.pubkey), relays: s.relayCount, mic: presence.micOn, screen: presence.screenOn, music: presence.musicOn, musicListeners: presence.musicListeners, sharing: s.members.filter((m) => m.sharing).map((m) => m.pubkey), watching: [...watching.keys()] } : null
+      s ? { name: s.name, private: presence.roomPrivate, status: s.status, self: s.self.pubkey, members: s.members.map((m) => m.pubkey), relays: s.relayCount, mic: presence.micOn, screen: presence.screenOn, music: presence.musicOn, musicListeners: presence.musicListeners, sharing: s.members.filter((m) => m.sharing).map((m) => m.pubkey), watching: [...watching.keys()] } : null
     );
     controls.addSection({ id: "room", label: "Room", icon: "room", note: status });
     tendChat();
@@ -12100,7 +12110,7 @@ function addRoomControls(controls, presence, opts = {}) {
         if (how === "said" && s.members.length === 0) controls.chat.add({ note: true, text: "Nobody else is in the room yet, so nobody read that." });
         return null;
       },
-      { title: presence.roomName ? "Private room chat" : "Room chat" }
+      { title: presence.roomPrivate ? "Private room chat" : "Room chat" }
     );
     chatStops.push(
       s.on("said", (m, line) => {
@@ -12221,10 +12231,11 @@ function addRoomControls(controls, presence, opts = {}) {
     turning = busy = true;
     const mic = presence.micOn;
     const name = presence.roomName;
+    const open = !!name && !presence.roomPrivate;
     for (const key of [...watching.keys()]) stopWatching(key);
     presence.leave();
     try {
-      await presence.join(name);
+      await presence.join(name, open ? { open } : {});
       if (mic) await microphone();
       tell(presence.session?.self.guest ? "The room sees a guest now." : `The room sees you as ${presence.session?.self.name} now.`);
     } catch {
@@ -12433,10 +12444,10 @@ function addRoomControls(controls, presence, opts = {}) {
       id: "room-invite",
       section: "room",
       icon: "link",
-      label: () => presence.roomName ? "Copy invite link" : "Make a private room",
+      label: () => presence.roomPrivate ? "Copy invite link" : "Make a private room",
       hidden: () => !presence.session,
       act: async () => {
-        if (!presence.roomName) {
+        if (!presence.roomPrivate) {
           const bytes = crypto.getRandomValues(new Uint8Array(9));
           const code = btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_");
           history.replaceState(history.state, "", `${location.pathname}${location.search}#room=${code}`);
@@ -12494,7 +12505,9 @@ function addRoomControls(controls, presence, opts = {}) {
     refresh,
     following,
     messaging,
-    travelling: () => ({ joined: !!presence.session && !presence.roomName, mic: !!presence.session && !presence.roomName && presence.micOn, blocked: presence.newlyBlocked() })
+    // An open room travels as the world's does (Cyberspace's, by name, included): the next place's open room. A private
+    // room doesn't: its people are not the next place's.
+    travelling: () => ({ joined: !!presence.session && !presence.roomPrivate, mic: !!presence.session && !presence.roomPrivate && presence.micOn, blocked: presence.newlyBlocked() })
   };
 }
 function carriedOver(arrived, kept3) {

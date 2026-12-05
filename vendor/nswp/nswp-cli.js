@@ -891,7 +891,7 @@ var require_cjs = __commonJS({
 });
 
 // packages/cli/src/index.ts
-import { chmodSync, copyFileSync, existsSync as existsSync2, mkdirSync, readFileSync as readFileSync2, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync as existsSync3, mkdirSync as mkdirSync2, readFileSync as readFileSync3, writeFileSync as writeFileSync2 } from "node:fs";
 
 // node_modules/@noble/hashes/_u64.js
 var fromNumH = (n) => n / 2 ** 32 | 0;
@@ -1010,10 +1010,10 @@ function hexToBytes(hex) {
   }
   return array;
 }
-function utf8ToBytes(str) {
-  if (typeof str !== "string")
+function utf8ToBytes(str2) {
+  if (typeof str2 !== "string")
     throw new TypeError("string expected");
-  const encoded = new TextEncoder().encode(str);
+  const encoded = new TextEncoder().encode(str2);
   try {
     return new Uint8Array(encoded);
   } finally {
@@ -1500,7 +1500,7 @@ function mod(a, b) {
   const result = a % b;
   return result >= _0n2 ? result : b + result;
 }
-function pow(num2, power, modulo) {
+function pow(num3, power, modulo) {
   if (modulo <= _1n2)
     throw new Error("pow: expected modulus > 1, got " + modulo);
   if (typeof power !== "bigint")
@@ -1510,8 +1510,8 @@ function pow(num2, power, modulo) {
   if (power === _0n2)
     return _1n2;
   if (power === _1n2)
-    return num2;
-  let d = num2 % modulo;
+    return num3;
+  let d = num3 % modulo;
   if (d < _0n2)
     d += modulo;
   if (power < POW_WINDOWED_MIN) {
@@ -1727,18 +1727,18 @@ function FpInvertBatch(Fp, nums, passZero = false) {
   abool(passZero, "passZero");
   const F = Fp;
   const inverted = new Array(nums.length).fill(passZero ? F.ZERO : void 0);
-  const multipliedAcc = nums.reduce((acc, num2, i) => {
-    if (F.is0(num2))
+  const multipliedAcc = nums.reduce((acc, num3, i) => {
+    if (F.is0(num3))
       return acc;
     inverted[i] = acc;
-    return F.mul(acc, num2);
+    return F.mul(acc, num3);
   }, F.ONE);
   const invertedAcc = F.inv(multipliedAcc);
-  nums.reduceRight((acc, num2, i) => {
-    if (F.is0(num2))
+  nums.reduceRight((acc, num3, i) => {
+    if (F.is0(num3))
       return acc;
     inverted[i] = F.mul(acc, inverted[i]);
-    return F.mul(acc, num2);
+    return F.mul(acc, num3);
   }, invertedAcc);
   return inverted;
 }
@@ -1804,32 +1804,32 @@ var _Field = class {
     this.BYTES = nByteLength;
     Object.freeze(this);
   }
-  create(num2) {
-    return mod(num2, this.ORDER);
+  create(num3) {
+    return mod(num3, this.ORDER);
   }
-  isValid(num2) {
-    if (typeof num2 !== "bigint")
-      throw new TypeError("invalid field element: expected bigint, got " + typeof num2);
-    return _0n2 <= num2 && num2 < this.ORDER;
+  isValid(num3) {
+    if (typeof num3 !== "bigint")
+      throw new TypeError("invalid field element: expected bigint, got " + typeof num3);
+    return _0n2 <= num3 && num3 < this.ORDER;
   }
-  is0(num2) {
-    return num2 === _0n2;
+  is0(num3) {
+    return num3 === _0n2;
   }
   // is valid and invertible
-  isValidNot0(num2) {
-    return !this.is0(num2) && this.isValid(num2);
+  isValidNot0(num3) {
+    return !this.is0(num3) && this.isValid(num3);
   }
-  isOdd(num2) {
-    return (num2 & _1n2) === _1n2;
+  isOdd(num3) {
+    return (num3 & _1n2) === _1n2;
   }
-  neg(num2) {
-    return mod(-num2, this.ORDER);
+  neg(num3) {
+    return mod(-num3, this.ORDER);
   }
   eql(lhs, rhs) {
     return lhs === rhs;
   }
-  sqr(num2) {
-    return mod(num2 * num2, this.ORDER);
+  sqr(num3) {
+    return mod(num3 * num3, this.ORDER);
   }
   add(lhs, rhs) {
     return mod(lhs + rhs, this.ORDER);
@@ -1840,15 +1840,15 @@ var _Field = class {
   mul(lhs, rhs) {
     return mod(lhs * rhs, this.ORDER);
   }
-  pow(num2, power) {
-    return pow(num2, power, this.ORDER);
+  pow(num3, power) {
+    return pow(num3, power, this.ORDER);
   }
   div(lhs, rhs) {
     return mod(lhs * invert(rhs, this.ORDER), this.ORDER);
   }
   // Same as above, but doesn't normalize
-  sqrN(num2) {
-    return num2 * num2;
+  sqrN(num3) {
+    return num3 * num3;
   }
   addN(lhs, rhs) {
     return lhs + rhs;
@@ -1859,17 +1859,17 @@ var _Field = class {
   mulN(lhs, rhs) {
     return lhs * rhs;
   }
-  inv(num2) {
-    return invert(num2, this.ORDER);
+  inv(num3) {
+    return invert(num3, this.ORDER);
   }
-  sqrt(num2) {
+  sqrt(num3) {
     let sqrt = FIELD_SQRT.get(this);
     if (!sqrt)
       FIELD_SQRT.set(this, sqrt = FpSqrt(this.ORDER));
-    return sqrt(this, num2);
+    return sqrt(this, num3);
   }
-  toBytes(num2) {
-    return this.isLE ? numberToBytesLE(num2, this.BYTES) : numberToBytesBE(num2, this.BYTES);
+  toBytes(num3) {
+    return this.isLE ? numberToBytesLE(num3, this.BYTES) : numberToBytesBE(num3, this.BYTES);
   }
   fromBytes(bytes, skipValidation = false) {
     abytes2(bytes);
@@ -1927,8 +1927,8 @@ function mapHashToField(key, fieldOrder, isLE = false) {
   const minLen = Math.max(getMinHashLength(fieldOrder), 16);
   if (len < minLen || len > 1024)
     throw new Error("expected " + minLen + "-1024 bytes of input, got " + len);
-  const num2 = isLE ? bytesToNumberLE(key) : bytesToNumberBE(key);
-  const reduced = mod(num2, fieldOrder - _1n2) + _1n2;
+  const num3 = isLE ? bytesToNumberLE(key) : bytesToNumberBE(key);
+  const reduced = mod(num3, fieldOrder - _1n2) + _1n2;
   return isLE ? numberToBytesLE(reduced, fieldLen) : numberToBytesBE(reduced, fieldLen);
 }
 
@@ -2322,7 +2322,7 @@ function createKeygen(randomSecretKey, getPublicKey2) {
 
 // node_modules/@noble/curves/abstract/weierstrass.js
 /*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */
-var divNearest = (num2, den) => (num2 + (num2 >= 0 ? den : -den) / _2n2) / den;
+var divNearest = (num3, den) => (num3 + (num3 >= 0 ? den : -den) / _2n2) / den;
 function _splitEndoScalar(k, basis, n) {
   aInRange("scalar", k, _0n4, n);
   const [[a1, b1], [a2, b2]] = basis;
@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.133.0";
+var KIT_VERSION = "0.134.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -3431,17 +3431,17 @@ function genBech32(encoding) {
     const sum = bechChecksum(lowered, words, ENCODING_CONST);
     return `${lowered}1${BECH_ALPHABET.encode(wordsToU8(words))}${sum}`;
   }
-  function decode(str, limit = 90) {
-    astr("bech32.decode input", str);
+  function decode(str2, limit = 90) {
+    astr("bech32.decode input", str2);
     if (limit !== false)
       anumber3(limit, "limit");
-    const slen = str.length;
+    const slen = str2.length;
     if (slen < 8 || limit !== false && slen > limit)
       throw new TypeError(`invalid string length ${slen}, expected (8..${limit})`);
-    const lowered = str.toLowerCase();
-    if (str !== lowered) {
-      if (!BECH_UPPERCASE_PRINTABLE.test(str)) {
-        assertBech32Printable("bech32.decode input", str);
+    const lowered = str2.toLowerCase();
+    if (str2 !== lowered) {
+      if (!BECH_UPPERCASE_PRINTABLE.test(str2)) {
+        assertBech32Printable("bech32.decode input", str2);
         throw new Error(`mixed-case string not allowed`);
       }
     }
@@ -3456,12 +3456,12 @@ function genBech32(encoding) {
     const words = u8ToNumArr(digits, digits.length - 6);
     const sum = bechChecksum(prefix, words, ENCODING_CONST);
     if (!data.endsWith(sum))
-      throw new Error(`Invalid checksum in ${str}`);
+      throw new Error(`Invalid checksum in ${str2}`);
     return { prefix, words };
   }
   const decodeUnsafe = unsafeWrapper(decode);
-  function decodeToBytes(str, limit = 90) {
-    const { prefix, words } = decode(str, limit);
+  function decodeToBytes(str2, limit = 90) {
+    const { prefix, words } = decode(str2, limit);
     return {
       prefix,
       words,
@@ -6416,7 +6416,116 @@ function servedFresh(cacheControl) {
 }
 
 // packages/core/dist/performance.js
+var PERFORMANCE_FORMAT = "nswp-performance/0.1";
+var PERFORMANCE_FORMAT_FIRST = "nswp-agents/performance/0.1";
 var PERFORMANCE_SECONDS_MOST = 4 * 3600;
+var num2 = (v) => typeof v === "number" && Number.isFinite(v);
+var str = (v) => typeof v === "string";
+var KNOWN = {
+  performance: ["format", "work", "seconds", "timeline", "parts"],
+  part: ["id", "label", "kind", "sound", "performers", "dynamics"],
+  performer: ["id", "notes", "syllables", "seed", "stem"],
+  syllable: ["text", "vowel", "start", "end", "wordEnd", "phraseEnd", "stress"]
+};
+function parsePerformance(input) {
+  const c = new Collector();
+  if (!isPlainObject(input)) {
+    c.error("performance_not_object", "", "A performance is a JSON object.");
+    return c.result(null);
+  }
+  const unknown = (o, known, path) => {
+    for (const k of Object.keys(o))
+      if (!known.includes(k))
+        c.warn("field_unknown", path ? `${path}.${k}` : k, `"${k}" is not a field of a performance this version knows; it is left as it is.`);
+  };
+  unknown(input, KNOWN.performance, "");
+  const format = input.format;
+  if (format === PERFORMANCE_FORMAT_FIRST)
+    c.warn("format_first_name", "format", `"${PERFORMANCE_FORMAT_FIRST}" is this format's first name: say "${PERFORMANCE_FORMAT}".`);
+  else if (format !== PERFORMANCE_FORMAT)
+    c.error("format_unknown", "format", `A performance says "format": "${PERFORMANCE_FORMAT}".`);
+  const seconds = input.seconds;
+  if (!num2(seconds) || seconds <= 0 || seconds > PERFORMANCE_SECONDS_MOST)
+    c.error("seconds_invalid", "seconds", "Its length is a number of seconds, more than 0 and at most four hours.");
+  const w = isPlainObject(input.work) ? input.work : {};
+  const credits = Array.isArray(w.credits) ? w.credits.filter(isPlainObject).map((x) => ({ role: str(x.role) ? x.role : "", title: str(x.title) ? x.title : "", license: str(x.license) ? x.license : "" })) : [];
+  const work = { id: str(w.id) ? w.id : "", title: str(w.title) ? w.title : "", composer: str(w.composer) ? w.composer : "", credits };
+  const tl = isPlainObject(input.timeline) ? input.timeline : null;
+  const tempo = tl && Array.isArray(tl.tempo) ? tl.tempo.filter((x) => Array.isArray(x) && x.length === 3 && x.every(num2) && x[2] > 0) : [];
+  const barStarts = tl && Array.isArray(tl.barStarts) ? tl.barStarts.filter(num2) : [];
+  if (!tl || !num2(tl.beatsPerBar) || tl.beatsPerBar <= 0 || !tempo.length)
+    c.error("timeline_invalid", "timeline", "A timeline gives beatsPerBar, its bars' starts, and at least one tempo: [beat, second, secondsPerBeat].");
+  const timeline = { beatsPerBar: tl && num2(tl.beatsPerBar) ? tl.beatsPerBar : 0, barStarts, tempo };
+  const partsIn = Array.isArray(input.parts) ? input.parts : [];
+  if (!partsIn.length)
+    c.error("parts_missing", "parts", "A performance has at least one part.");
+  const ids = /* @__PURE__ */ new Set();
+  const parts2 = partsIn.map((p, i) => {
+    const pp = `parts.${i}`;
+    const o = isPlainObject(p) ? p : {};
+    unknown(o, KNOWN.part, pp);
+    if (!str(o.id) || !o.id)
+      c.error("part_id_missing", `${pp}.id`, "Each part has an id.");
+    const kind = o.kind === "singer" || o.kind === "instrument" ? o.kind : null;
+    if (!kind)
+      c.error("part_kind_invalid", `${pp}.kind`, `A part's kind is "singer" or "instrument".`);
+    const performers = (Array.isArray(o.performers) ? o.performers : []).map((f, j) => {
+      const fp = `${pp}.performers.${j}`;
+      const fo = isPlainObject(f) ? f : {};
+      unknown(fo, KNOWN.performer, fp);
+      const id = str(fo.id) ? fo.id : "";
+      if (ids.has(id))
+        c.error("performer_id_duplicate", `${fp}.id`, `"${id}" performs twice: each performer's id is its own in the work.`);
+      ids.add(id);
+      const notes = [];
+      let last = -Infinity;
+      for (const [k, n] of (Array.isArray(fo.notes) ? fo.notes : []).entries()) {
+        const ok = Array.isArray(n) && n.length === 3 && num2(n[0]) && num2(n[1]) && num2(n[2]) && n[1] > 0 && Number.isInteger(n[2]) && n[2] >= 0 && n[2] <= 127 && n[0] >= last - 1e-6;
+        if (!ok) {
+          c.error("note_invalid", `${fp}.notes.${k}`, "A note is [start, length, pitch]: in order of start, a length more than 0, a pitch 0 to 127 (a singer's notes one after another).");
+          break;
+        }
+        notes.push([n[0], n[1], n[2]]);
+        last = kind === "singer" ? n[0] + n[1] : n[0];
+      }
+      const syllables = [];
+      const sylIn = Array.isArray(fo.syllables) ? fo.syllables : [];
+      if (kind === "instrument" && sylIn.length)
+        c.error("instrument_syllables", `${fp}.syllables`, "An instrument sings no words: its syllables are empty.");
+      let sylLast = -Infinity;
+      for (const [k, s] of sylIn.entries()) {
+        const sp = `${fp}.syllables.${k}`;
+        const so = isPlainObject(s) ? s : {};
+        unknown(so, KNOWN.syllable, sp);
+        if (!str(so.text) || !str(so.vowel) || !num2(so.start) || !num2(so.end) || so.end < so.start || so.start < sylLast - 1e-6) {
+          c.error("syllable_invalid", sp, "A syllable has its text and vowel, and a start and an end in order, each after the last.");
+          break;
+        }
+        sylLast = so.start;
+        const stress = so.stress === void 0 ? void 0 : so.stress === 0 || so.stress === 1 || so.stress === 2 ? so.stress : (c.warn("stress_invalid", `${sp}.stress`, "A stress is 0, 1 or 2: read as none."), 0);
+        syllables.push({ text: so.text, vowel: so.vowel, start: so.start, end: so.end, wordEnd: so.wordEnd === true, phraseEnd: so.phraseEnd === true, ...stress !== void 0 ? { stress } : {} });
+      }
+      const seed = num2(fo.seed) ? fo.seed : void 0;
+      const stem = isPlainObject(fo.stem) && str(fo.stem.file) && str(fo.stem.sha256) ? { file: fo.stem.file, sha256: fo.stem.sha256 } : void 0;
+      return { id, notes, syllables, ...seed !== void 0 ? { seed } : {}, ...stem ? { stem } : {} };
+    });
+    let dynamics;
+    if (o.dynamics !== void 0) {
+      dynamics = [];
+      let t = -Infinity;
+      for (const [k, d] of (Array.isArray(o.dynamics) ? o.dynamics : []).entries()) {
+        if (!Array.isArray(d) || d.length !== 2 || !num2(d[0]) || !num2(d[1]) || d[1] < 0 || d[1] > 1 || d[0] < t) {
+          c.warn("dynamics_invalid", `${pp}.dynamics.${k}`, "A dynamics point is [second, level], in order, the level 0 to 1: this one is dropped.");
+          continue;
+        }
+        t = d[0];
+        dynamics.push([d[0], d[1]]);
+      }
+    }
+    return { id: str(o.id) ? o.id : "", label: str(o.label) ? o.label : "", kind: kind ?? "singer", sound: str(o.sound) ? o.sound : "", performers, ...dynamics ? { dynamics } : {} };
+  });
+  return c.result({ format: PERFORMANCE_FORMAT, work, seconds: num2(seconds) ? seconds : 0, timeline, parts: parts2 });
+}
 
 // packages/core/dist/index.js
 var VERSION = "0.1.0";
@@ -6486,6 +6595,248 @@ function fileLine(c) {
   return `${c.note}, ${c.label}: ${c.url} ${what}`;
 }
 
+// packages/cli/src/music-add.ts
+import { createHash } from "node:crypto";
+import { existsSync as existsSync2, mkdirSync, readFileSync as readFileSync2, writeFileSync } from "node:fs";
+import { join as join2 } from "node:path";
+var ARCHIVE = "https://music.theologyinsights.org";
+var sha = (b) => createHash("sha256").update(b).digest("hex");
+var workFiles = (id, site = ARCHIVE) => [
+  ["work.json", `${site}/data/works/${id}.json`],
+  ["timeline.json", `${site}/data/works/${id}/timeline.json`],
+  ["render.json", `${site}/data/works/${id}/render/render.json`],
+  ["data.json", `${site}/data/works/${id}/render/data.json`]
+];
+function unpack(x) {
+  if (Array.isArray(x)) return x.map(unpack);
+  if (!x || typeof x !== "object") return x;
+  const o = x;
+  const keys = Object.keys(o);
+  if (keys.length === 1 && keys[0] === "$r" && Array.isArray(o.$r)) {
+    const r = o.$r;
+    const out = [];
+    for (let i = 0; i + 1 < r.length; i += 2) for (let k = 0; k < Number(r[i + 1]); k++) out.push(unpack(r[i]));
+    return out;
+  }
+  if (keys.length === 1 && keys[0] === "$c" && Array.isArray(o.$c)) {
+    const cols = o.$c.map((c) => unpack(c));
+    return (cols[0] ?? []).map((_, i) => cols.map((c) => c[i]));
+  }
+  if (keys.length === 2 && "$t" in o && "c" in o && Array.isArray(o.$t)) {
+    const names = o.$t;
+    const cols = o.c.map((c) => unpack(c));
+    return (cols[0] ?? []).map((_, i) => Object.fromEntries(names.map((n, k) => [n, cols[k][i]])));
+  }
+  return Object.fromEntries(keys.map((k) => [k, unpack(o[k])]));
+}
+var round = (x) => Math.round(x * 1e4) / 1e4;
+function fromThesaurus(workIn, timelineIn, renderIn, dataIn) {
+  const work = workIn ?? {};
+  const tl = timelineIn ?? {};
+  const render = renderIn ?? {};
+  const data = unpack(dataIn);
+  const curveFor = (label) => {
+    const key = Object.entries(data.choir?.parts ?? {}).find(([, p]) => p.label === label)?.[0];
+    const c = key ? data.curves?.curves?.[key] : void 0;
+    const ref = data.curves?.ref ?? 104;
+    return c?.length ? c.map(([t, v]) => [t, Math.max(0, Math.min(1, v / Math.max(1, ref) * 0.8))]) : void 0;
+  };
+  const parts2 = [];
+  for (const p of render.choir?.parts ?? []) {
+    const site = data.singers?.[p.id];
+    if (!site) continue;
+    const performers = p.singers.map((s) => {
+      const notes = [];
+      let t = 0;
+      for (const [midi, len] of site.own[s.id]?.notes ?? []) {
+        if (midi > 0) notes.push([round(t), round(len), midi]);
+        t += len;
+      }
+      const seed = site.own[s.id]?.seed;
+      return { id: s.id, notes, syllables: syllablesOver(notes, site.shared.syllables), ...seed !== void 0 ? { seed } : {} };
+    });
+    const dynamics = curveFor(p.label);
+    parts2.push({ id: p.id, label: p.label, kind: "singer", sound: p.label.toLowerCase(), performers, ...dynamics ? { dynamics } : {} });
+  }
+  const rate = data.events?.sample_rate ?? 48e3;
+  for (const p of render.orchestra?.parts ?? []) {
+    const rows = data.events?.parts?.find((e) => e.id === p.id)?.events ?? [];
+    parts2.push({ id: p.id, label: p.label, kind: "instrument", sound: p.instruments[0]?.replace(/^msg-/, "") ?? p.id, performers: [{ id: p.id, notes: notesFromEvents(rows, rate), syllables: [] }] });
+  }
+  return {
+    format: PERFORMANCE_FORMAT,
+    work: { id: work.id ?? "", title: work.title ?? "", composer: work.composer?.name ?? "", credits: (work.sources ?? []).map((s) => ({ role: s.role, title: s.title, license: s.license })) },
+    seconds: tl.total_seconds ?? 0,
+    timeline: { beatsPerBar: tl.beats_per_bar ?? 0, barStarts: tl.bar_starts ?? [], tempo: tl.tempo ?? [] },
+    parts: parts2
+  };
+}
+function syllablesOver(notes, syl) {
+  const out = [];
+  let n = 0;
+  for (let i = 0; i < syl.length && n < notes.length; i++) {
+    const s = syl[i];
+    const first = notes[n];
+    n++;
+    while (s.melisma && n < notes.length && notes.length - n > syl.length - i - 1) n++;
+    const last = notes[n - 1];
+    out.push({ text: s.text, vowel: s.nucleus.ipa, start: first[0], end: round(last[0] + last[1]), wordEnd: s.wordEnd, phraseEnd: s.phraseEnd, stress: s.nucleus.stress ?? 0 });
+  }
+  return out;
+}
+function notesFromEvents(rows, rate) {
+  const open = /* @__PURE__ */ new Map();
+  const out = [];
+  let last = 0;
+  for (const [sample, kind, channel, a, b] of rows) {
+    const t = sample / rate;
+    last = Math.max(last, t);
+    const key = `${channel}:${a}`;
+    if (kind === 0 && b > 0) {
+      if (open.has(key)) out.push([round(open.get(key)), round(t - open.get(key)), a]);
+      open.set(key, t);
+    } else if (kind === 1 || kind === 0 && b === 0) {
+      const on = open.get(key);
+      if (on !== void 0) {
+        if (t > on) out.push([round(on), round(t - on), a]);
+        open.delete(key);
+      }
+    }
+  }
+  for (const [key, on] of open) if (last > on) out.push([round(on), round(last - on), Number(key.split(":")[1])]);
+  return out.sort((x, y) => x[0] - y[0] || x[2] - y[2]);
+}
+function sf2Info(file) {
+  const v = new DataView(file.buffer, file.byteOffset, file.byteLength);
+  const tag = (at) => String.fromCharCode(file[at], file[at + 1], file[at + 2], file[at + 3]);
+  const out = {};
+  if (file.length < 12 || tag(0) !== "RIFF" || tag(8) !== "sfbk") return out;
+  for (let p = 12; p + 8 <= file.length; ) {
+    const size = v.getUint32(p + 4, true);
+    if (tag(p) === "LIST" && tag(p + 8) === "INFO") {
+      for (let q = p + 12; q + 8 <= Math.min(file.length, p + 8 + size); ) {
+        const n = v.getUint32(q + 4, true);
+        out[tag(q)] = new TextDecoder("latin1").decode(file.subarray(q + 8, q + 8 + n)).replace(/\0+$/, "");
+        q += 8 + n + (n & 1);
+      }
+      break;
+    }
+    p += 8 + size + (size & 1);
+  }
+  return out;
+}
+var MIT = `Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+`;
+async function musicAdd(id, o) {
+  const said2 = [];
+  if (!/^[a-z0-9-]{3,120}$/.test(id)) return { ok: false, said: ["Name a work by its id, as the archive's address has it (work.html?id=\u2026)."] };
+  const site = o.site ?? ARCHIVE;
+  const get = o.fetch ?? fetch;
+  const dir = join2(o.world, "music", id);
+  const pinsFile = join2(dir, "fetched.json");
+  const pinned = existsSync2(pinsFile) ? JSON.parse(readFileSync2(pinsFile, "utf8")).files : null;
+  const files = [];
+  for (const [file, url] of workFiles(id, site)) {
+    let body;
+    if (o.from) {
+      const at = join2(o.from, file);
+      if (!existsSync2(at)) return { ok: false, said: [`${file}: not in ${o.from}.`] };
+      body = new Uint8Array(readFileSync2(at));
+    } else {
+      const r = await get(url, { headers: { accept: "application/json" } });
+      if (!r.ok) return { ok: false, said: [`${url}: HTTP ${r.status}.`] };
+      body = new Uint8Array(await r.arrayBuffer());
+    }
+    try {
+      JSON.parse(new TextDecoder().decode(body));
+    } catch {
+      return { ok: false, said: [`${file}: not JSON.`] };
+    }
+    const hash = sha(body);
+    const pin = pinned?.find((p) => p.file === file);
+    if (pin && pin.sha256 !== hash && !o.update) return { ok: false, said: [`${file} changed since it was pinned (${pin.sha256.slice(0, 12)}\u2026, now ${hash.slice(0, 12)}\u2026). Say --update to take it.`] };
+    files.push({ file, from: o.from ? `${o.from}/${file}` : url, bytes: body.length, sha256: hash, body });
+  }
+  const read = (f) => JSON.parse(new TextDecoder().decode(files.find((x) => x.file === f).body));
+  const performance = fromThesaurus(read("work.json"), read("timeline.json"), read("render.json"), read("data.json"));
+  const back = parsePerformance(performance);
+  if (!back.ok) return { ok: false, said: [`The work doesn't read as a performance: ${back.errors.map((e) => `${e.code} at ${e.path}`).join("; ")}.`] };
+  mkdirSync(dir, { recursive: true });
+  for (const f of files) writeFileSync(join2(dir, f.file), f.body);
+  writeFileSync(join2(dir, "performance.json"), `${JSON.stringify(back.value)}
+`);
+  const work = read("work.json");
+  const render = read("render.json");
+  const wanted = [...new Set((render.orchestra?.parts ?? []).flatMap((p) => p.instruments ?? []))];
+  const fonts = [];
+  if (wanted.length && !o.from) {
+    const listUrl = `${site}/engine/instruments/instruments.json`;
+    const lr = await get(listUrl);
+    if (!lr.ok) return { ok: false, said: [`${listUrl}: HTTP ${lr.status}.`] };
+    const list = await lr.json();
+    const out = join2(o.world, "music", "kit", "engine", "instruments");
+    mkdirSync(out, { recursive: true });
+    for (const name of wanted) {
+      const i = list[name];
+      if (!i || !/^[\w.-]+\.sf2$/.test(i.file)) return { ok: false, said: [`instrument ${name}: not in the archive's instruments.json.`] };
+      const url = `${site}/engine/instruments/${i.file}`;
+      const r = await get(url);
+      if (!r.ok) return { ok: false, said: [`${url}: HTTP ${r.status}.`] };
+      const body = new Uint8Array(await r.arrayBuffer());
+      if (sha(body) !== i.sha256) return { ok: false, said: [`${i.file}: not the hash the archive gives for it.`] };
+      writeFileSync(join2(out, i.file), body);
+      fonts.push({ file: `music/kit/engine/instruments/${i.file}`, from: url, bytes: body.length, sha256: i.sha256 });
+      const info = sf2Info(body);
+      if (/MuseScore_General/i.test(info.INAM ?? "") && info.ICOP) {
+        const text = new TextEncoder().encode(`MIT License
+
+Copyright (c) ${info.ICOP}
+
+${MIT}`);
+        writeFileSync(join2(out, "MUSESCORE-GENERAL-LICENSE.txt"), text);
+        fonts.push({ file: "music/kit/engine/instruments/MUSESCORE-GENERAL-LICENSE.txt", from: `written here: the MIT licence, the copyright line as ${i.file} states it (ICOP); its ICMT: ${JSON.stringify(info.ICMT ?? "")}`, bytes: text.length, sha256: sha(text) });
+      }
+    }
+  }
+  const record = { work: id, title: work.title ?? "", site: o.from ? null : site, added: (/* @__PURE__ */ new Date()).toISOString(), files: files.map(({ body: _b, ...f }) => f), soundfonts: fonts, sources: work.sources ?? [] };
+  writeFileSync(pinsFile, `${JSON.stringify(record, null, 2)}
+`);
+  said2.push(`${id}: ${files.map((f) => `${f.file} ${f.bytes} B`).join(", ")}${fonts.length ? `; ${fonts.filter((f) => f.file.endsWith(".sf2")).length} soundfont(s)` : ""}; performance.json read back (${back.value.parts.length} part(s), ${back.warnings.length} warning(s)); pinned in music/${id}/fetched.json.`);
+  return { ok: true, said: said2, performance: back.value };
+}
+function musicCheck(id, world) {
+  const dir = join2(world, "music", id);
+  const pinsFile = join2(dir, "fetched.json");
+  if (!existsSync2(pinsFile)) return { ok: false, said: [`music/${id}: not added (no fetched.json).`] };
+  const pins = JSON.parse(readFileSync2(pinsFile, "utf8"));
+  const bad = [];
+  for (const p of pins.files) {
+    const at = join2(dir, p.file);
+    if (!existsSync2(at) || sha(new Uint8Array(readFileSync2(at))) !== p.sha256) bad.push(p.file);
+  }
+  for (const p of pins.soundfonts ?? []) {
+    const at = join2(world, p.file);
+    if (!existsSync2(at) || sha(new Uint8Array(readFileSync2(at))) !== p.sha256) bad.push(p.file);
+  }
+  return bad.length ? { ok: false, said: [`music/${id}: ${bad.join(", ")} not as pinned.`] } : { ok: true, said: [`music/${id}: every file as pinned.`] };
+}
+
 // packages/cli/src/index.ts
 var argv = process.argv.slice(2);
 var flag = (name) => {
@@ -6493,7 +6844,7 @@ var flag = (name) => {
   return i >= 0 ? argv[i + 1] : void 0;
 };
 var has = (name) => argv.includes(`--${name}`);
-var positional = argv.filter((a, i) => !a.startsWith("--") && !(i > 0 && argv[i - 1].startsWith("--") && !["json", "verify"].includes(argv[i - 1].slice(2))));
+var positional = argv.filter((a, i) => !a.startsWith("--") && !(i > 0 && argv[i - 1].startsWith("--") && !["json", "verify", "update"].includes(argv[i - 1].slice(2))));
 var tty = process.stdout.isTTY;
 var paint = (code) => (s) => tty ? `\x1B[${code}m${s}\x1B[0m` : s;
 var green = paint("32");
@@ -6624,7 +6975,7 @@ async function check(url) {
   return failed ? 1 : 0;
 }
 function validateFile(path) {
-  const data = JSON.parse(readFileSync2(path, "utf8"));
+  const data = JSON.parse(readFileSync3(path, "utf8"));
   let kind = "unknown";
   let r;
   if (data?.kind === ITEM_KIND) return validateItemEvent(data);
@@ -6634,7 +6985,7 @@ function validateFile(path) {
     if (hasEventShape(data)) console.log(verifyEvent(data) ? `${OK} signature valid` : `${BAD} signature INVALID`);
   } else if (typeof data?.schema === "string" && data.schema.startsWith("nswp/manifest/")) {
     kind = "manifest";
-    r = parseManifest(data, { byteLength: readFileSync2(path).length });
+    r = parseManifest(data, { byteLength: readFileSync3(path).length });
   } else if (typeof data?.schema === "string" && data.schema.startsWith("nswp/portal/")) {
     kind = "portal";
     r = parsePortal(data);
@@ -6665,7 +7016,7 @@ function validateItemInput(input) {
   if (modelPath) {
     let bytes = null;
     try {
-      bytes = new Uint8Array(readFileSync2(modelPath));
+      bytes = new Uint8Array(readFileSync3(modelPath));
     } catch {
       errors.push({ code: "model-file", path: "model", message: `model: ${modelPath} couldn't be read` });
     }
@@ -6715,7 +7066,7 @@ function validateItemEvent(event) {
   return signed ? 0 : 1;
 }
 function address(path) {
-  const event = JSON.parse(readFileSync2(path, "utf8"));
+  const event = JSON.parse(readFileSync3(path, "utf8"));
   if (!hasEventShape(event) || !verifyEvent(event)) {
     console.log(`${BAD} ${path} isn't a signed event: sign it first (nswp sign-item, sign-world or sign-list).`);
     return 1;
@@ -6734,17 +7085,17 @@ function address(path) {
   return 0;
 }
 function readKey(path) {
-  const hex = readFileSync2(path, "utf8").trim();
+  const hex = readFileSync3(path, "utf8").trim();
   if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error(`${path} must contain a 64-character hex secret key`);
   return hexToBytes(hex);
 }
 function keygen(path) {
-  if (existsSync2(path)) {
+  if (existsSync3(path)) {
     console.log(`${BAD} ${path} already exists; refusing to overwrite.`);
     return 1;
   }
   const sk = schnorr.utils.randomSecretKey();
-  writeFileSync(path, `${bytesToHex(sk)}
+  writeFileSync2(path, `${bytesToHex(sk)}
 `, { mode: 384 });
   chmodSync(path, 384);
   console.log(`${OK} Wrote secret key to ${path} (mode 600). Keep it out of git.`);
@@ -6760,7 +7111,7 @@ function makeItem(path) {
   }
   let bytes;
   try {
-    bytes = new Uint8Array(readFileSync2(path));
+    bytes = new Uint8Array(readFileSync3(path));
   } catch {
     console.log(`${BAD} ${path} couldn't be read`);
     return 1;
@@ -6801,13 +7152,13 @@ function makeItem(path) {
   }
   const files = flag("files");
   if (files) {
-    mkdirSync(files, { recursive: true });
+    mkdirSync2(files, { recursive: true });
     copyFileSync(path, `${files.replace(/\/$/, "")}/${hash}.glb`);
   }
   const text = `${JSON.stringify(input, null, 2)}
 `;
   const outPath = flag("out");
-  if (outPath) writeFileSync(outPath, text);
+  if (outPath) writeFileSync2(outPath, text);
   else process.stdout.write(text);
   const say = outPath ? console.log : console.error;
   say(`${OK} ${title}: ${measured.size.join(" \xD7 ")} m, ${measured.count.triangles} triangles, ${measured.count.meshes} meshes, ${measured.count.materials} materials${measured.count.animations.length ? `, animations: ${measured.count.animations.join(", ")}` : ""}${measured.tints.length ? `, colours a holder may choose: ${measured.tints.map((t) => t.slot).join(", ")}` : ""}`);
@@ -6844,7 +7195,7 @@ function sellingFrom() {
   if (!termsPath) return no2("--terms <file> is the platform's own signed terms note: what it takes, and the service it sells through. Nothing is fixed in the kit.");
   let termsNote;
   try {
-    termsNote = JSON.parse(readFileSync2(termsPath, "utf8"));
+    termsNote = JSON.parse(readFileSync3(termsPath, "utf8"));
   } catch {
     return no2(`${termsPath} couldn't be read as a signed note.`);
   }
@@ -6886,7 +7237,7 @@ function signItem(inputPath) {
     console.log(`${BAD} --key-file is required`);
     return 1;
   }
-  const read = JSON.parse(readFileSync2(inputPath, "utf8"));
+  const read = JSON.parse(readFileSync3(inputPath, "utf8"));
   const inputs = Array.isArray(read) ? read : [read];
   const outPath = flag("out");
   const outDir = flag("out-dir");
@@ -6914,7 +7265,7 @@ function signItem(inputPath) {
     const guessed = heldGuessed(item);
     if (guessed) (to ? console.log : console.error)(`${WARN} ${guessed}`);
     if (to) {
-      writeFileSync(to, text);
+      writeFileSync2(to, text);
       console.log(`${OK} Signed ${item.id.slice(0, 14)}\u2026:${item.d} \u2192 ${to}`);
     } else process.stdout.write(text);
     for (const line of addressLines(ITEM_KIND, event.pubkey, item.d)) tell(line);
@@ -6927,7 +7278,7 @@ function signWorld(inputPath) {
     console.log(`${BAD} --key-file is required`);
     return 1;
   }
-  const input = JSON.parse(readFileSync2(inputPath, "utf8"));
+  const input = JSON.parse(readFileSync3(inputPath, "utf8"));
   const owed = doorPictureOwed(input);
   if (owed) {
     console.log(
@@ -6955,7 +7306,7 @@ function signWorld(inputPath) {
 `;
   const outPath = flag("out");
   if (outPath) {
-    writeFileSync(outPath, text);
+    writeFileSync2(outPath, text);
     console.log(`${OK} Signed ${input.d} \u2192 ${outPath}`);
   } else process.stdout.write(text);
   printIssues([], r.warnings);
@@ -7016,7 +7367,7 @@ function signWorldList(which, world, people) {
   const text = `${JSON.stringify(event, null, 2)}
 `;
   const outPath = flag("out");
-  if (outPath) writeFileSync(outPath, text);
+  if (outPath) writeFileSync2(outPath, text);
   else process.stdout.write(text);
   const who = read.entries.length === 1 ? "1 person" : `${read.entries.length} people`;
   console.error(`${OK} ${scope === "user-deny" ? "Block" : "Guest"} list for ${subject}: ${who}${outPath ? ` \u2192 ${outPath}` : ""}`);
@@ -7030,7 +7381,7 @@ function signList(inputPath) {
     console.log(`${BAD} --key-file is required`);
     return 1;
   }
-  const input = JSON.parse(readFileSync2(inputPath, "utf8"));
+  const input = JSON.parse(readFileSync3(inputPath, "utf8"));
   if (typeof input.d !== "string" || typeof input.title !== "string" || !Array.isArray(input.worlds)) {
     console.log(`${BAD} A list needs "d", "title" and "worlds" (an array of world addresses).`);
     return 1;
@@ -7050,7 +7401,7 @@ function signList(inputPath) {
 `;
   const outPath = flag("out");
   if (outPath) {
-    writeFileSync(outPath, text);
+    writeFileSync2(outPath, text);
     console.log(`${OK} Signed "${r.value.title}" (${r.value.worlds.length} world${r.value.worlds.length === 1 ? "" : "s"}) \u2192 ${outPath}`);
     console.log(`  Once published, this is the address people follow it by:`);
     console.log(`  ${encodeNaddr({ kind: CURATION_SET_KIND, pubkey: event.pubkey, identifier: input.d, relays: relaysArg().slice(0, 2) })}`);
@@ -7064,7 +7415,7 @@ async function worlds() {
   const skip = /* @__PURE__ */ new Set();
   const notOn = flag("not-on");
   if (notOn) {
-    const file = JSON.parse(readFileSync2(notOn, "utf8"));
+    const file = JSON.parse(readFileSync3(notOn, "utf8"));
     const l = parseListEvent(file?.set ?? file);
     if (!l.ok) {
       printIssues(l.errors, l.warnings);
@@ -7097,7 +7448,7 @@ ${rows.length} world${rows.length === 1 ? "" : "s"}${notOn ? " not on that list"
   return 0;
 }
 async function publish(path) {
-  const event = JSON.parse(readFileSync2(path, "utf8"));
+  const event = JSON.parse(readFileSync3(path, "utf8"));
   if (!verifyEvent(event)) {
     console.log(`${BAD} ${path} is not a validly signed event.`);
     return 1;
@@ -7144,6 +7495,15 @@ async function main() {
     case "address":
       if (arg) return address(arg);
       break;
+    case "music": {
+      const work = positional[2];
+      if (!work) break;
+      const world = flag("world") ?? ".";
+      const r = arg === "add" ? await musicAdd(work, { world, ...flag("from") ? { from: flag("from") } : {}, update: has("update") }) : arg === "check" ? musicCheck(work, world) : null;
+      if (!r) break;
+      for (const line of r.said) console.log(`${r.ok ? OK : BAD} ${line}`);
+      return r.ok ? 0 : 1;
+    }
     case "version":
     case void 0:
       if (has("version") || cmd === "version") {
@@ -7168,7 +7528,11 @@ async function main() {
                                                           sign an item's description, or a list of them (NSWP-17), and say its address
   nswp address <event.json> [--relays ...]                the coordinate and naddr of a signed item, world or list
   nswp worlds [--verify] [--not-on <list.json>] [--json]  every world announced on the relays, newest first
-  nswp publish <event.json> [--relays ...]                publish a signed event`);
+  nswp publish <event.json> [--relays ...]                publish a signed event
+  nswp music add <work> [--world dir] [--from dir] [--update]
+                                                          a work of the Thesaurus Musicae Sacrae into the world's music/<work>/,
+                                                          pinned, its soundfonts checked, read as a performance (NSWP-18)
+  nswp music check <work> [--world dir]                  whether its files still match their pins`);
   return cmd ? 1 : 0;
 }
 main().then(

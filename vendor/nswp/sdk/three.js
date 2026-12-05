@@ -158,8 +158,8 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-WHGI2QUI.js";
-import "./shared-SM54PXLZ.js";
+} from "./shared-JTSJ5FU6.js";
+import "./shared-LYS2LTQ7.js";
 import {
   addDoorControls,
   vouchedWords

@@ -9,7 +9,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.133.0";
+var KIT_VERSION = "0.134.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -7309,9 +7309,10 @@ function roomTopic(worldUrl, roomName) {
 ${u.origin}${u.pathname}
 ${roomName}`)));
 }
-function lobbyName(n) {
-  if (!Number.isInteger(n) || n < 1 || n > ROOM_LIMITS.lobbies) return null;
-  return n === 1 ? "lobby" : `lobby-${n}`;
+var OPEN_ROOM_NAME = /^[A-Za-z0-9_-]{1,44}$/;
+function lobbyName(n, base = "lobby") {
+  if (!Number.isInteger(n) || n < 1 || n > ROOM_LIMITS.lobbies || typeof base !== "string" || !OPEN_ROOM_NAME.test(base)) return null;
+  return n === 1 ? base : `${base}-${n}`;
 }
 function shouldInitiate(self, other) {
   return self < other;
@@ -11642,6 +11643,7 @@ export {
   NEVER_KINDS,
   NswpError,
   OFFERS,
+  OPEN_ROOM_NAME,
   ORDINARY_KINDS,
   OWNER_LIST_LIMITS,
   PASS_LIMITS,
