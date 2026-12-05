@@ -476,10 +476,20 @@ visitors arrive (it needs Google Chrome installed):
 npm run preview
 ```
 
-Then sign, build, upload and announce again, because the picture's hash is
+It also saves a small, soft copy of the same picture (256 × 128, a few KB),
+which every door in a hall of doors shows under its water before the full
+one, or instead of it. A world whose picture was taken before this can make
+its soft copy without retaking the picture:
+
+```bash
+npm run preview -- --soft-only
+```
+
+Then sign, build, upload and announce again, because the pictures' hashes are
 part of the announcement. After changing what the scene looks like, run
-`npm run preview` again, then sign: `npm run check` can tell that the picture
-matches its hash, not that it still shows your world.
+`npm run preview` again, then sign: `npm run check` can tell that the pictures
+match their hashes, and says when the soft one is missing, not that they still
+show your world.
 
 ### Tips
 
