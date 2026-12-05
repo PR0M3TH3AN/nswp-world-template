@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.135.0";
+var KIT_VERSION = "0.136.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -6823,6 +6823,11 @@ ${MIT}`);
   writeFileSync(pinsFile, `${JSON.stringify(record, null, 2)}
 `);
   said2.push(`${id}: ${files.map((f) => `${f.file} ${f.bytes} B`).join(", ")}${fonts.length ? `; ${fonts.filter((f) => f.file.endsWith(".sf2")).length} soundfont(s)` : ""}; performance.json read back (${back.value.parts.length} part(s), ${back.warnings.length} warning(s)); pinned in music/${id}/fetched.json.`);
+  const worldFile = join2(o.world, "world.json");
+  const own = existsSync2(worldFile) ? JSON.parse(readFileSync2(worldFile, "utf8")) : {};
+  if (!(Array.isArray(own.music) && own.music.includes(id))) said2.push(`To perform it, name it in this world's world.json, at its top level: "music": [${JSON.stringify(id)}] (the works it performs). Its build then serves it, and the kit's engine at music/kit/.`);
+  const wasm = own.webassembly === true;
+  if (!wasm) said2.push(`To make its parts on the visitor's device, this world's world.json needs "webassembly": true beside "world" (it adds 'wasm-unsafe-eval' to the page's script-src, and nothing else); without it the browser refuses the engine.`);
   return { ok: true, said: said2, performance: back.value };
 }
 function musicCheck(id, world) {

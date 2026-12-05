@@ -34,6 +34,7 @@ import {
   PANEL_LIMITS,
   PANEL_LOOKS,
   PORTAL_PICTURE_FADE_S,
+  PORTAL_SOFT_WATER,
   PORTAL_WATER,
   RUN_PAST,
   SITE_CHECK_KEPT_MS,
@@ -161,7 +162,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-IHQ47CJB.js";
+} from "./shared-TDFL3FYC.js";
 import "./shared-LYS2LTQ7.js";
 import {
   addDoorControls,
@@ -184,7 +185,7 @@ import {
   createSounds,
   saveFile
 } from "./shared-ZXK27IZS.js";
-import "./shared-GKAZRQTG.js";
+import "./shared-M7T7X732.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
@@ -277,7 +278,7 @@ import {
   PERSON_FACES,
   createDocent,
   howHeld
-} from "./shared-DVNNQBID.js";
+} from "./shared-XIJXA3R2.js";
 import "./shared-QLSLERQ3.js";
 export {
   ADD_REFUSED,
@@ -338,6 +339,7 @@ export {
   PICTURE_LIMITS,
   PITCH_LIMIT,
   PORTAL_PICTURE_FADE_S,
+  PORTAL_SOFT_WATER,
   PORTAL_WATER,
   RUN,
   RUN_PAST,
