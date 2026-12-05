@@ -12,10 +12,10 @@ import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-PA32DAUG.js";
+} from "./shared-FT2VJDLW.js";
 import {
   ICONS
-} from "./shared-GKAZRQTG.js";
+} from "./shared-M7T7X732.js";
 import {
   fullscreenAction,
   watchEscape
