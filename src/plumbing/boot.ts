@@ -99,7 +99,9 @@ interface TestHooks {
   /** Which way the visitor faces, in degrees left of -Z. */
   heading?: () => number;
   /** Stand a hall of doors (`ctx.useHall`) at a spot, fed these pages. */
-  standHall?: (o: { at: [number, number]; heading?: number; pages: HallPage[]; look?: "plain" | "neon"; section?: string }) => boolean;
+  standHall?: (o: { at: [number, number]; heading?: number; pages: HallPage[]; look?: "plain" | "neon"; section?: string; arriving?: boolean; endWords?: string | null; sharpen?: "near" | "never"; waterMost?: number }) => boolean;
+  /** A trial's: the hall it stood starts over (`again()`), fed these pages from now. */
+  hallAgain?: (pages: HallPage[]) => void;
   /** The hall stood, and its standing doorways. */
   hall?: () => unknown;
 }
@@ -657,13 +659,22 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   followLater = follow;
   // A hall of doors stood where a trial says, fed the pages it gives, as a scene would stand one (`ctx.useHall`).
   hooks.standHall = (o) => {
-    const pages = o.pages;
+    let pages = o.pages;
     const hall = createDoorHall({
       feed: async (cursor) => pages[Number(cursor ?? 0)] ?? { doors: [], next: null },
       device: () => (renderer.xr.isPresenting ? "headset" : currentForm() === "touch" ? "phone" : "desk"),
       ...(o.look ? { look: o.look } : {}),
       motion: () => controls.theme.motion,
+      ...(o.arriving ? { arriving: true } : {}),
+      ...(o.sharpen ? { sharpen: o.sharpen } : {}),
+      ...(o.waterMost !== undefined ? { waterMost: o.waterMost } : {}),
+      // The trial's words over an empty hall's end (null: none), and the kit's once a door stands.
+      ...(o.endWords !== undefined ? { endWords: (n: number) => (n === 0 ? o.endWords : undefined) } : {}),
     });
+    hooks.hallAgain = (next) => {
+      pages = next;
+      hall.again();
+    };
     hall.group.position.set(o.at[0], 0, o.at[1]);
     hall.group.rotation.y = o.heading ?? 0;
     scene.add(hall.group);

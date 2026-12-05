@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { checkEntryPlaces, doorPictureOwed, itemsOffered, KIT_VERSION, parseManifest, parseWorldEvent, portalTarget, verifyOrigin } from "../vendor/nswp/nswp-core.js";
+import { checkEntryPlaces, doorPictureOwed, softPictureMissing, itemsOffered, KIT_VERSION, parseManifest, parseWorldEvent, portalTarget, verifyOrigin } from "../vendor/nswp/nswp-core.js";
 import { dist, itemDescriptions, itemFiles, itemFilesOwed, itemsMadeElsewhere, LOCAL_MAP, madeUpHost, readConfig, readDoors, readSigned, root, scriptRulesIn, templates, upToDate, validate, webassemblyOn } from "./lib.mjs";
 
 let failed = 0;
@@ -265,8 +265,12 @@ for (const p of files.config.world.previews ?? []) {
   const file = join(root, "previews", `${p.sha256}.webp`);
   if (!existsSync(file)) bad(`world.json names a preview that isn't in previews/ (${p.sha256.slice(0, 12)}…). Run \`npm run preview\`.`);
   else if (sha256(file) !== p.sha256) bad(`previews/${p.sha256.slice(0, 12)}….webp doesn't match its name. Run \`npm run preview\`.`);
-  else ok("the preview picture matches the hash in world.json");
+  else if (p.type === "pano-soft" && statSync(file).size > 16 * 1024) bad(`previews/${p.sha256.slice(0, 12)}….webp, the soft picture, is over 16 KB: no reader takes it. Run \`npm run preview -- --soft-only\`.`);
+  else ok(p.type === "pano-soft" ? "the soft picture matches the hash in world.json" : "the preview picture matches the hash in world.json");
 }
+// Its small, soft copy (NSWP-04, `pano-soft`): not owed as the picture is, but every door in a hall shows it.
+if (softPictureMissing(files.config.world))
+  warn("No small, soft copy of the 360° picture (\"pano-soft\"). A hall of doors shows a door to this world as water until it has one. Run `npm run preview -- --soft-only` (it keeps your picture), then `npm run sign`.");
 
 // 6. Whether the address answers yet (the stranger's walk, stop 3): said plainly, and never a failure, since a world is
 // checked here long before it is online. Only the page at `url` is asked, once, with nothing sent but the request;
