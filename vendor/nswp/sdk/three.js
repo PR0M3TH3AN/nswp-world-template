@@ -164,7 +164,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-DA47WJWK.js";
+} from "./shared-EZ2Y235L.js";
 import "./shared-SM54PXLZ.js";
 import {
   addDoorControls,
@@ -232,7 +232,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-XFVOFOMG.js";
+} from "./shared-OF3S3BRM.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,

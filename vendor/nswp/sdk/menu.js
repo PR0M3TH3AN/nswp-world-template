@@ -26,12 +26,15 @@ import {
 import {
   VISITOR_SWITCHES,
   addDeskControls,
+  arrivesUnseen,
   askDeskMoving,
   chatSwitch,
   deskMovingSwitch,
   modelsSwitch,
-  picturesSwitch
-} from "./shared-XFVOFOMG.js";
+  picturesSwitch,
+  setArrivesUnseen,
+  unseenSwitch
+} from "./shared-OF3S3BRM.js";
 import {
   BAR_FIRST,
   STANDARD_TABS,
@@ -701,6 +704,7 @@ export {
   addDeskControls,
   addSoundControls,
   arriveWith,
+  arrivesUnseen,
   askDeskMoving,
   changeSettings,
   chatSwitch,
@@ -717,8 +721,10 @@ export {
   picturesSwitch,
   portBelow,
   portHere,
+  setArrivesUnseen,
   setDrawnAtOwnSize,
   signInRows,
   sizeSwitch,
+  unseenSwitch,
   watchEscape
 };

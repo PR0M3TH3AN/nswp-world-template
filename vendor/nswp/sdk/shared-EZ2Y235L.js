@@ -68,6 +68,7 @@ import {
 import {
   RUN,
   addDeskControls,
+  arrivesUnseen,
   chatSwitch,
   dotsBetween,
   hasMouse,
@@ -77,8 +78,9 @@ import {
   picturesSwitch,
   setAimScale,
   showsModels,
+  unseenSwitch,
   watchFov
-} from "./shared-XFVOFOMG.js";
+} from "./shared-OF3S3BRM.js";
 import {
   FEED_LIMITS,
   addViewCover,
@@ -7101,6 +7103,21 @@ var Walker = class {
     return { x: at.x, y: Math.sin(Math.PI * t) * this.shape.lift, z: at.z };
   }
 };
+function torsoAt(p, t) {
+  const sl = t.slices;
+  if (!sl?.length) {
+    if (p.y < t.minY || p.y > t.maxY) return null;
+    return { a: t.halfX, b: t.halfZ };
+  }
+  if (p.y < sl[0].y || p.y > sl[sl.length - 1].y) return null;
+  let i = 0;
+  while (i < sl.length - 2 && sl[i + 1].y < p.y) i++;
+  const lo = sl[i];
+  const hi = sl[Math.min(i + 1, sl.length - 1)];
+  const k = hi.y > lo.y ? (p.y - lo.y) / (hi.y - lo.y) : 0;
+  const mix = (x, y) => x + (y - x) * k;
+  return { a: mix(lo.halfX, hi.halfX), b: p.z >= 0 ? mix(lo.front, hi.front) : mix(lo.back, hi.back) };
+}
 var LIMB_DEG = Math.PI / 180;
 var MOST_BEND = 150 * LIMB_DEG;
 var limbA = new THREE14.Vector3();
@@ -7112,13 +7129,15 @@ function limbAtLength(from, p, length) {
   p.copy(from).addScaledVector(limbA.normalize(), length);
 }
 function insideTorso(p, t, gap = 0.03) {
-  if (p.y < t.minY || p.y > t.maxY) return false;
-  return (p.x / (t.halfX + gap)) ** 2 + (p.z / (t.halfZ + gap)) ** 2 < 1;
+  const at = torsoAt(p, t);
+  if (!at) return false;
+  return (p.x / (at.a + gap)) ** 2 + (p.z / (at.b + gap)) ** 2 < 1;
 }
 function outOfTorsoAt(p, side, t, gap = 0.03) {
   if (!insideTorso(p, t, gap)) return false;
-  const a = t.halfX + gap;
-  const b = t.halfZ + gap;
+  const at = torsoAt(p, t);
+  const a = at.a + gap;
+  const b = at.b + gap;
   if (Math.abs(p.x) < 1e-6 && Math.abs(p.z) < 1e-6) p.x = side * 1e-3;
   const k = 1 / Math.sqrt((p.x / a) ** 2 + (p.z / b) ** 2);
   p.x *= k * 1.001;
@@ -7173,6 +7192,29 @@ function limitArm(side, shoulder, elbow, hand, upper, fore, torso) {
     limbAtLength(elbow, hand, fore);
     limbHinge(shoulder, elbow, hand, fore, bendsToward);
   }
+  for (let n = 0; n < 6; n++) {
+    const push = forearmInside(elbow, hand, side, torso);
+    if (!push) break;
+    const toward = elbow.clone().addScaledVector(push, 3);
+    if (n === 5 || !reElbow(shoulder, elbow, hand, upper, fore, toward)) {
+      hand.add(push);
+      elbow.add(push);
+      limbAtLength(shoulder, elbow, upper);
+      limbAtLength(elbow, hand, fore);
+    }
+  }
+  limbHinge(shoulder, elbow, hand, fore, bendsToward);
+}
+function forearmInside(elbow, hand, side, torso) {
+  let most = null;
+  for (const f of [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]) {
+    const p = elbow.clone().lerp(hand, f);
+    const q = p.clone();
+    if (!outOfTorsoAt(q, side, torso, 0.02)) continue;
+    const d = q.sub(p);
+    if (!most || d.lengthSq() > most.lengthSq()) most = d;
+  }
+  return most && most.lengthSq() > 1e-8 ? most.multiplyScalar(1.05) : null;
 }
 function limitLeg(side, hip, knee, foot, thigh, shin) {
   const d = new THREE14.Vector3().subVectors(knee, hip);
@@ -7372,6 +7414,8 @@ function docentHandPose(c, holdsTrigger = false) {
   if (t > 0) return { pose: "pinch", amount: t };
   return { ...DOCENT_HAND_REST };
 }
+var DOCENT_PERFORM_MOST = { sway: 0.25, breath: 1, nod: 0.3, lean: 0.3 };
+var clampTo = (v, most) => Math.max(-most, Math.min(most, Number.isFinite(v) ? v : 0));
 var DOCENT_STANDING_EYES = 1.6;
 var DOCENT_EASE = 0.02;
 var DOCENT_NECK_SHARE = 0.3;
@@ -7491,7 +7535,19 @@ function docentTorso(model) {
   const ys = pts.filter((p) => Math.abs(p.x) >= halfX * 0.85).map((p) => p.y);
   const [lo, hi] = [Math.min(...ys), Math.max(...ys)];
   const fronts = pts.filter((p) => p.y >= lo && p.y <= hi).map((p) => p.z).sort((a, b) => b - a);
-  return { halfX, minY: lo, maxY: hi, halfZ: fronts[Math.min(fronts.length - 1, Math.floor(fronts.length * 0.02))] };
+  const halfZ = fronts[Math.min(fronts.length - 1, Math.floor(fronts.length * 0.02))];
+  const bottom = Math.min(...pts.map((p) => p.y));
+  const BANDS = 10;
+  const near = (q, f) => q.sort((a, b) => b - a)[Math.min(q.length - 1, Math.floor(q.length * f))];
+  const slices = [];
+  for (let i = 0; i <= BANDS; i++) {
+    const y = bottom + (hi - bottom) * i / BANDS;
+    const h = (hi - bottom) / BANDS * 0.75;
+    const band = pts.filter((p) => Math.abs(p.y - y) <= h);
+    if (band.length < 6) continue;
+    slices.push({ y, halfX: near(band.map((p) => Math.abs(p.x)), 0.02), front: Math.max(0.02, near(band.map((p) => p.z), 0.02)), back: Math.max(0.02, near(band.map((p) => -p.z), 0.02)) });
+  }
+  return { halfX, minY: lo, maxY: hi, halfZ, ...slices.length >= 2 ? { slices } : {} };
 }
 function measureDocent(scene, clips, extras) {
   const names = [...DOCENT_LIMBS.legs, ...DOCENT_LIMBS.arms].flatMap((l) => [l.up, l.low, l.end]);
@@ -7787,6 +7843,7 @@ function createDocent(look, options = {}) {
     if (hat) hat.visible = level < 2;
   };
   let faceWanted = null;
+  let faceNamed = null;
   let bannerWanted = null;
   const designated = emojiOnly(options.designation?.emoji ?? "")?.[0] ?? "";
   const shown3 = { face: null, chest: null };
@@ -7797,6 +7854,15 @@ function createDocent(look, options = {}) {
   const showFace = () => {
     const b = body;
     if (!b?.eye) return;
+    if (faceNamed) {
+      const named = faceNamed;
+      swap("face", null);
+      void faceAtlas(docentFolder(options.at)).then((atlas) => {
+        if (!atlas || body !== b || faceNamed !== named || disposed) return;
+        b.eye.tile(atlas.texture, atlas.columns, atlas.first[named] ?? atlas.first.idle ?? 0);
+      });
+      return;
+    }
     if (faceWanted) {
       const t = dotsTexture(faceWanted);
       swap("face", t);
@@ -7804,7 +7870,7 @@ function createDocent(look, options = {}) {
     }
     swap("face", null);
     void faceAtlas(docentFolder(options.at)).then((atlas) => {
-      if (!atlas || body !== b || faceWanted || disposed) return;
+      if (!atlas || body !== b || faceWanted || faceNamed || disposed) return;
       b.eye.tile(atlas.texture, atlas.columns, atlas.first[personFace(wearing.mark)] ?? atlas.first.idle ?? 0);
     });
   };
@@ -7832,6 +7898,32 @@ function createDocent(look, options = {}) {
   const now = docentFileNow(options.at);
   const ready = now !== void 0 ? Promise.resolve(now !== null) : docentFile(options.at).then(dress);
   const local2 = (v, at, rise) => docVec(v).sub(at).setY(v.y - rise).applyAxisAngle(THREE17.Object3D.DEFAULT_UP, -heading).divideScalar(scale);
+  let performWant = null;
+  const performNow = { sway: 0, breath: 0, nod: 0, lean: 0 };
+  let performBones = null;
+  const performOn = (b, dt, seated) => {
+    const want = performWant && !seated ? performWant : { sway: 0, breath: 0, nod: 0, lean: 0 };
+    const k = 1 - Math.exp(-Math.max(0, dt) / 0.08);
+    for (const key of ["sway", "breath", "nod", "lean"]) {
+      performNow[key] += (want[key] - performNow[key]) * k;
+      if (Math.abs(want[key] - performNow[key]) < 1e-4) performNow[key] = want[key];
+    }
+    if (!performBones || performBones.body !== b) {
+      const bones = ["chest", "upperChest", "leftShoulder", "rightShoulder"].flatMap((name) => {
+        const bone = b.model.getObjectByName(name);
+        return bone ? [{ bone, rest: bone.quaternion.clone(), name }] : [];
+      });
+      performBones = { body: b, bones };
+    }
+    const turn2 = new THREE17.Quaternion();
+    const upper = performBones.bones.some((x) => x.name === "upperChest");
+    for (const { bone, rest, name } of performBones.bones) {
+      const e = name === "chest" ? new THREE17.Euler(upper ? 0 : -0.08 * performNow.breath, 0, performNow.sway) : name === "upperChest" ? new THREE17.Euler(-0.08 * performNow.breath, 0, 0) : new THREE17.Euler(0, 0, (name === "leftShoulder" ? 1 : -1) * 0.1 * performNow.breath);
+      bone.quaternion.copy(rest).multiply(turn2.setFromEuler(e));
+    }
+    b.neck.rotation.x += performNow.nod;
+    b.spine.rotation.x += performNow.lean;
+  };
   const step = (dt, level = 0, moves = "full") => {
     const b = body;
     if (!b) return;
@@ -8005,6 +8097,7 @@ function createDocent(look, options = {}) {
     const pitch = THREE17.MathUtils.clamp(headEuler.x, -NECK.down * Math.PI / 180, NECK.up * Math.PI / 180);
     b.neck.rotation.set(-pitch * DOCENT_NECK_SHARE, yaw * DOCENT_NECK_SHARE, 0);
     b.head.rotation.set(-pitch * (1 - DOCENT_NECK_SHARE), yaw * (1 - DOCENT_NECK_SHARE), 0);
+    if (performWant || performNow.sway || performNow.breath || performNow.nod || performNow.lean) performOn(b, dt, seated);
   };
   const figure = {
     group,
@@ -8098,7 +8191,7 @@ function createDocent(look, options = {}) {
     },
     get showing() {
       return {
-        face: faceWanted ? "picture" : "set",
+        face: faceNamed ? "named" : faceWanted ? "picture" : "set",
         chest: designated ? "designation" : bannerWanted ? "banner" : "mark",
         head: hat?.visible ? "hat" : body?.accessory?.visible ? "accessory" : "none"
       };
@@ -8106,6 +8199,14 @@ function createDocent(look, options = {}) {
     setFace(picture) {
       faceWanted = picture;
       showFace();
+    },
+    showFace(name) {
+      if (name === faceNamed) return;
+      faceNamed = name;
+      showFace();
+    },
+    perform(p) {
+      performWant = p ? { sway: clampTo(p.sway, DOCENT_PERFORM_MOST.sway), breath: Math.max(0, Math.min(1, p.breath)), nod: clampTo(p.nod, DOCENT_PERFORM_MOST.nod), lean: clampTo(p.lean, DOCENT_PERFORM_MOST.lean) } : null;
     },
     setChest(banner) {
       bannerWanted = banner;
@@ -12199,8 +12300,14 @@ function createPresence(d) {
       const turn2 = mineModel.getWorldQuaternion(new THREE23.Quaternion());
       const front = new THREE23.Vector3(0, 0, -1).applyQuaternion(turn2);
       const heldUp = new THREE23.Vector3(0, 1, 0).applyQuaternion(turn2);
-      const ray = new THREE23.Vector3(0, 0, -1).applyQuaternion(d.controllers[i].getWorldQuaternion(new THREE23.Quaternion()));
-      return { item: mine, palm: ownHeld.palm.name, gripOff: r(gripOff), offRay: Math.round(front.angleTo(ray) * 1800 / Math.PI) / 10, tilt: Math.round(heldUp.angleTo(new THREE23.Vector3(0, 1, 0)) * 1800 / Math.PI) / 10, hand: ownHeld.model?.holding ?? null, controllerShown: ownHeld.model ? !!controller?.visible : null };
+      const rayTurn = d.controllers[i].getWorldQuaternion(new THREE23.Quaternion());
+      const ray = new THREE23.Vector3(0, 0, -1).applyQuaternion(rayTurn);
+      const side = handed === "left" || handed === "right" ? handed : null;
+      const gripSpace = side ? gripOf(side) : null;
+      const inGrip = gripSpace ? gripSpace.worldToLocal(mineModel.localToWorld(new THREE23.Vector3(...handGrip.at))).multiplyScalar(1e3).toArray().map((n) => Math.round(n * 10) / 10) : null;
+      const across = (v2) => v2.clone().sub(ray.clone().multiplyScalar(v2.dot(ray))).normalize();
+      const roll = Math.round(across(heldUp).angleTo(across(new THREE23.Vector3(0, 1, 0).applyQuaternion(rayTurn))) * 1800 / Math.PI) / 10;
+      return { item: mine, palm: ownHeld.palm.name, gripOff: r(gripOff), offRay: Math.round(front.angleTo(ray) * 1800 / Math.PI) / 10, tilt: Math.round(heldUp.angleTo(new THREE23.Vector3(0, 1, 0)) * 1800 / Math.PI) / 10, inGrip, roll, hand: ownHeld.model?.holding ?? null, controllerShown: ownHeld.model ? !!controller?.visible : null };
     },
     setSighting(on) {
       sightWant = on && !!mine && !d.renderer.xr.isPresenting;
@@ -12968,6 +13075,11 @@ function addRoomControls(controls, presence, opts = {}) {
   const sounds = opts.sharedMusic === false ? null : opts.sounds ?? null;
   let invited = roomNameFromHash(location.hash);
   let busy = false;
+  let leftHere = false;
+  try {
+    leftHere = sessionStorage.getItem(JOINED_KEY()) === "left";
+  } catch {
+  }
   let reloadingForMic = false;
   let last = invited ? "You were invited to a private room. Joining shows your IP address to the others in it." : "Joining lets you see and hear others here. It shows your IP address to them.";
   const tell = (text) => {
@@ -13103,6 +13215,7 @@ function addRoomControls(controls, presence, opts = {}) {
     try {
       if (reloadingForMic) sessionStorage.setItem(JOINED_KEY(), "mic");
       else if (presence.session) sessionStorage.setItem(JOINED_KEY(), presence.micOn ? "mic" : "joined");
+      else if (leftHere) sessionStorage.setItem(JOINED_KEY(), "left");
       else if (!busy) sessionStorage.removeItem(JOINED_KEY());
     } catch {
     }
@@ -13633,6 +13746,7 @@ function addRoomControls(controls, presence, opts = {}) {
       }
     },
     chatSwitch(tell),
+    unseenSwitch(tell),
     {
       id: "room-join",
       section: "room",
@@ -13643,9 +13757,11 @@ function addRoomControls(controls, presence, opts = {}) {
       on: () => !!presence.session,
       hidden: () => busy,
       act: async () => {
+        if (busy) return;
         if (presence.session) {
           for (const key of [...watching.keys()]) stopWatching(key);
           presence.leave();
+          leftHere = true;
           controls.signal("leave");
           tell("You left the room.");
           return refresh();
@@ -13653,6 +13769,7 @@ function addRoomControls(controls, presence, opts = {}) {
         busy = true;
         try {
           await presence.join(invited);
+          leftHere = false;
           controls.signal("join");
         } catch (err) {
           const why = `Couldn't join: ${err instanceof Error ? err.message : String(err)}`;
@@ -13804,22 +13921,27 @@ function addRoomControls(controls, presence, opts = {}) {
   } catch {
   }
   refresh();
-  const carried = carriedOver(opts.arrived, kept3);
+  const carried = carriedOver(opts.arrived, kept3) ?? (!invited && !leftHere && opts.arrive !== "asked" ? { from: "arrived", mic: false } : null);
   if (carried && (carried.from === "refresh" || !invited)) {
     busy = true;
     void (async () => {
       try {
-        const word = carried.from === "there" ? await clientRoomWord(namedHere) : null;
+        const word = carried.from !== "refresh" ? await clientRoomWord(namedHere) : null;
+        if (carried.from === "arrived" && arrivesUnseen()) return;
         await presence.join(carried.from === "refresh" ? invited : null);
-        const open = carried.mic || word?.mic === true;
+        const open = carried.mic || carried.from === "there" && word?.mic === true;
         const lent = micLentHere() !== false;
         const heard = open && lent ? await microphone() : false;
         if (heard) refresh();
         const early = 2500 - performance.now();
         if (early > 0) await new Promise((done) => setTimeout(done, early));
-        tell(carriedWords(open && !lent ? { from: carried.from, mic: false, offerMic: true } : word?.mic ? { from: carried.from, mic: true } : carried, heard));
+        tell(carriedWords(open && !lent ? { from: carried.from, mic: false, offerMic: true } : word?.mic && carried.from === "there" ? { from: carried.from, mic: true } : carried, heard));
       } catch (err) {
-        tell(`Couldn't stay joined: ${err instanceof Error ? err.message : String(err)}`);
+        const why = `${carried.from === "arrived" ? "Couldn't join" : "Couldn't stay joined"}: ${err instanceof Error ? err.message : String(err)}`;
+        if (/Sign in, then join\.$/.test(why)) {
+          last = why;
+          signInFirst(controls, why);
+        } else tell(why);
       } finally {
         busy = false;
         refresh();
@@ -13835,9 +13957,10 @@ function addRoomControls(controls, presence, opts = {}) {
 }
 function carriedOver(arrived, kept3) {
   if (arrived?.joined) return { from: "there", mic: false, ...arrived.mic === true ? { offerMic: true } : {} };
-  return kept3 ? { from: "refresh", mic: kept3 === "mic" } : null;
+  return kept3 && kept3 !== "left" ? { from: "refresh", mic: kept3 === "mic" } : null;
 }
 function carriedWords(carried, heard) {
+  if (carried.from === "arrived") return "You are in the room: others here can see you. Your microphone is off: Mic, beside Leave, turns it on. Leave is where Join was. Arrive unseen, in Room, keeps you out until you join.";
   const there = carried.from === "there" ? ", as you were where you came from" : "";
   if (heard) return `You are still in the room${there}: others here can see and hear you. Your microphone is on. Leave is where Join was.`;
   return `You are still in the room${there}: others here can see you.${carried.mic ? " Your microphone is off here: the browser didn't allow it." : ""}${carried.offerMic ? " Your microphone is off here: Mic, beside Leave, turns it on." : ""} Leave is where Join was.`;
