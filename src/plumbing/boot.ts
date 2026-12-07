@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
-import { addBench, createAlloy, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace } from "nswp-sdk/home";
+import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace } from "nswp-sdk/home";
 import { hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
@@ -489,11 +489,26 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     addSeat(made.seat, { ...(o.says !== undefined ? { says: o.says } : {}), ...(o.onSit ? { onSit: o.onSit } : {}), ...(o.onStand ? { onStand: o.onStand } : {}) });
     return made;
   };
+  // Glowing walls where the place ends (nswp-sdk/home `createGlowWalls`), added to the scene and kept in time here,
+  // standing still for a visitor with Motion off.
+  const glowWalls = new Set<GlowWalls>();
+  const glowWallsOf: SceneContext["glowWalls"] = (options) => {
+    const made = createGlowWalls({ ...options, motion: () => controls.theme.motion });
+    scene.add(made.group);
+    glowWalls.add(made);
+    const dispose = made.dispose;
+    made.dispose = () => {
+      glowWalls.delete(made);
+      dispose();
+    };
+    return made;
+  };
   const ctx: SceneContext = {
     offerItem: (thing, item) => offerItem(thing, item),
     solid: (footprint) => solids.add(footprint),
     seat: (seat, options) => addSeat(seat, options),
     bench,
+    glowWalls: glowWallsOf,
     grabbable(object, options) {
       if (input) input.grabbable(object, options);
       else toHold.push([object, options]);
@@ -1667,6 +1682,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     const dt = Math.min(t - last, 0.1);
     last = t;
     for (const alloy of benchAlloys) alloy.tick(t);
+    for (const w of glowWalls) w.update(dt);
     guard("how they play", () => controls.setMoving(playingAs()));
     guard("walking", () => {
       // Steps are made from how far the visitor was moved, not from how their head sways, and not while they are in the air.

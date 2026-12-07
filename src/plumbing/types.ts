@@ -1,7 +1,7 @@
 /** What your scene is given, and what it hands back. */
 import type * as THREE from "three";
 import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@nswp/core";
-import type { Footprint, MeshBuilder, PortalGate, Seat, V3 } from "nswp-sdk/home";
+import type { Footprint, GlowWalls, GlowWallsOptions, MeshBuilder, PortalGate, Seat, V3 } from "nswp-sdk/home";
 import type { Achievements, DoorHall, FigureStyle, GrabOptions, PanelContent, PanelPlace, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
 import type { Captions, Performer } from "nswp-sdk/music";
@@ -164,6 +164,15 @@ export interface SceneContext {
    * mesh of its own in this room's colours. Returns its footprint and its seat.
    */
   bench(at: V3, options?: { facing?: number; length?: number; builder?: MeshBuilder; says?: string; onSit?: () => void; onStand?: () => void }): { footprint: Footprint; seat: Seat };
+  /**
+   * Glowing walls where the place ends (`createGlowWalls` from `nswp-sdk/home`): `segments`, each from one point on
+   * the floor to another, or `runs`, a corridor's two sides, with `color`, `height`, `density`, `fade`, `motes` and
+   * `moteColor`. A wall of light rising from a line on the floor and fading to nothing, with traces running in lanes
+   * along it. Light only: never pointed at, pressed or stood on (what is solid is `solid`), and seen at an angle it
+   * tints what is beyond, never covers it. Added to the scene and kept in time by the plumbing, standing still for a
+   * visitor with Motion off. `dispose()` takes it away. A hall of doors stands its own with `walls: true`.
+   */
+  glowWalls(options: Omit<GlowWallsOptions, "motion">): GlowWalls;
   /** How the visitor arrived, or null if they came by an ordinary link. */
   arrival: Arrival | null;
   /**
