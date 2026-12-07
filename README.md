@@ -287,10 +287,17 @@ export async function buildScene(ctx) {
 Visitors move with W, A, S, D (the left and right arrows turn them), or by pointing at the floor and clicking,
 tapping, or pulling the trigger to step there. A scene says where they may not
 stand by returning `canStand(x, z)`, and makes a bench or a model of its own
-solid with `ctx.solid(footprint)`.
+solid with `ctx.solid(footprint)`. A seat said with `ctx.seat(bench.seat)` can
+be sat on: a press on it, or "Sit down" on the bar near it, walks them there
+and seats them, and "Stand up" or any walk stands them again. The example
+game's benches are seats.
 A click while they are walking adds to the path from where the last click
 ended, so a path is clicked out as it is walked, and the view turns to face
 the way they are going. Two clicks close together are a run straight there.
+
+Each door's light is the colour of its own picture, once the picture has
+come, so a door to a green world glows green. To light every door in your
+home's own colour instead, put `"doorGlow": "accent"` in `world.json`.
 
 A door is gone through by a press only from within ten feet; a press on one
 further off walks them towards it. With something in hand that does
