@@ -23,7 +23,7 @@ import { addDoorControls, createControls, type Controls, type ControlsMoving, ty
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
 import { helpWords, keepMenu, portAbove } from "nswp-sdk/menu-above";
-import { Captions } from "nswp-sdk/music";
+import { Captions, roomJukeboxChannel, type JukeboxChannel } from "nswp-sdk/music";
 import site from "virtual:site";
 import configJson from "../../world.json";
 import clientNamesJson from "./client-names.json";
@@ -399,6 +399,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   let playNow: Play | null = null;
   const landedFns = new Set<(l: Landed) => void>();
   let meNow: () => string | null = () => null;
+  // The room as a jukebox needs it (`ctx.jukeboxChannel`): none until the room is made, then one for each room.
+  let jukeboxNow: () => JukeboxChannel | null = () => null;
   const scenePlay: WorldPlay | null = itemsRule === "play" && config.world.capabilities?.includes("rooms") ? worldPlay(() => playNow, { items, listen: (fn) => void landedFns.add(fn), me: () => meNow() }) : null;
   // Scores and achievements, where world.json names boards or achievements (NSWP-15, NSWP-16): kept on the device as
   // they are earned, and posted or shown only at the visitor's own press. As the kit's own worlds keep them.
@@ -509,6 +511,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     seat: (seat, options) => addSeat(seat, options),
     bench,
     glowWalls: glowWallsOf,
+    jukeboxChannel: () => jukeboxNow(),
     grabbable(object, options) {
       if (input) input.grabbable(object, options);
       else toHold.push([object, options]);
@@ -1443,6 +1446,16 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     presenceNow = presence;
     playNow = presence.play;
     meNow = () => presence.session?.self.pubkey ?? null;
+    let jukeboxHad: { session: NonNullable<typeof presence.session>; channel: JukeboxChannel } | null = null;
+    jukeboxNow = () => {
+      const session = presence.session;
+      if (!session) {
+        jukeboxHad = null;
+        return null;
+      }
+      if (jukeboxHad?.session !== session) jukeboxHad = { session, channel: roomJukeboxChannel(session) };
+      return jukeboxHad.channel;
+    };
     // Someone else going through a door: its water ripples where they went, from the place they last sent, within
     // 1.5 m of its window (the kit's presence, `onGone`). Only while in the room, never for someone blocked or not drawn.
     presence.onGone((_who, at) => {

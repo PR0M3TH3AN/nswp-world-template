@@ -13,7 +13,7 @@ import {
   room,
   setOwnHostsOnly,
   sha256
-} from "./shared-YHL5EFFE.js";
+} from "./shared-X2K6OFQP.js";
 import {
   OFFER_ICONS,
   addDoorControls,
