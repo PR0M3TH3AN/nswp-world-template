@@ -11,6 +11,25 @@ export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const dist = join(root, "dist");
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
 
+/**
+ * The client this world sends its visitors through (its Airlock's site), under each of its names while it moves
+ * (src/plumbing/client-names.json): the sites that may show this world in a frame. The page names the same
+ * (src/plumbing/boot.ts). Empty where the Airlock isn't an https address.
+ */
+export function clientNames(airlock) {
+  let origin;
+  try {
+    const at = new URL(airlock);
+    if (at.protocol !== "https:") return [];
+    origin = at.origin;
+  } catch {
+    return [];
+  }
+  const { groups } = readJson(join(root, "src", "plumbing", "client-names.json"));
+  const group = groups.find((g) => g.includes(origin));
+  return group ? [origin, ...group.filter((o) => o !== origin)] : [origin];
+}
+
 const PICTURES = join(root, "pictures");
 const SOUNDS = join(root, "sounds");
 const SOUND_FILE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.(ogg|oga|opus|mp3|m4a|aac|wav|webm|flac)$/;
@@ -571,21 +590,15 @@ function writeStatic({ config, signed, pictures }) {
   // (NSWP-10, "Signing from a world"). Which client that is, is the visitor's choice.
   // And who may show this world in a frame: itself, and the client it sends its visitors through (`airlock` in
   // world.json), which may keep one page on the screen and show each world inside it, so a filled screen isn't
-  // given up at every door (NSWP-02, "A client that keeps the screen"). Nobody else: a page that framed this
-  // world could lay something of its own over it.
-  const client = (() => {
-    try {
-      const at = new URL(config.airlock);
-      return at.protocol === "https:" ? ` ${at.origin}` : "";
-    } catch {
-      return "";
-    }
-  })();
+  // given up at every door (NSWP-02, "A client that keeps the screen"), under each of its names while it moves from
+  // one address to another (src/plumbing/client-names.json: BitPortal, moving to bitportal.network). Nobody else: a
+  // page that framed this world could lay something of its own over it.
+  const clients = clientNames(config.airlock);
   // `blob:` in connect-src: three's loader takes a model's pictures out of its file as blob: addresses, and Chromium
   // fetches them, so without it no picture in any model is had and the Docent, whose paint is read from its pictures,
   // isn't drawn (as NSWP's own sites found, its PR 788). Only what this page itself made: nothing from elsewhere.
   // WebAssembly only where world.json turns it on (`scriptSrc`).
-  const csp = ["default-src 'self'", scriptSrc(config), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob: https: wss:", "frame-src 'self' https:", "base-uri 'none'", "form-action 'none'", `frame-ancestors 'self'${client}`].join("; ");
+  const csp = ["default-src 'self'", scriptSrc(config), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob: https: wss:", "frame-src 'self' https:", "base-uri 'none'", "form-action 'none'", `frame-ancestors 'self'${clients.map((c) => ` ${c}`).join("")}`].join("; ");
   const all = [
     ["Content-Security-Policy", csp],
     ["Referrer-Policy", "no-referrer"],
@@ -606,7 +619,7 @@ function writeStatic({ config, signed, pictures }) {
   const box = [
     // The box is in this world, and this world may be in its visitors' client: so the box lets that client be
     // above it too, or it wouldn't start there. Nothing else about its rules changes: it reaches nothing.
-    ["Content-Security-Policy", itemBoxCsp(client.trim() || undefined)],
+    ["Content-Security-Policy", itemBoxCsp(clients)],
     ["Referrer-Policy", "no-referrer"],
     ["X-Content-Type-Options", "nosniff"],
     ["Cache-Control", "no-cache"],

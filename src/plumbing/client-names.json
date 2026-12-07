@@ -1,0 +1,4 @@
+{
+  "about": "A client under several names while it moves from one address to another: each group is one client. A world whose Airlock is on one of a group's names may be shown in a frame by, and believes the words of, every name in it (NSWP-02, \"A client that keeps the screen\"). BitPortal, moving to bitportal.network (2026-12-05). Part of the plumbing: replaced by `npm run update`.",
+  "groups": [["https://portal.bitblocks.network", "https://bitportal.network", "https://www.bitportal.network"]]
+}

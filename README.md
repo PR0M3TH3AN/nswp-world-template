@@ -803,7 +803,10 @@ someone's lobby.
 - The protocol is an early draft, not an adopted standard. Formats may change.
 - `world.json` points at BitPortal's Airlock (`portal.bitblocks.network/go/`),
   which is itself experimental, for visitors who arrive without one of their
-  own. Use any Airlock you trust.
+  own. Use any Airlock you trust. The client your Airlock is on may show your
+  world inside its own page, under each of its names: BitPortal is moving to
+  `bitportal.network`, so that and `www.bitportal.network` may too
+  (`src/plumbing/client-names.json`, kept up to date by `npm run update`).
 - `world.json` also names where a visitor signs in who opened your address
   themselves (`"signer"`, BitLogin's at `bitlogin.network`). It is why
   signing in is the same row in your menu however someone came. A visitor
