@@ -26,6 +26,7 @@ import { helpWords, keepMenu, portAbove } from "nswp-sdk/menu-above";
 import { Captions } from "nswp-sdk/music";
 import site from "virtual:site";
 import configJson from "../../world.json";
+import clientNamesJson from "./client-names.json";
 import type { BuildScene, PortalOptions, SceneContext, WorldConfig } from "./types.js";
 
 interface TestHooks {
@@ -133,6 +134,16 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // The same sign-in however a visitor came (NSWP-10, "One sign-in"): someone who opened this address themselves
   // is offered the signer this world names, which is BitLogin's unless world.json says another, or "" for none.
   configure({ defaultAirlock: config.airlock });
+  // Its Airlock's client under its other names too, while it moves (client-names.json: BitPortal, to
+  // bitportal.network): a world believes what its client says only from a site it names, and may be shown in a
+  // frame by each of these (scripts/lib.mjs).
+  try {
+    const airlockSite = new URL(config.airlock).origin;
+    const group = (clientNamesJson.groups as string[][]).find((g) => g.includes(airlockSite));
+    if (group) configure({ trustedClients: group.filter((o) => o !== airlockSite) });
+  } catch {
+    // Not an address: `npm run check` says so.
+  }
   // On this machine over plain http (`npm run dev`), the sign-in page refuses to be framed by an http page, and the
   // browser said so in its console, which looked broken to a newcomer (the stranger's walk, 2026-12-04, stop 12). So
   // none is offered there, and why is said once: since kit 0.124.0 a page that names none frames none. Over https, on
@@ -358,7 +369,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
           const shown = gate.showThrough(texture, { motion: () => controls.theme.motion });
           // Its light in its own picture's colour (NSWP docs/plans/door-glow-from-its-picture.md), unless world.json's
           // `doorGlow` is "accent": this world's colour for every door, as before.
-          const average = (config as { doorGlow?: unknown }).doorGlow === "accent" ? null : pictureAverage(texture.image as CanvasImageSource);
+          const average = config.doorGlow === "accent" ? null : pictureAverage(texture.image as CanvasImageSource);
           const glow = average ? doorGlowOf(average) : null;
           if (glow) gate.setGlow(glow, { fade: controls.theme.motion ? DOOR_GLOW_FADE_S : 0 });
           windowOf.set(gate, shown);

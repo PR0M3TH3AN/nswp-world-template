@@ -5,11 +5,50 @@ import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { acousticsProblems, buildLayoutEvent, buildWorldEvent, cleanItemLists, cleanItemsRule, cleanLightningAddress, itemListsIssue, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, stockIssue, verifyEvent } from "../vendor/nswp/nswp-core.js";
+import { acousticsProblems, buildLayoutEvent, buildWorldEvent, CARRY_CSP, CARRY_HTML, carryScript, cleanItemLists, cleanItemsRule, cleanLightningAddress, cleanMove, itemListsIssue, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, withCarryTag, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, stockIssue, verifyEvent } from "../vendor/nswp/nswp-core.js";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const dist = join(root, "dist");
 const readJson = (path) => JSON.parse(readFileSync(path, "utf8"));
+
+/**
+ * The client this world sends its visitors through (its Airlock's site), under each of its names while it moves
+ * (src/plumbing/client-names.json): the sites that may show this world in a frame. The page names the same
+ * (src/plumbing/boot.ts). Empty where the Airlock isn't an https address.
+ */
+export function clientNames(airlock) {
+  let origin;
+  try {
+    const at = new URL(airlock);
+    if (at.protocol !== "https:") return [];
+    origin = at.origin;
+  } catch {
+    return [];
+  }
+  const { groups } = readJson(join(root, "src", "plumbing", "client-names.json"));
+  const group = groups.find((g) => g.includes(origin));
+  return group ? [origin, ...group.filter((o) => o !== origin)] : [origin];
+}
+
+/**
+ * Where this world moved from, as world.json's `moved` says: `{ "from": ["https://its-old-address.example"] }`, the new
+ * address being world.url's. Null where it names none. A world that moved hands its visitors' things over from each old
+ * address to the new one, once, in the visitor's own browser, and after that only sends on (NSWP-02, "A world that
+ * moves"): this world's site must then be served at its old addresses too, the same build, never sent on by the host.
+ * A client the world is shown through may take a visitor through its carry and back (`home`, its names).
+ */
+export function carryOf(config) {
+  if (config.moved === undefined) return null;
+  let to = null;
+  try {
+    to = new URL(config.world.url).origin;
+  } catch {
+    /* said below */
+  }
+  const move = cleanMove({ to, from: config.moved?.from });
+  if (!move) throw new Error(`world.json: "moved" is { "from": ["https://your-old-address.example"] }: each old address an https site, other than world.url's (${to ?? "not an https address"}).`);
+  return { ...move, chain: {}, home: clientNames(config.airlock) };
+}
 
 const PICTURES = join(root, "pictures");
 const SOUNDS = join(root, "sounds");
@@ -571,21 +610,15 @@ function writeStatic({ config, signed, pictures }) {
   // (NSWP-10, "Signing from a world"). Which client that is, is the visitor's choice.
   // And who may show this world in a frame: itself, and the client it sends its visitors through (`airlock` in
   // world.json), which may keep one page on the screen and show each world inside it, so a filled screen isn't
-  // given up at every door (NSWP-02, "A client that keeps the screen"). Nobody else: a page that framed this
-  // world could lay something of its own over it.
-  const client = (() => {
-    try {
-      const at = new URL(config.airlock);
-      return at.protocol === "https:" ? ` ${at.origin}` : "";
-    } catch {
-      return "";
-    }
-  })();
+  // given up at every door (NSWP-02, "A client that keeps the screen"), under each of its names while it moves from
+  // one address to another (src/plumbing/client-names.json: BitPortal, moving to bitportal.network). Nobody else: a
+  // page that framed this world could lay something of its own over it.
+  const clients = clientNames(config.airlock);
   // `blob:` in connect-src: three's loader takes a model's pictures out of its file as blob: addresses, and Chromium
   // fetches them, so without it no picture in any model is had and the Docent, whose paint is read from its pictures,
   // isn't drawn (as NSWP's own sites found, its PR 788). Only what this page itself made: nothing from elsewhere.
   // WebAssembly only where world.json turns it on (`scriptSrc`).
-  const csp = ["default-src 'self'", scriptSrc(config), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob: https: wss:", "frame-src 'self' https:", "base-uri 'none'", "form-action 'none'", `frame-ancestors 'self'${client}`].join("; ");
+  const csp = ["default-src 'self'", scriptSrc(config), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob: https: wss:", "frame-src 'self' https:", "base-uri 'none'", "form-action 'none'", `frame-ancestors 'self'${clients.map((c) => ` ${c}`).join("")}`].join("; ");
   const all = [
     ["Content-Security-Policy", csp],
     ["Referrer-Policy", "no-referrer"],
@@ -603,20 +636,37 @@ function writeStatic({ config, signed, pictures }) {
   // no items has no such page.
   const carries = cleanItemsRule(config.world?.items) !== "none";
   if (carries) writeFileSync(join(dist, "item-box.html"), ITEM_BOX_HTML);
+  // A world that moved (world.json `moved`, `carryOf`): the carry page at every address it is served at, under rules of
+  // its own (its own script only, reaching nothing, in no frame), and its script first in the world's page, so an old
+  // address hands over before the world loads. A world that didn't move has none of it.
+  const carry = carryOf(config);
+  if (carry) {
+    mkdirSync(join(dist, "carry"), { recursive: true });
+    writeFileSync(join(dist, "carry", "index.html"), CARRY_HTML);
+    writeFileSync(join(dist, "carry", "carry.js"), carryScript(carry));
+    writeFileSync(join(dist, "index.html"), withCarryTag(readFileSync(join(dist, "index.html"), "utf8")));
+  }
+  const carryRules = [
+    ["Content-Security-Policy", CARRY_CSP],
+    ["Referrer-Policy", "no-referrer"],
+    ["X-Content-Type-Options", "nosniff"],
+    ["Cache-Control", "no-cache"],
+  ];
   const box = [
     // The box is in this world, and this world may be in its visitors' client: so the box lets that client be
     // above it too, or it wouldn't start there. Nothing else about its rules changes: it reaches nothing.
-    ["Content-Security-Policy", itemBoxCsp(client.trim() || undefined)],
+    ["Content-Security-Policy", itemBoxCsp(clients)],
     ["Referrer-Policy", "no-referrer"],
     ["X-Content-Type-Options", "nosniff"],
     ["Cache-Control", "no-cache"],
   ];
   const rules = [
-    ["/*", carries ? "/((?!item-box\\.html$).*)" : "/(.*)", all],
+    ["/*", carries || carry ? `/((?!${[...(carries ? ["item-box\\.html$"] : []), ...(carry ? ["carry/"] : [])].join("|")}).*)` : "/(.*)", all],
     // In the `_headers` form a narrower path adds to the wider one, so the wider rule's content rules are taken
     // off first ("! name", which Cloudflare Pages reads). A host that can't do that serves the box under both
     // sets of rules, where it won't start: items are then shapes there, and nothing else is affected.
     ...(carries ? [["/item-box.html", "/item-box\\.html", box, ["Content-Security-Policy", "Permissions-Policy"]]] : []),
+    ...(carry ? [["/carry/*", "/carry/(.*)", carryRules, ["Content-Security-Policy", "Permissions-Policy"]]] : []),
     ["/", "/", fresh],
     ["/index.html", "/index.html", fresh],
     ["/app.js", "/app.js", fresh],
