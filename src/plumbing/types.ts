@@ -138,10 +138,12 @@ export interface SceneContext {
   solid(footprint: Footprint): () => void;
   /**
    * A place to sit: `ctx.seat(addBench(...).seat)`, or `{ at: [x, y, z], facing, height, w? }` for a seat of your own
-   * (`facing` is the way someone sitting looks). Kept as data for now: sitting on it comes with the kit's seats (NSWP
-   * docs/plans/seats.md, part 3), and a seat said now is ready for it. Returns how to take it away again.
+   * (`facing` is the way someone sitting looks). One press takes it (a click, a tap, a headset's trigger, or its row on
+   * the bar, "Sit down" or your own `says`: "Sit in the front row"): the visitor is walked to its front and seated,
+   * facing out, the view lowered at a desk and on a phone, and everyone in the room sees them seated on it. "Stand up",
+   * or any walk, stands them. `onSit` and `onStand` are told as they do. Returns how to take it away again.
    */
-  seat(seat: Seat): () => void;
+  seat(seat: Seat, options?: { says?: string; onSit?: () => void; onStand?: () => void }): () => void;
   /** How the visitor arrived, or null if they came by an ordinary link. */
   arrival: Arrival | null;
   /**

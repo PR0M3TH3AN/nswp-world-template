@@ -163,8 +163,8 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-HKRZRG7V.js";
-import "./shared-3XY54HKN.js";
+} from "./shared-KFUKIT5L.js";
+import "./shared-YHL5EFFE.js";
 import {
   addDoorControls,
   vouchedWords

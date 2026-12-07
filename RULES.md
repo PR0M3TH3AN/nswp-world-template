@@ -516,8 +516,13 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   stick and a headset's step all stop at its edge, a person's width off it, and
   a thing thrown flies over it above its `height`. Your `canStand` needs no line
   for it. Say each seat with `ctx.seat(bench.seat)`, or `{ at: [x, y, z],
-  facing, height, w }` for your own: sitting comes with the kit later, and a
-  seat said now is ready for it. Each returns how to take it away again.
+  facing, height, w }` for your own, and people can sit on it: a press on it,
+  or "Sit down" on the bar near it, walks them there and seats them facing
+  out, with the view lowered at a desk and on a phone, and everyone in the
+  room sees them seated. "Stand up", or any walk, stands them. Give a seat its
+  own words with `ctx.seat(seat, { says: "Sit in the front row" })`, and hear
+  `onSit` and `onStand` if something should happen then. Don't seat or stand
+  anyone yourself. Each returns how to take it away again.
 - **The visitor's position** is `ctx.camera.getWorldPosition(v)`. It works the
   same in VR and on a flat screen.
 - **Your own interactions.** A click on something solid never steps: the
