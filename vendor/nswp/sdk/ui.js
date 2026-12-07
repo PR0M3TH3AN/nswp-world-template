@@ -12,7 +12,7 @@ import {
   relayBackup,
   relaysWell,
   sendWell
-} from "./shared-FWDTZDOX.js";
+} from "./shared-BLLATBJB.js";
 import {
   mountHud,
   mountMenu,

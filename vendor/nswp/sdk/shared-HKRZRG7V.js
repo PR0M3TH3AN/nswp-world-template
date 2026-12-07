@@ -13,7 +13,7 @@ import {
   room,
   setOwnHostsOnly,
   sha256
-} from "./shared-LYS2LTQ7.js";
+} from "./shared-3XY54HKN.js";
 import {
   OFFER_ICONS,
   addDoorControls,
@@ -32,7 +32,7 @@ import {
   relayBackup,
   relaysOf,
   sendWell
-} from "./shared-FWDTZDOX.js";
+} from "./shared-BLLATBJB.js";
 import {
   LEVEL_WORDS,
   MUSIC_DUCK,
@@ -13160,7 +13160,7 @@ function createTouchPad(o) {
 
 // packages/sdk/src/door-hall.ts
 import * as THREE21 from "three";
-import { checkPreviewBytes, hasEventShape, PREVIEW_LIMITS } from "@nswp/core";
+import { checkPreviewBytes, doorGlowOf, hasEventShape, PREVIEW_LIMITS } from "@nswp/core";
 var HALL_DOORS_MOST = { desk: 24, phone: 16, headset: 16 };
 var HALL_PICTURES_MOST = { desk: 8, phone: 4, headset: 4 };
 var HALL_PICTURE_SIZE = { width: 1024, height: 512 };
@@ -13233,6 +13233,9 @@ function pictureStore(o) {
         const bytes = new Uint8Array(await res.arrayBuffer());
         if (stop.signal.aborted || !await matches(picture.url, sha, bytes)) return null;
         const texture = await decodePanorama(bytes, o.size);
+        const average = pictureAverage(texture.image);
+        const glow = average ? doorGlowOf(average) : null;
+        if (glow) texture.userData.glow = glow;
         if (kept2.has(sha)) {
           texture.dispose();
           return kept2.get(sha).texture;
@@ -13290,6 +13293,7 @@ function createDoorHall(o) {
   const softGivenUp = /* @__PURE__ */ new Set();
   const fadingOut = [];
   const stillWater = /* @__PURE__ */ new Set();
+  const glowing = /* @__PURE__ */ new Set();
   const fresh = /* @__PURE__ */ new Set();
   let nextArrival = 0;
   const arriving = /* @__PURE__ */ new Map();
@@ -13423,6 +13427,12 @@ function createDoorHall(o) {
       if (!texture) return;
       slot.sha = sha;
       setPortalPicture(window2, texture, { fade: PORTAL_PICTURE_FADE_S, layer: kind });
+      const gate = standing.get(index);
+      const glow = texture.userData.glow;
+      if (gate && glow && o.glow !== "accent" && !glowing.has(index)) {
+        glowing.add(index);
+        gate.setGlow(glow, { fade: moving() ? DOOR_GLOW_FADE_S : 0 });
+      }
     };
     if (store.kept.has(sha)) return show();
     slot.loading = true;
@@ -13514,6 +13524,7 @@ function createDoorHall(o) {
   const putAway = () => {
     for (const { gate, index, keep: keep2 } of goneNow.splice(0)) {
       if (!keep2) {
+        glowing.delete(index);
         gate.dispose();
         continue;
       }
@@ -13524,6 +13535,7 @@ function createDoorHall(o) {
       if (keptGates.size <= HALL_GATES_KEPT) break;
       keptGates.delete(index);
       doorAt.delete(gate);
+      glowing.delete(index);
       gate.dispose();
     }
   };
@@ -13715,6 +13727,7 @@ function createDoorHall(o) {
       fresh.clear();
       pictures.clear();
       softOf.clear();
+      glowing.clear();
       cursor = null;
       done = false;
       asking = false;
@@ -13737,7 +13750,8 @@ function createDoorHall(o) {
       to: lastRow,
       arriving: arriving.size,
       end: { at: Math.round(end.at * 1e3) / 1e3, to: Math.round(end.to * 1e3) / 1e3 },
-      settled: answered && arriving.size === 0 && leaving.length === 0 && end.at === end.to && !asking
+      settled: answered && arriving.size === 0 && leaving.length === 0 && end.at === end.to && !asking,
+      time: Math.round(t * 1e3) / 1e3
     }),
     dispose() {
       if (disposed) return;
@@ -19508,6 +19522,32 @@ async function decodePanorama(file, size) {
   }
   return panoramaTexture(image);
 }
+function pictureAverage(image) {
+  try {
+    const canvas = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(32, 16) : typeof document !== "undefined" ? Object.assign(document.createElement("canvas"), { width: 32, height: 16 }) : null;
+    const g = canvas?.getContext("2d", { willReadFrequently: true });
+    if (!g || typeof g.getImageData !== "function") return null;
+    g.drawImage(image, 0, 0, 32, 16);
+    const px = g.getImageData(0, 4, 32, 8).data;
+    const linear = (c) => {
+      const v = c / 255;
+      return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4);
+    };
+    let r = 0;
+    let gr = 0;
+    let b = 0;
+    const n = px.length / 4;
+    if (!n) return null;
+    for (let i = 0; i < px.length; i += 4) {
+      r += linear(px[i]);
+      gr += linear(px[i + 1]);
+      b += linear(px[i + 2]);
+    }
+    return [r / n, gr / n, b / n];
+  } catch {
+    return null;
+  }
+}
 function panoramaTexture(image) {
   const texture = new THREE30.Texture(image);
   texture.colorSpace = THREE30.SRGBColorSpace;
@@ -20245,9 +20285,9 @@ function gateGlow(color) {
     depthWrite: false,
     blending: THREE32.AdditiveBlending,
     side: THREE32.DoubleSide,
-    uniforms: { uColor: { value: color }, uAim: { value: 0 }, uSpring: { value: PORTAL_SPRING }, uRadius: { value: PORTAL_WIDTH / 2 + 0.09 } },
+    uniforms: { uColor: { value: color }, uAim: { value: 0 }, uSpring: { value: PORTAL_SPRING }, uRadius: { value: PORTAL_WIDTH / 2 + 0.09 }, uStrength: { value: DOOR_GLOW_STRENGTH } },
     vertexShader: "attribute float floor; varying vec2 vAt; varying float vFloor; void main(){ vAt = position.xy; vFloor = floor; vec3 p = floor > 0.5 ? vec3(position.x, 0.014, position.y) : position; gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }",
-    fragmentShader: `uniform vec3 uColor; uniform float uAim; uniform float uSpring; uniform float uRadius; varying vec2 vAt; varying float vFloor;
+    fragmentShader: `uniform vec3 uColor; uniform float uAim; uniform float uSpring; uniform float uRadius; uniform float uStrength; varying vec2 vAt; varying float vFloor;
       void main(){
         float a;
         if (vFloor > 0.5) {
@@ -20258,7 +20298,7 @@ function gateGlow(color) {
           float d = vAt.y < uSpring ? abs(abs(vAt.x) - uRadius) : abs(length(vAt - vec2(0.0, uSpring)) - uRadius);
           a = (exp(-d * 5.0) * 0.16 + exp(-d * 18.0) * 0.2) * smoothstep(-0.02, 0.5, vAt.y);
         }
-        gl_FragColor = vec4(uColor, a * (0.8 + 0.6 * uAim));
+        gl_FragColor = vec4(uColor, a * (0.8 + 0.6 * uAim) * uStrength);
         #include <colorspace_fragment>
       }`
   });
@@ -20312,6 +20352,8 @@ function wireFrameGeometry() {
   wireGeometry.computeBoundingSphere();
   return wireGeometry;
 }
+var DOOR_GLOW_FADE_S = 0.6;
+var DOOR_GLOW_STRENGTH = 1.8;
 function createPortalGate(destination, opts = {}) {
   const color = new THREE32.Color(opts.color ?? 5032432);
   const textColor = opts.textColor ?? "#f2f3f6";
@@ -20325,7 +20367,9 @@ function createPortalGate(destination, opts = {}) {
   const target = new THREE32.Mesh(plane, veil);
   target.name = "portal";
   target.position.y = PORTAL_HEIGHT / 2;
-  const glow = gateGlow(color);
+  const glowColor = color.clone();
+  const glow = gateGlow(glowColor);
+  const glowEase = { from: color.clone(), to: color.clone(), left: 0, s: 0 };
   const offers = createDoorOffers(opts.offers ?? [], { color, textColor });
   group.add(frame, target, glow.group, offers.group);
   let sign = null;
@@ -20397,8 +20441,26 @@ ${items}` : ""}`, textColor, 2.2);
       windows.push(through);
       return through;
     },
+    setGlow(next, o = {}) {
+      if (gone) return;
+      const to = next === null ? color : new THREE32.Color(next);
+      const s = Math.max(0, o.fade ?? DOOR_GLOW_FADE_S);
+      glowEase.from.copy(glowColor);
+      glowEase.to.copy(to);
+      glowEase.s = s;
+      glowEase.left = s;
+      if (s === 0) glowColor.copy(to);
+    },
+    get glowColor() {
+      return `#${glowColor.getHexString()}`;
+    },
     update(t, dt) {
       if (gone) return;
+      if (glowEase.left > 0) {
+        glowEase.left = Math.max(0, glowEase.left - Math.max(0, dt));
+        const k = 1 - glowEase.left / glowEase.s;
+        glowColor.copy(glowEase.from).lerp(glowEase.to, k * k * (3 - 2 * k));
+      }
       aim += (gate.aimed - aim) * Math.min(1, dt * 12);
       veil.uniforms.uTime.value = t;
       veil.uniforms.uAim.value = aim;
@@ -20734,6 +20796,8 @@ export {
   seatWords,
   archFrameGeometry,
   wireFrameGeometry,
+  DOOR_GLOW_FADE_S,
+  DOOR_GLOW_STRENGTH,
   createPortalGate,
   createHalo,
   createHome,
@@ -20816,6 +20880,7 @@ export {
   addCameraControls,
   capturePanorama,
   decodePanorama,
+  pictureAverage,
   panoramaTexture,
   PORTAL_PICTURE_FADE_S,
   PORTAL_WATER,
