@@ -4,7 +4,7 @@
   "license": "MIT",
   "source": {
     "repository": "https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-.git",
-    "commit": "a204472420a1c8d92ee0d33263a0da514ecf2954",
+    "commit": "e0af1e5b97b51c5083c8dd5c7a536292272d1fce",
     "dirty": false
   },
   "files": {
@@ -49,8 +49,8 @@
     "music/render/renderer.js": "af30b9d46c6a22f47a20ff4f0ea55c09162c2a2bb37dd6be78f3775973508478",
     "music/render/sha256.js": "252bd32ae3cd6b8d64ee23bedc2e2e45014950f552c557ea68fffbdb29bd8720",
     "music/render/store.js": "f2054e93ac09a7cc136e0d093e30370254b2ec3454f85f836aa843e5b22dc110",
-    "nswp-cli.js": "1dc3486e195112c8b60fc25b5e0bdf8e28fc616a5fba500f4131b08ac3adaafc",
-    "nswp-core.js": "934a5418ca4ca29ef72e15aca9c8accb44103d549893fc8955ab7626bc47e456",
+    "nswp-cli.js": "0e8f07cc4d147d544d0a6d81f0b26d00f5b5b4b68089ad21d226952fdd14bf85",
+    "nswp-core.js": "5dc697b10c854afcbbbab055f1fc9b6261dbaaeaff3917ec19c516cf47b3f34c",
     "sdk-types/achievements.d.ts": "8bc8881a70f1155f385b064f998fc4eec44a8a4ab9656a1cee4c26349ff2b3e8",
     "sdk-types/achieving.d.ts": "b77adcdc4abf978aee8384cc622033210e244d48bc6c1340ddc645c790c7f55b",
     "sdk-types/actions.d.ts": "183b91e973a9f750963c4f04c8c6825ee701320ad7fb88149bf3a49023ddd71c",
@@ -94,7 +94,7 @@
     "sdk-types/engine-people.d.ts": "57a5f641d6e6366adf933071cee83844d18ad4a4d6abb868db8c205a6b3157f9",
     "sdk-types/engine-presence.d.ts": "46c8b9f281ff7ae5850732bc0b7bd488d18f78dee6c79d1f97e874b2810d76a3",
     "sdk-types/engine-world.d.ts": "e19cb36e9789fee4ea9e9075322efeed6f81427396fc5f9e9d21d5a1aa8e36c2",
-    "sdk-types/engine.d.ts": "f7b356ff766ab252758be0e5e2a57e9298562274a19ccacc747779efa524e940",
+    "sdk-types/engine.d.ts": "912aeaa237ef114861d98b54be4e2b8ddac65e028d1310ae14fca63360928c9b",
     "sdk-types/environment.d.ts": "f882dde0236f6c5f6963e861fdf5826b3aecc6ed7c004c2a7f9d341a2298dc07",
     "sdk-types/figure.d.ts": "60526ae01b89c4b693aa59cb594a81e3d86f867af21ed2af4d61c4bffb9a6392",
     "sdk-types/file-hosts.d.ts": "b65e5cdf81e2c83f9babb51fea125287b3348ea0ebb3bcc18c974f720b2d9e9c",
@@ -309,7 +309,7 @@
     "types/cancelled.d.ts": "5e6246f703e03d391c3c5530cf0d63de38b26138154a5080de72ad9998ba89a7",
     "types/carry.d.ts": "b4086301608fdc5b74e93320f7d09a5ccba998390e6badeecc05340aa87b70ac",
     "types/chat.d.ts": "e4afd356148a66ecc9aeecd480cb86f43d580203cec4abf7554a9d5ef24ba3b9",
-    "types/constants.d.ts": "720dedd550b399537eeea1a3b8541226a403ca4c022009a9378a8f1ff05a8233",
+    "types/constants.d.ts": "dbfc45b9c34437f3a721c926568c553d56be18e07b67ea947081580aae1353da",
     "types/destination.d.ts": "5362cc720826df799c407821b617e08b054b0b084ae649a6729d91da8905a92f",
     "types/door-glow.d.ts": "421037553e5ab17315a9c1b84813547d68a0d366dc169a813a7cded49442d5fb",
     "types/entry-places.d.ts": "a237d18513880d60ffb87588efc9996b2795cab7508be739629983335528c9b3",
