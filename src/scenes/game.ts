@@ -36,8 +36,10 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
     halo.position.set(x, 1.64, z);
     scene.add(halo);
   }
-  // A bench is solid, and a seat: each piece hands back its footprint (and a bench its seat), and `ctx.solid` keeps
-  // visitors from walking through it.
+  // A bench is solid, and a seat: each piece hands back its footprint (and a bench its seat). `ctx.solid` keeps
+  // visitors from walking through it, and `ctx.seat` lets them sit on it: a press on the bench, or "Sit down" on the
+  // bar near it, walks them there and seats them, and everyone in the room sees them seated. Its own words, if you
+  // like: `ctx.seat(bench.seat, { says: "Sit by the crystals" })`.
   for (const bench of [addBench(builder.at([-5, 0, 2], 60), soft), addBench(builder.at([5, 0, 2], -60), soft)]) {
     ctx.solid(bench.footprint);
     ctx.seat(bench.seat);
