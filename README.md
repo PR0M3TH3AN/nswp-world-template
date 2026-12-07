@@ -644,6 +644,10 @@ device from the score (NSWP-18). Three steps:
      engineBase: "/music/kit/engine/", workBase: "/music/<work>/" }, onPart)`
      from `nswp-sdk/music` makes the parts. Until a singer's part is made, a
      stand-in voice sings it, and one voice of each section is made first.
+   - a jukebox (`Jukebox` from `nswp-sdk/music`) plays the works for
+     everyone in the room, each the next one somebody asked for; hand it
+     the room with `juke.setChannel(ctx.jukeboxChannel())`, again whenever
+     that gives a different object (null out of a room).
 
 A world that names no music serves none of it. `npm run check` stops if a
 work named isn't brought in or a file isn't the one pinned, and warns if

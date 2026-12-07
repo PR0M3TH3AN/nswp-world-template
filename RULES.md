@@ -389,6 +389,13 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   headset as they are sung (NSWP-18). It follows the visitor's own "Words
   of what is sung": where they turned it off, the words are hidden. Don't
   show the words another way where it is off.
+- **A jukebox.** For a `Jukebox` from `nswp-sdk/music` (NSWP-18, "A
+  jukebox"), `ctx.jukeboxChannel()` is the room as it needs it: the same
+  object while the visitor is in the same room, null while they are in none.
+  Ask each frame and call `juke.setChannel(channel)` only when it is a
+  different object (that listens to the room afresh). It carries only the
+  jukebox's words: the room's others stay the kit's, so never make a channel
+  of your own over the room.
 - **Music the world performs (`"music"` in `world.json`, beside `world`).**
   The works it performs, by their ids, each brought into `music/<work>/` by
   `node vendor/nswp/nswp-cli.js music add <work>` and pinned there. Where it

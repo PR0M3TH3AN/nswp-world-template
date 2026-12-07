@@ -4,7 +4,7 @@ import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@ns
 import type { Footprint, GlowWalls, GlowWallsOptions, MeshBuilder, PortalGate, Seat, V3 } from "nswp-sdk/home";
 import type { Achievements, DoorHall, FigureStyle, GrabOptions, PanelContent, PanelPlace, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
-import type { Captions, Performer } from "nswp-sdk/music";
+import type { Captions, JukeboxChannel, Performer } from "nswp-sdk/music";
 
 /** world.json */
 export interface WorldConfig {
@@ -173,6 +173,14 @@ export interface SceneContext {
    * visitor with Motion off. `dispose()` takes it away. A hall of doors stands its own with `walls: true`.
    */
   glowWalls(options: Omit<GlowWallsOptions, "motion">): GlowWalls;
+  /**
+   * The room's channel for a jukebox (NSWP-18, "A jukebox"; `roomJukeboxChannel` from `nswp-sdk/music`):
+   * `new Jukebox(...).setChannel(it)`, so everyone in the room hears one programme and may ask for what plays next.
+   * Null out of a room (the visitor is their own host). The same object for as long as it is the same room: ask it
+   * each frame, and give it to `setChannel` only when it is a different one (that listens to the room afresh). Only
+   * the jukebox's words: the room's others stay the kit's.
+   */
+  jukeboxChannel(): JukeboxChannel | null;
   /** How the visitor arrived, or null if they came by an ordinary link. */
   arrival: Arrival | null;
   /**
