@@ -369,7 +369,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
           const shown = gate.showThrough(texture, { motion: () => controls.theme.motion });
           // Its light in its own picture's colour (NSWP docs/plans/door-glow-from-its-picture.md), unless world.json's
           // `doorGlow` is "accent": this world's colour for every door, as before.
-          const average = (config as { doorGlow?: unknown }).doorGlow === "accent" ? null : pictureAverage(texture.image as CanvasImageSource);
+          const average = config.doorGlow === "accent" ? null : pictureAverage(texture.image as CanvasImageSource);
           const glow = average ? doorGlowOf(average) : null;
           if (glow) gate.setGlow(glow, { fade: controls.theme.motion ? DOOR_GLOW_FADE_S : 0 });
           windowOf.set(gate, shown);

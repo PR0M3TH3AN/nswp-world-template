@@ -57,6 +57,18 @@ export interface WorldConfig {
    */
   webassembly?: boolean;
   /**
+   * Where this world moved from: `{ "from": ["https://its-old-address.example"] }`, the new address being `world.url`'s.
+   * Serve the same `dist/` at every old address too, never sent on by the host: the first time a visitor opens an old
+   * one, it hands what it keeps for them to the new one, in their own browser, and after that only sends on (NSWP-02,
+   * "A world that moves"). Read by the build; not part of the signed announcement.
+   */
+  moved?: { from: string[] };
+  /**
+   * Each door's light: `"picture"`, its own picture's colour once the picture has come (left out, the same), or
+   * `"accent"`, this world's own colour for every door.
+   */
+  doorGlow?: "picture" | "accent";
+  /**
    * How much room the controls take. `presence` is "full" (the whole HUD),
    * "quiet" (one mark in `corner`) or "hidden". `keys` changes or switches off
    * the keys the HUD answers to: `{ "menu": "p", "hotbar": false }`.
