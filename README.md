@@ -549,6 +549,28 @@ host is sending. A visitor whose page was already open is told by the menu
 when your world has been updated, and you never need to clear anything of
 theirs.
 
+### Moving your world to a new address
+
+A browser keeps what your world stores by its address: a visitor's settings,
+a guest's saves, your own world's keys. At a new address they would start
+with none of it. To move, put the new address in `world.json`'s
+`world.url`, and the old one beside it:
+
+```json
+"moved": { "from": ["https://your-old-address.example"] }
+```
+
+Then serve the same `dist/` at both addresses: the old one must serve your
+site, not send visitors on by the host's own settings. The first time a
+visitor opens the old address, it hands what it keeps to the new one, in
+their own browser, in three quick loads of a blank page. After that it only
+sends on, with the rest of the address kept. Nothing is written over what
+the new address already keeps, and nothing is sent to any server. A
+visitor's own music and pictures are their own files, far too big to hand
+over: the new address says once that they choose them again.
+([NSWP-02](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/protocol/02-doors.md),
+"A world that moves".)
+
 ### WebAssembly: one line, off unless your world needs it
 
 A world's page runs only the scripts it shipped. If your world uses an engine
