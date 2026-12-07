@@ -294,7 +294,8 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
     one mesh. Set `builder.tone = metalTone(groundColour)` first.
     `builder.at([x, y, z], degrees)` places and turns what is added next.
   - Ready-made parts add themselves to a builder: `addWall(b, length,
-    height)`, `addBench(b, colour)`, `addTable(b, colour)`, `addLamp(b)`,
+    height)`, `addBench(b, colour, { length })` (or `ctx.bench`, below),
+    `addTable(b, colour)`, `addLamp(b)`,
     `addPlant(b, colour, seed)`, `addPlinth(b)`, `addTree(b, leafColour,
     seed, height)`, `addCrystal(b, size, seed, [x, y, z], degrees)`, and three
     sculptures centred on the builder's place: `addKnot(b, size)`,
@@ -508,15 +509,22 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   the visitor back yourself: someone walking about their real room in a headset
   can step through a virtual wall, and moving them against their will makes
   people ill.
-- **Solid things and seats.** Make every bench, table, plinth and model of
-  your own that people shouldn't walk through solid: `ctx.solid(addBench(b,
+- **Benches.** A kit bench is one line: `ctx.bench([x, 0, z], { facing,
+  length, builder })`. It is drawn into your `builder` (call it before
+  `builder.build`; without a builder it is a mesh of its own), solid, and a
+  seat for one person every 0.6 m of its `length` (1.4 m left out, which seats
+  two; 0.6 to 12 m). `says`, `onSit` and `onStand` are a seat's, below. A
+  home's `bench`, `table`, `lamp`, `plant` and `plinth` are solid by
+  themselves, and its benches are seats.
+- **Solid things and seats.** Make every table, plinth and model of
+  your own that people shouldn't walk through solid: `ctx.solid(addTable(b,
   colour).footprint)`, or `ctx.solid({ at: [x, z], w, d, facing, height })`
   for your own (metres; `facing` in degrees, 0 toward +z, 90 toward +x; `w`
   across, `d` front to back, before it is turned). The keys, a click's walk, a
   stick and a headset's step all stop at its edge, a person's width off it, and
   a thing thrown flies over it above its `height`. Your `canStand` needs no line
-  for it. Say each seat with `ctx.seat(bench.seat)`, or `{ at: [x, y, z],
-  facing, height, w }` for your own, and people can sit on it: a press on it,
+  for it. Say a seat of your own with `ctx.seat({ at: [x, y, z], facing,
+  height, w })`, and people can sit on it: a press on it,
   or "Sit down" on the bar near it, walks them there and seats them facing
   out, with the view lowered at a desk and on a phone, and everyone in the
   room sees them seated. "Stand up", or any walk, stands them. Give a seat its

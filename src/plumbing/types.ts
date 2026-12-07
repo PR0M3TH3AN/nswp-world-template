@@ -1,7 +1,7 @@
 /** What your scene is given, and what it hands back. */
 import type * as THREE from "three";
 import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@nswp/core";
-import type { Footprint, PortalGate, Seat } from "nswp-sdk/home";
+import type { Footprint, MeshBuilder, PortalGate, Seat, V3 } from "nswp-sdk/home";
 import type { Achievements, DoorHall, FigureStyle, GrabOptions, PanelContent, PanelPlace, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
 import type { Captions, Performer } from "nswp-sdk/music";
@@ -156,6 +156,14 @@ export interface SceneContext {
    * or any walk, stands them. `onSit` and `onStand` are told as they do. Returns how to take it away again.
    */
   seat(seat: Seat, options?: { says?: string; onSit?: () => void; onStand?: () => void }): () => void;
+  /**
+   * The kit's bench in one line: drawn at `at` facing `facing` (degrees, 0 toward +z, 90 toward +x; whoever sits on
+   * it looks that way), `length` metres across (1.4 left out, which seats two; kept to 0.6 to 12), solid, and a seat
+   * for one person every 0.6 m of it. `says`, `onSit` and `onStand` are `seat`'s. Give it your `builder` to draw it
+   * into your one mesh with everything else that stays still (call it before `builder.build`); without one it is a
+   * mesh of its own in this room's colours. Returns its footprint and its seat.
+   */
+  bench(at: V3, options?: { facing?: number; length?: number; builder?: MeshBuilder; says?: string; onSit?: () => void; onStand?: () => void }): { footprint: Footprint; seat: Seat };
   /** How the visitor arrived, or null if they came by an ordinary link. */
   arrival: Arrival | null;
   /**

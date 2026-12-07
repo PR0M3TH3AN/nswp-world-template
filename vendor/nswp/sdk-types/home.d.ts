@@ -17,6 +17,7 @@ import { type Layout, type PortalDestination } from "@nswp/core";
 import { type PortalWindowOptions } from "./three.js";
 import { type DoorOffers } from "./door-offers.js";
 import type { Offer } from "@nswp/core";
+import type { Footprint, Seat } from "./solids.js";
 export interface PortalGateOptions {
     /** First line of the sign above the portal. The address is always shown beneath it. */
     label?: string;
@@ -136,6 +137,13 @@ export interface Home {
     portals: PortalGate[];
     /** Placements this renderer doesn't draw (published items), shown as markers. */
     markers: number;
+    /**
+     * What stands on the floor (docs/plans/seats.md): each bench, table, lamp, plant and plinth's footprint, in the
+     * home's own frame (its group's), for a page to make solid where it puts the home.
+     */
+    solids: Footprint[];
+    /** Where one may sit, in the same frame: each bench's seat, one place for every 0.6 m of it. */
+    seats: Seat[];
     update(t: number, dt: number): void;
 }
 /** A soft round glow, to put round something that gives off light. */
@@ -151,6 +159,6 @@ export { createDoorOffers, doorOfferPlaces, OFFER_COLUMN_X, OFFER_ICONS, OFFER_T
 export { createEnvironment, GROUND, type Environment, type EnvironmentOptions } from "./environment.js";
 export { MeshBuilder, type Paint, type BoxOptions, type Frame, type V3, type P2 } from "./mesh.js";
 export { createAlloy, type Alloy, type AlloyOptions } from "./alloy.js";
-export { addArchFrame, addBench, addCrystal, addGyro, addHelix, addKnot, addLamp, addPictureFrame, addPlant, addPlinth, addSpiral, addTable, addTree, addWall, bandProfile, loopFrames, metalTone, mouldingPaint, mouldingProfile } from "./models.js";
+export { addArchFrame, addBench, addCrystal, BENCH_LENGTH, BENCH_LONGEST, BENCH_SHORTEST, addGyro, addHelix, addKnot, addLamp, addPictureFrame, addPlant, addPlinth, addSpiral, addTable, addTree, addWall, bandProfile, loopFrames, metalTone, mouldingPaint, mouldingProfile } from "./models.js";
 export { BODY_RADIUS, cleanFootprint, cleanSeat, createSeats, createSolids, FOOTPRINT_MOST, inFrame, onFootprint, SEAT_PLACE, seatPlaces, type Footprint, type Seat, type Seats, type Solids } from "./solids.js";
 export { facingStep, freePlace, frontOf, placesOf, routeTo, SEAT_FRONT_M, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, taken, type SeatPlace } from "./seating.js";

@@ -17,7 +17,7 @@
 import * as THREE from "three";
 import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
-import { createPortalGate, createSeats, createSolids, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace } from "nswp-sdk/home";
+import { addBench, createAlloy, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace } from "nswp-sdk/home";
 import { hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
@@ -35,8 +35,8 @@ interface TestHooks {
   seats?: () => readonly Seat[];
   /** Where the visitor sits, whether they are being walked to a seat, and how far the seated view is down. */
   seating?: () => { place: { seat: number; place: number } | null; going: boolean; drop: number };
-  /** A trial's: a bench at (x, z) facing `facing`, solid and sat on, with its own words if given. Its seat's index. */
-  addSeat?: (x: number, z: number, facing: number, says?: string) => number;
+  /** A trial's: a kit bench at (x, z) facing `facing`, `length` long (`ctx.bench`), with its own words if given. Its seat's index. */
+  addSeat?: (x: number, z: number, facing: number, says?: string, length?: number) => number;
   /** Where what the visitor holds shows on the page, in pixels (the kit's `Presence.heldOnView`). */
   heldOnView?: () => { x: number; y: number; w: number; h: number } | null;
   /** A trial's: the world's own `update` throws every frame from now on (true), or is its own again (false). */
@@ -472,10 +472,28 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       seatsHad.delete(kept);
     };
   };
+  // A kit bench in one line (NSWP docs/plans/seats.md, part 4): drawn into the world's own builder when it gives one,
+  // else a mesh of its own in the room's colours, whose surface is kept in time here.
+  const benchAlloys: Alloy[] = [];
+  const bench: SceneContext["bench"] = (at, o = {}) => {
+    const b = o.builder ?? new MeshBuilder();
+    if (!o.builder) b.tone = metalTone(layout.room.color);
+    const soft = b.tone.clone().lerp(new THREE.Color(layout.room.accent), 0.03);
+    const made = addBench(b.at(at, o.facing ?? 0), soft, o.length !== undefined ? { length: o.length } : {});
+    if (!o.builder) {
+      const alloy = createAlloy(layout.room.accent, { ground: layout.room.color, gloss: 0.55 });
+      benchAlloys.push(alloy);
+      scene.add(b.build(alloy));
+    }
+    solids.add(made.footprint);
+    addSeat(made.seat, { ...(o.says !== undefined ? { says: o.says } : {}), ...(o.onSit ? { onSit: o.onSit } : {}), ...(o.onStand ? { onStand: o.onStand } : {}) });
+    return made;
+  };
   const ctx: SceneContext = {
     offerItem: (thing, item) => offerItem(thing, item),
     solid: (footprint) => solids.add(footprint),
     seat: (seat, options) => addSeat(seat, options),
+    bench,
     grabbable(object, options) {
       if (input) input.grabbable(object, options);
       else toHold.push([object, options]);
@@ -1354,9 +1372,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       { id: "seat-stand", icon: "stand", label: "Stand up", short: "Stand", hotbar: true, lead: true, hidden: () => !sitting.place, act: () => sitting.standUp() },
     );
   seatRows();
-  hooks.addSeat = (x, z, facing, says) => {
-    ctx.solid({ at: [x, z], w: 1.4, d: 0.48, facing, height: 0.9 });
-    ctx.seat({ at: [x, 0.485, z], facing, height: 0.485, w: 1.4 }, says ? { says } : {});
+  hooks.addSeat = (x, z, facing, says, length) => {
+    ctx.bench([x, 0, z], { facing, ...(says ? { says } : {}), ...(length !== undefined ? { length } : {}) });
     return seats.list.length - 1;
   };
   hooks.seating = () => ({ place: sitting.place && { seat: sitting.place.seat, place: sitting.place.place }, going: !!sitting.going, drop: Math.round(seatDrop * 1000) / 1000 });
@@ -1649,6 +1666,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     const t = (performance.now() - startedAt) / 1000;
     const dt = Math.min(t - last, 0.1);
     last = t;
+    for (const alloy of benchAlloys) alloy.tick(t);
     guard("how they play", () => controls.setMoving(playingAs()));
     guard("walking", () => {
       // Steps are made from how far the visitor was moved, not from how their head sways, and not while they are in the air.

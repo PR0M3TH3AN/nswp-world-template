@@ -595,12 +595,24 @@ function addPlinth(b) {
   b.box([0.66, 0.1, 0.66], [0, 0.95, 0], { bevel: 0.03, shade: 1.2 });
   return { footprint: footprintOf(b, 0, 0, 0.7, 0.7, 1) };
 }
-function addBench(b, soft) {
-  b.box([1.4, 0.07, 0.46], [0, 0.45, 0], { bevel: 0.02, color: soft });
-  b.line([-0.66, 0.412, 0.2], [0.66, 0.412, 0.2], 0.018, [0, -1, 0], { glow: 0.9 });
-  for (let i = 0; i < 6; i++) b.box([0.17, 0.3, 0.03], [-0.575 + i * 0.23, 0.69, -0.2], { bevel: 8e-3, color: soft });
-  b.box([1.4, 0.05, 0.06], [0, 0.88, -0.2], { bevel: 0.015, shade: 1.2 });
-  for (const x of [-0.64, 0.64]) {
+var BENCH_LENGTH = 1.4;
+var BENCH_SHORTEST = 0.6;
+var BENCH_LONGEST = 12;
+var BENCH_SPAN = 1.6;
+function addBench(b, soft, options = {}) {
+  const r = (n) => Math.round(n * 1e3) / 1e3;
+  const asked = options.length;
+  const L = r(typeof asked === "number" && Number.isFinite(asked) ? Math.min(BENCH_LONGEST, Math.max(BENCH_SHORTEST, asked)) : BENCH_LENGTH);
+  b.box([L, 0.07, 0.46], [0, 0.45, 0], { bevel: 0.02, color: soft });
+  const glow = r(L / 2 - 0.04);
+  b.line([-glow, 0.412, 0.2], [glow, 0.412, 0.2], 0.018, [0, -1, 0], { glow: 0.9 });
+  const slats = Math.max(2, Math.floor((L - 0.19) / 0.23 + 1e-9) + 1);
+  for (let i = 0; i < slats; i++) b.box([0.17, 0.3, 0.03], [r((i - (slats - 1) / 2) * 0.23), 0.69, -0.2], { bevel: 8e-3, color: soft });
+  b.box([L, 0.05, 0.06], [0, 0.88, -0.2], { bevel: 0.015, shade: 1.2 });
+  const end = r(L / 2 - 0.06);
+  const pairs = Math.max(2, Math.ceil(2 * end / BENCH_SPAN - 1e-9) + 1);
+  for (let i = 0; i < pairs; i++) {
+    const x = r(-end + 2 * end * i / (pairs - 1));
     b.box([0.05, 0.86, 0.05], [x, 0.45, -0.2], { bevel: 0.012 });
     b.box([0.05, 0.42, 0.05], [x, 0.21, 0.18], { bevel: 0.012 });
     b.box([0.06, 0.04, 0.46], [x, 0.02, 0], { bevel: 0.01, shade: 1.2 });
@@ -608,8 +620,7 @@ function addBench(b, soft) {
   }
   const [sx, sy, sz] = b.placedAt([0, 0.485, 0.03]);
   const k = b.placedScale();
-  const r = (n) => Math.round(n * 1e3) / 1e3;
-  return { footprint: footprintOf(b, 0, -0.01, 1.4, 0.48, 0.9), seat: { at: [r(sx), r(sy), r(sz)], facing: b.placedFacing(), height: r(0.485 * k), w: r(1.4 * k) } };
+  return { footprint: footprintOf(b, 0, -0.01, L, 0.48, 0.9), seat: { at: [r(sx), r(sy), r(sz)], facing: b.placedFacing(), height: r(0.485 * k), w: r(L * k) } };
 }
 function addTable(b, soft) {
   b.box([1.2, 0.05, 0.7], [0, 0.725, 0], { bevel: 0.018, color: soft });
@@ -20121,7 +20132,7 @@ function onFootprint(f, x, z, pad = 0) {
   return Math.abs(p.x) <= f.w / 2 + pad && Math.abs(p.z) <= f.d / 2 + pad;
 }
 function seatPlaces(s) {
-  const n = s.places ?? Math.max(1, Math.floor((s.w ?? 0) / SEAT_PLACE));
+  const n = s.places ?? Math.max(1, Math.floor((s.w ?? 0) / SEAT_PLACE + 1e-9));
   const a = s.facing * Math.PI / 180;
   const w = s.w ?? 0;
   return Array.from({ length: n }, (_, i) => {
@@ -20575,7 +20586,7 @@ function buildRoom(layout, b) {
   addWall(b.at([-W3 / 2 - 0.1, 0, mid], 90), D, H3);
   addWall(b.at([W3 / 2 + 0.1, 0, mid], -90), D, H3);
 }
-function buildItem(p, layout, b, soft, opts, portals, index) {
+function buildItem(p, layout, b, soft, opts, portals, index, made2) {
   const accent = new THREE32.Color(layout.room.accent);
   const textColor = opts.textColor ?? "#f2f3f6";
   const g = new THREE32.Group();
@@ -20611,10 +20622,10 @@ function buildItem(p, layout, b, soft, opts, portals, index) {
       return g;
     }
     case "plant":
-      addPlant(b, soft, index + 1);
+      made2.solids.push(addPlant(b, soft, index + 1).footprint);
       return null;
     case "lamp": {
-      addLamp(b);
+      made2.solids.push(addLamp(b).footprint);
       const halo = createHalo(accent, 1.5);
       halo.position.y = 1.64;
       const pool = createHalo(accent, 1);
@@ -20624,14 +20635,17 @@ function buildItem(p, layout, b, soft, opts, portals, index) {
       g.add(halo, disc);
       return g;
     }
-    case "bench":
-      addBench(b, soft);
+    case "bench": {
+      const bench = addBench(b, soft);
+      made2.solids.push(bench.footprint);
+      made2.seats.push(bench.seat);
       return null;
+    }
     case "table":
-      addTable(b, soft);
+      made2.solids.push(addTable(b, soft).footprint);
       return null;
     case "plinth":
-      addPlinth(b);
+      made2.solids.push(addPlinth(b).footprint);
       return null;
     default:
       return null;
@@ -20662,8 +20676,9 @@ function createHome(layout, opts = {}) {
   }
   const portals = [];
   let markers = 0;
+  const made2 = { solids: [], seats: [] };
   layout.items.forEach((p, i) => {
-    const object = buildItem(p, layout, b, soft, opts, portals, i);
+    const object = buildItem(p, layout, b, soft, opts, portals, i, made2);
     if (p.source === "published") markers++;
     if (!object) return;
     object.position.set(...p.position);
@@ -20679,6 +20694,8 @@ function createHome(layout, opts = {}) {
     group,
     portals,
     markers,
+    solids: made2.solids,
+    seats: made2.seats,
     update(t, dt) {
       environment?.update(t);
       alloy?.tick(t);
@@ -20772,6 +20789,9 @@ export {
   addArchFrame,
   addWall,
   addPlinth,
+  BENCH_LENGTH,
+  BENCH_SHORTEST,
+  BENCH_LONGEST,
   addBench,
   addTable,
   addLamp,

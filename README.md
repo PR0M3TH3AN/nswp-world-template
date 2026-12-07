@@ -71,7 +71,7 @@ towards you]`), and optionally a `rotation` in degrees.
 | `portal` | An https address, or a world's Nostr coordinate (`37300:<key>:<name>`). An optional second value is the sign's text |
 | `note` | The text to show |
 | `frame` | The file name of a picture you put in the `pictures/` folder, such as `"tidewater.jpg"`. JPEG, PNG or WebP, 1 MB at most |
-| `plant`, `lamp`, `bench`, `table`, `plinth` | Nothing |
+| `plant`, `lamp`, `bench`, `table`, `plinth` | Nothing. Each is solid, and a bench seats two |
 
 `access` is the rule this home states for the rooms held in it, for any
 renderer that reads it: `open` (anyone), `invite`, `list`, `follows` (people you
@@ -287,10 +287,13 @@ export async function buildScene(ctx) {
 Visitors move with W, A, S, D (the left and right arrows turn them), or by pointing at the floor and clicking,
 tapping, or pulling the trigger to step there. A scene says where they may not
 stand by returning `canStand(x, z)`, and makes a bench or a model of its own
-solid with `ctx.solid(footprint)`. A seat said with `ctx.seat(bench.seat)` can
+solid with `ctx.solid(footprint)`. A seat said with `ctx.seat(seat)` can
 be sat on: a press on it, or "Sit down" on the bar near it, walks them there
-and seats them, and "Stand up" or any walk stands them again. The example
-game's benches are seats.
+and seats them, and "Stand up" or any walk stands them again. A kit bench is
+one line, `ctx.bench([x, 0, z], { facing, length, builder })`: drawn, solid,
+and a seat for one person every 0.6 m. The example game's benches are made
+that way, and a home's benches, tables, lamps, plants and plinths are solid
+by themselves.
 A click while they are walking adds to the path from where the last click
 ended, so a path is clicked out as it is walked, and the view turns to face
 the way they are going. Two clicks close together are a run straight there.

@@ -7,7 +7,7 @@
  * To try it, change the one line in src/scene.ts.
  */
 import * as THREE from "three";
-import { addBench, addCrystal, addGyro, addLamp, createAlloy, createEnvironment, createHalo, MeshBuilder, metalTone } from "nswp-sdk/home";
+import { addCrystal, addGyro, addLamp, createAlloy, createEnvironment, createHalo, MeshBuilder, metalTone } from "nswp-sdk/home";
 import { textSprite } from "nswp-sdk/three";
 import type { SceneContext, SceneHandle } from "../plumbing/types.js";
 
@@ -29,21 +29,19 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   // `.lathe` and `.line` make shapes of your own (RULES.md lists them).
   const builder = new MeshBuilder();
   builder.tone = metalTone(0x04070b);
-  const soft = builder.tone.clone().lerp(accent, 0.03);
   for (const [x, z] of [[-3, -1], [3, -1], [-3, -8], [3, -8]] as const) {
     addLamp(builder.at([x, 0, z]));
     const halo = createHalo(accent, 1.5);
     halo.position.set(x, 1.64, z);
     scene.add(halo);
   }
-  // A bench is solid, and a seat: each piece hands back its footprint (and a bench its seat). `ctx.solid` keeps
-  // visitors from walking through it, and `ctx.seat` lets them sit on it: a press on the bench, or "Sit down" on the
-  // bar near it, walks them there and seats them, and everyone in the room sees them seated. Its own words, if you
-  // like: `ctx.seat(bench.seat, { says: "Sit by the crystals" })`.
-  for (const bench of [addBench(builder.at([-5, 0, 2], 60), soft), addBench(builder.at([5, 0, 2], -60), soft)]) {
-    ctx.solid(bench.footprint);
-    ctx.seat(bench.seat);
-  }
+  // A bench in one line: drawn into this builder, solid (nobody walks through it) and a seat, one place for every
+  // 0.6 m of it. A press on the bench, or "Sit down" on the bar near it, walks the visitor there and seats them, and
+  // everyone in the room sees them seated. `length` makes it longer (1.8 m seats three); its own words, if you like:
+  // `ctx.bench(at, { facing, builder, says: "Sit by the crystals" })`. Other pieces hand back their footprint for
+  // `ctx.solid` (`ctx.solid(addLamp(builder.at(...)).footprint)`), and a seat of your own is `ctx.seat`.
+  ctx.bench([-5, 0, 2], { facing: 60, builder });
+  ctx.bench([5, 0, 2], { facing: -60, builder });
   addCrystal(builder, 1.1, 4, [-8, 0, -12], 30);
   addCrystal(builder, 0.8, 7, [9, 0, -6], 200);
   addCrystal(builder, 0.6, 2, [1, 0, -15], 90);

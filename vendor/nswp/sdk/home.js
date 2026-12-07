@@ -1,4 +1,7 @@
 import {
+  BENCH_LENGTH,
+  BENCH_LONGEST,
+  BENCH_SHORTEST,
   BODY_RADIUS,
   DOOR_GLOW_FADE_S,
   DOOR_GLOW_STRENGTH,
@@ -57,7 +60,7 @@ import {
   seatWords,
   taken,
   wireFrameGeometry
-} from "./shared-KFUKIT5L.js";
+} from "./shared-4VQVDX5G.js";
 import "./shared-YHL5EFFE.js";
 import {
   OFFER_ICONS
@@ -73,6 +76,9 @@ import "./shared-UBZ34GUM.js";
 import "./shared-XIJXA3R2.js";
 import "./shared-QLSLERQ3.js";
 export {
+  BENCH_LENGTH,
+  BENCH_LONGEST,
+  BENCH_SHORTEST,
   BODY_RADIUS,
   DOOR_GLOW_FADE_S,
   DOOR_GLOW_STRENGTH,
