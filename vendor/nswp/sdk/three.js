@@ -126,6 +126,7 @@ import {
   paintHealth,
   panoramaTexture,
   partOnView,
+  pictureAverage,
   portalPictureShown,
   readPad,
   readProfile,
@@ -162,8 +163,8 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-TDFL3FYC.js";
-import "./shared-LYS2LTQ7.js";
+} from "./shared-HKRZRG7V.js";
+import "./shared-3XY54HKN.js";
 import {
   addDoorControls,
   vouchedWords
@@ -178,7 +179,7 @@ import {
   relayBackup,
   relaysWell,
   sendWell
-} from "./shared-FWDTZDOX.js";
+} from "./shared-BLLATBJB.js";
 import {
   CUES,
   addSoundControls,
@@ -480,6 +481,7 @@ export {
   paintHealth,
   panoramaTexture,
   partOnView,
+  pictureAverage,
   portalPictureShown,
   prefersFullscreen,
   publishBacked,

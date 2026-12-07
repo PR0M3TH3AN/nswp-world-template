@@ -1,7 +1,7 @@
 import {
   askOwn,
   askWell
-} from "./shared-FWDTZDOX.js";
+} from "./shared-BLLATBJB.js";
 import {
   resumeFullscreen
 } from "./shared-7OVE4TOR.js";
