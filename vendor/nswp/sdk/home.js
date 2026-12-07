@@ -6,6 +6,13 @@ import {
   DOOR_GLOW_FADE_S,
   DOOR_GLOW_STRENGTH,
   FOOTPRINT_MOST,
+  GLOW_MOTES_MOST,
+  GLOW_RUN_SHORTEST,
+  GLOW_WALL_COLOR,
+  GLOW_WALL_DENSITY,
+  GLOW_WALL_FADE,
+  GLOW_WALL_HEIGHT,
+  GLOW_WALL_LANE,
   GROUND,
   MeshBuilder,
   OFFER_COLUMN_X,
@@ -38,6 +45,7 @@ import {
   createAlloy,
   createDoorOffers,
   createEnvironment,
+  createGlowWalls,
   createHalo,
   createHome,
   createPortalGate,
@@ -60,7 +68,7 @@ import {
   seatWords,
   taken,
   wireFrameGeometry
-} from "./shared-4VQVDX5G.js";
+} from "./shared-YGQKGDW6.js";
 import "./shared-YHL5EFFE.js";
 import {
   OFFER_ICONS
@@ -83,6 +91,13 @@ export {
   DOOR_GLOW_FADE_S,
   DOOR_GLOW_STRENGTH,
   FOOTPRINT_MOST,
+  GLOW_MOTES_MOST,
+  GLOW_RUN_SHORTEST,
+  GLOW_WALL_COLOR,
+  GLOW_WALL_DENSITY,
+  GLOW_WALL_FADE,
+  GLOW_WALL_HEIGHT,
+  GLOW_WALL_LANE,
   GROUND,
   MeshBuilder,
   OFFER_COLUMN_X,
@@ -116,6 +131,7 @@ export {
   createAlloy,
   createDoorOffers,
   createEnvironment,
+  createGlowWalls,
   createHalo,
   createHome,
   createPortalGate,

@@ -17,6 +17,8 @@ import {
   HALL_PICTURES_MOST,
   HALL_PICTURE_SIZE,
   HALL_SECTION,
+  HALL_WALLS_PAST_END,
+  HALL_WALL_X,
   HALL_WORDS,
   HELD_HOLD,
   HELD_HOLD_TOUCH,
@@ -163,7 +165,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-4VQVDX5G.js";
+} from "./shared-YGQKGDW6.js";
 import "./shared-YHL5EFFE.js";
 import {
   addDoorControls,
@@ -310,6 +312,8 @@ export {
   HALL_PICTURES_MOST,
   HALL_PICTURE_SIZE,
   HALL_SECTION,
+  HALL_WALLS_PAST_END,
+  HALL_WALL_X,
   HALL_WORDS,
   HELD_CLOSED,
   HELD_HOLD,

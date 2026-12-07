@@ -232,7 +232,9 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   //   Every doorway is water from its first frame, with its world's soft picture under it (a door's `soft`), the full
   //   one sharpening as the visitor nears (`sharpen: "near"`, or "never"). `arriving: true`: a page's doors appear
   //   nearest first and settle, the end arch travelling back; `hall.again()` starts over; `endWords(doors)` says
-  //   your words over the end of an empty hall ("Search above"), or null for none.
+  //   your words over the end of an empty hall ("Search above"), or null for none. `walls: true` (or { color,
+  //   height, density, motes }) stands glowing walls behind its doors, following its end arch.
+  // ctx.glowWalls({ segments, runs, color, height, density, motes }): glowing walls where the place ends, light only.
   return {
     update(t, dt) { /* every frame; t and dt are in seconds */ },
     canStand(x, z) { return true; }, // false inside walls and past edges
@@ -516,6 +518,16 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   two; 0.6 to 12 m). `says`, `onSit` and `onStand` are a seat's, below. A
   home's `bench`, `table`, `lamp`, `plant` and `plinth` are solid by
   themselves, and its benches are seats.
+- **Glowing walls.** Where the place ends, `ctx.glowWalls({ segments:
+  [{ from: [x, z], to: [x, z] }], color, height, density, motes })` stands a
+  wall of light rising from the floor and fading to nothing, with traces
+  running along it (`runs` for a corridor's two sides). It is light only:
+  nothing points at it, presses it or stands on it, so make the edge solid
+  yourself (`ctx.solid`, or `canStand`) if people mustn't cross it. Seen at an
+  angle it tints what is beyond and never covers it. The plumbing keeps it in
+  time, and it stands still for a visitor with Motion off. Never stand one in
+  front of a door, a panel or a person. A hall of doors stands its own with
+  `walls: true`.
 - **Solid things and seats.** Make every table, plinth and model of
   your own that people shouldn't walk through solid: `ctx.solid(addTable(b,
   colour).footprint)`, or `ctx.solid({ at: [x, z], w, d, facing, height })`

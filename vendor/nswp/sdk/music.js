@@ -553,6 +553,16 @@ function captionStrength(distance, near = 10, far = 24) {
   const x = 1 - (distance - near) / (far - near);
   return x * x * (3 - 2 * x);
 }
+var CAPTION_FULL_DB = -12;
+var CAPTION_GONE_DB = -36;
+function captionStrengthOfLevel(level) {
+  if (!(level > 0)) return 0;
+  const db = 20 * Math.log10(level);
+  if (db >= CAPTION_FULL_DB) return 1;
+  if (db <= CAPTION_GONE_DB) return 0;
+  const x = (db - CAPTION_GONE_DB) / (CAPTION_FULL_DB - CAPTION_GONE_DB);
+  return x * x * (3 - 2 * x);
+}
 var CAPTION_BOX = {
   position: "fixed",
   left: "50%",
@@ -602,11 +612,14 @@ var Captions = class {
   unfollow = null;
   /**
    * Each frame: the performance's time (null when it is not playing) and how far the visitor is from the singers. In a
-   * headset, `xr`: where their head is and which way it faces, and the scene to draw the line in.
+   * headset, `xr`: where their head is and which way it faces, and the scene to draw the line in. `level`: how loud the
+   * singers are where the visitor is (a gain, 1 near them), as a choir says it; given, the words follow it
+   * (`captionStrengthOfLevel`), and `near` and `far`, where a world set them, only ever show the words further.
    */
-  update(t, distance, xr) {
+  update(t, distance, xr, level) {
     const now = t === null || this.off ? null : captionAt(this.lines, t);
-    const want = now ? captionStrength(distance, this.o.near, this.o.far) : 0;
+    const byDistance = level === void 0 || this.o.near !== void 0 || this.o.far !== void 0 ? captionStrength(distance, this.o.near, this.o.far) : 0;
+    const want = now ? Math.max(byDistance, level === void 0 ? 0 : captionStrengthOfLevel(level)) : 0;
     this.want = want;
     this.toldAt = performance.now();
     this.xr = xr ?? null;
@@ -939,6 +952,24 @@ var Choir = class {
     }
     return true;
   }
+  /** How loud the loudest of its performers is at `from` (a gain, 1 near them), by the room's fall-off for its voices. */
+  heardLevel(from) {
+    let most = 0;
+    const at = new THREE4.Vector3();
+    for (const s of this.performers) {
+      if (s.waits) continue;
+      most = Math.max(most, levelAt(this.carry, s.figure.group.getWorldPosition(at).distanceTo(from)));
+    }
+    return most;
+  }
+  /**
+   * How far a performer stands from `from` (a point in the world), in metres: for `makeSingerParts`' `distance`, so the
+   * nearest singers' parts are fetched first. Infinity for one this choir hasn't.
+   */
+  distanceTo(performer, from) {
+    const s = this.performers.find((x) => x.performer.id === performer);
+    return s ? s.figure.group.getWorldPosition(new THREE4.Vector3()).distanceTo(from) : Number.POSITIVE_INFINITY;
+  }
   /** Its level, 0 to 1, for a world playing it on its own output. On the kit's `ctx.audio.music` leave it at 1. */
   setLevel(v2) {
     this.level = Math.max(0, Math.min(1, v2));
@@ -1005,7 +1036,7 @@ var Choir = class {
     let root = this.group;
     while (root.parent) root = root.parent;
     const xr = head?.immersive && root !== this.group ? { at: head.at, forward: head.forward, root } : null;
-    if (this.captions) this.captions.update(this.heardFrom ? t : null, this.heardFrom ? this.heardFrom.distanceTo(this.group.getWorldPosition(new THREE4.Vector3())) : Infinity, xr);
+    if (this.captions) this.captions.update(this.heardFrom ? t : null, this.heardFrom ? this.heardFrom.distanceTo(this.group.getWorldPosition(new THREE4.Vector3())) : Infinity, xr, this.heardFrom ? this.heardLevel(this.heardFrom) : 0);
     if (head && this.audio) {
       const l = this.audio.ctx.listener;
       l.positionX.value = head.at.x;
@@ -1221,6 +1252,10 @@ async function compress(samples, rate) {
 }
 async function expand(k) {
   if (k.codec === "pcm16") return { samples: fromPcm16(new Int16Array(k.data)), rate: k.rate };
+  if (k.codec === "webm") {
+    const b = await new OfflineAudioContext(1, 1, k.rate).decodeAudioData(k.data.slice(0));
+    return { samples: b.getChannelData(0), rate: b.sampleRate };
+  }
   const out = new Float32Array(k.frames);
   let at = 0;
   const dec = new AudioDecoder({
@@ -1289,11 +1324,98 @@ async function forgetAll() {
   }
 }
 
+// packages/sdk/src/music-served.ts
+import { nextPart, parseMadeParts } from "@nswp/core";
+var SERVED_AT_ONCE = 3;
+var hex = (b) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+async function decode(bytes) {
+  const Offline = globalThis.OfflineAudioContext ?? globalThis.webkitOfflineAudioContext;
+  if (!Offline) throw new Error("no Web Audio here");
+  const ctx = new Offline(1, 1, 48e3);
+  const b = await new Promise((ok, no) => {
+    const p = ctx.decodeAudioData(bytes.slice(0), ok, no);
+    if (p && typeof p.then === "function") p.then(ok, no);
+  });
+  return b.getChannelData(0);
+}
+async function fetchServedParts(workBase, onPart, o = {}) {
+  const r = { listed: false, total: 0, got: /* @__PURE__ */ new Set(), fromKept: 0, fetchedBytes: 0, keptBytes: 0, keptHere: true, failed: [] };
+  const get = o.fetch ?? fetch;
+  const base = new URL(workBase, globalThis.location?.href ?? "http://localhost/");
+  let parts;
+  try {
+    const res = await get(new URL("parts.json", base).href, { cache: "no-cache" });
+    if (!res.ok) return r;
+    const read = parseMadeParts(await res.json());
+    if (!read.ok) return r;
+    parts = read.value.parts;
+  } catch {
+    return r;
+  }
+  r.listed = true;
+  r.total = parts.length;
+  const tell = () => o.onEach?.({ ...r, got: new Set(r.got), failed: [...r.failed] });
+  const left = [];
+  for (const p of parts) {
+    const kept = await recall(`served:${p.sha256}`);
+    if (kept && kept.codec === "webm") {
+      try {
+        onPart(p.singer, await decode(kept.data), 48e3);
+        r.got.add(p.singer);
+        r.fromKept++;
+        r.keptBytes += kept.data.byteLength;
+        tell();
+        continue;
+      } catch {
+      }
+    }
+    left.push(p);
+  }
+  const begun = parts.filter((p) => r.got.has(p.singer));
+  const one = async () => {
+    for (; ; ) {
+      const p = nextPart(left, begun, o.distance);
+      if (!p) return;
+      left.splice(left.indexOf(p), 1);
+      begun.push(p);
+      try {
+        const res = await get(new URL(p.file, base).href);
+        if (!res.ok) throw new Error(`the world answered ${res.status}`);
+        const bytes = await res.arrayBuffer();
+        if (bytes.byteLength !== p.bytes || hex(await crypto.subtle.digest("SHA-256", bytes)) !== p.sha256) throw new Error("not the file its pin names");
+        const samples = await decode(bytes);
+        onPart(p.singer, samples, 48e3);
+        r.got.add(p.singer);
+        r.fetchedBytes += bytes.byteLength;
+        const ok = await keep(`served:${p.sha256}`, { codec: "webm", rate: 48e3, frames: samples.length, data: bytes });
+        r.keptHere &&= ok;
+        if (ok) r.keptBytes += bytes.byteLength;
+      } catch (e) {
+        r.failed.push({ singer: p.singer, why: e instanceof Error ? e.message : String(e) });
+      }
+      tell();
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, o.atOnce ?? SERVED_AT_ONCE) }, one));
+  return r;
+}
+
 // packages/sdk/src/music-make-parts.ts
 var WORKERS_DEFAULT = 2;
 var WORKERS_MOST = 4;
 async function makeSingerParts(from, onPart, onProgress = () => {
 }) {
+  const state = { made: 0, total: 0, fromKept: 0, fromWorld: 0, keptBytes: 0, codec: null, keptHere: true };
+  const tell = () => onProgress({ ...state });
+  const served = from.served === false ? null : await fetchServedParts(from.workBase, onPart, {
+    ...from.distance ? { distance: from.distance } : {},
+    onEach: (r2) => {
+      Object.assign(state, { made: r2.got.size, total: Math.max(state.total, r2.total), fromWorld: r2.got.size, keptBytes: r2.keptBytes, codec: r2.got.size ? "webm" : state.codec, keptHere: r2.keptHere });
+      tell();
+    }
+  });
+  const got = served?.got ?? /* @__PURE__ */ new Set();
+  if (served?.listed && !served.failed.length && got.size === served.total) return;
   const base = from.library.replace(/[^/]*$/, "");
   const [lib, core, pool, store] = await Promise.all([
     import(
@@ -1316,14 +1438,14 @@ async function makeSingerParts(from, onPart, onProgress = () => {
   const r = await lib.Renderer.open({ workBase: from.workBase, engineBase: from.engineBase, store: await store.StemStore.open({ memory: true }) });
   const ids = r.choirParts.map((p) => p.id);
   const ctx = r._ctx(void 0, ids);
-  const singers = sectionsFirst(r.choirParts).map(({ part, singer }) => ({ s: singer, voice: part.voice }));
+  const all = sectionsFirst(r.choirParts).map(({ part, singer }) => ({ s: singer, voice: part.voice }));
+  const singers = all.filter((x) => !got.has(x.s.id));
   const threads = globalThis.navigator?.hardwareConcurrency ?? 2;
   const budget = () => {
     const asked = typeof from.workers === "function" ? from.workers() : from.workers ?? WORKERS_DEFAULT;
     return Math.max(0, Math.min(WORKERS_MOST, threads - 1, Math.floor(asked)));
   };
-  const state = { made: 0, total: singers.length, fromKept: 0, keptBytes: 0, codec: null, keptHere: true };
-  const tell = () => onProgress({ ...state });
+  state.total = all.length;
   const todo = [];
   for (const one of singers) {
     const kept = await recall(ctx.K.singer[one.s.id]);
@@ -1666,6 +1788,8 @@ export {
   AT_HEARD_TO,
   BREATH_S,
   CAPTION_BOX,
+  CAPTION_FULL_DB,
+  CAPTION_GONE_DB,
   CHAT_LENGTH,
   CHAT_MOST,
   CHAT_TURN,
@@ -1690,6 +1814,7 @@ export {
   PCM_RATE,
   ProgrammeRunner,
   SATB_LAYOUT,
+  SERVED_AT_ONCE,
   SINGING_WAYS,
   SWAY_MOST,
   StandInVoice,
@@ -1702,6 +1827,7 @@ export {
   captionAt,
   captionLines,
   captionStrength,
+  captionStrengthOfLevel,
   captionedPerformer,
   chatting,
   compress,
@@ -1709,6 +1835,7 @@ export {
   expand,
   expressionAt,
   favouriteSinging,
+  fetchServedParts,
   forgetAll,
   fromPcm16,
   gesture,

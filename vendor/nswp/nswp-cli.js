@@ -891,7 +891,7 @@ var require_cjs = __commonJS({
 });
 
 // packages/cli/src/index.ts
-import { chmodSync, copyFileSync, existsSync as existsSync3, mkdirSync as mkdirSync2, readFileSync as readFileSync3, writeFileSync as writeFileSync2 } from "node:fs";
+import { chmodSync, copyFileSync, existsSync as existsSync4, mkdirSync as mkdirSync3, readFileSync as readFileSync4, writeFileSync as writeFileSync3 } from "node:fs";
 
 // node_modules/@noble/hashes/_u64.js
 var fromNumH = (n) => n / 2 ** 32 | 0;
@@ -2679,8 +2679,8 @@ function weierstrass(params, extraOpts = {}) {
     multiply(scalar) {
       if (!Fn.isValidNot0(scalar))
         throw new RangeError("invalid scalar: out of range");
-      const { p, f } = wnaf.mulSecret(this, scalar, cofactor, normalize);
-      return normalize([p, f])[0];
+      const { p, f } = wnaf.mulSecret(this, scalar, cofactor, normalize2);
+      return normalize2([p, f])[0];
     }
     /**
      * Non-constant-time multiplication. Uses width-4 wNAF with GLV endomorphism splitting
@@ -2698,7 +2698,7 @@ function weierstrass(params, extraOpts = {}) {
       if (sc === _1n4)
         return p;
       if (wnaf.hasWindowSize(this))
-        return wnaf.mulUnsafe(p, sc, normalize);
+        return wnaf.mulUnsafe(p, sc, normalize2);
       const points = [];
       const scalars = [];
       pushWnafPair(points, scalars, p, sc);
@@ -2779,7 +2779,7 @@ function weierstrass(params, extraOpts = {}) {
       return `<Point ${this.is0() ? "ZERO" : this.toHex()}>`;
     }
   }
-  const normalize = (points) => normalizeZ(Point, points);
+  const normalize2 = (points) => normalizeZ(Point, points);
   const wnaf = new ScalarMultiplier(Point, randomBytes3);
   if (wnaf.bits >= 6)
     Point.BASE.precompute(6);
@@ -3550,17 +3550,17 @@ function decodeNaddr(s) {
   return relays.length ? { kind, pubkey, identifier, relays } : { kind, pubkey, identifier };
 }
 function decodeNpub(s) {
-  const text = s.trim();
+  const text2 = s.trim();
   const real = (hex) => {
     if (!isPublicKey(hex))
       throw new NswpError("npub_invalid", "not a public key: no key has that value");
     return hex;
   };
-  if (/^[0-9a-f]{64}$/i.test(text))
-    return real(text.toLowerCase());
+  if (/^[0-9a-f]{64}$/i.test(text2))
+    return real(text2.toLowerCase());
   let decoded;
   try {
-    decoded = bech32.decode(text, BECH32_LIMIT);
+    decoded = bech32.decode(text2, BECH32_LIMIT);
   } catch (cause) {
     throw new NswpError("npub_invalid", "not a public key: expected npub1\u2026 or 64 hex characters", { cause });
   }
@@ -3685,10 +3685,10 @@ var SHARE_LIMITS = { most: 4, whole: 1e4, least: 10, label: 32 };
 function cleanShareLabel(input) {
   if (typeof input !== "string")
     return "";
-  const text = input.trim();
-  if (!text || text.length > SHARE_LIMITS.label || /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/.test(text))
+  const text2 = input.trim();
+  if (!text2 || text2.length > SHARE_LIMITS.label || /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/.test(text2))
     return "";
-  return text;
+  return text2;
 }
 function readPlatforms(tags) {
   if (!Array.isArray(tags))
@@ -3873,11 +3873,11 @@ var UNSEEN = [
   [65529, 65531]
 ];
 var unseen = (code) => UNSEEN.some(([from, to]) => code >= from && code <= to);
-function cleanLine(text, chars) {
-  if (typeof text !== "string")
+function cleanLine(text2, chars) {
+  if (typeof text2 !== "string")
     return "";
   let out = "";
-  for (const ch of text.slice(0, chars * 8).normalize("NFC"))
+  for (const ch of text2.slice(0, chars * 8).normalize("NFC"))
     out += unseen(ch.codePointAt(0)) ? " " : ch;
   out = out.replace(/\s+/g, " ").trim();
   return [...out].slice(0, chars).join("").trim();
@@ -4777,11 +4777,11 @@ async function fetchManifest(urlOrOrigin, fetchImpl = fetch, timeoutMs = 8e3) {
       issue("manifest_redirected", "The manifest URL redirected; redirects are not followed.");
       return { url, issues, warnings: [], corsHeader };
     }
-    const text = await res.text();
-    const byteLength = new TextEncoder().encode(text).length;
+    const text2 = await res.text();
+    const byteLength = new TextEncoder().encode(text2).length;
     let json;
     try {
-      json = JSON.parse(text);
+      json = JSON.parse(text2);
     } catch {
       issue("manifest_not_json", "The manifest is not valid JSON.");
       return { url, issues, warnings: [], corsHeader };
@@ -4919,7 +4919,7 @@ var RELAY_ANSWER_MS = 1500;
 async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
   const byId = /* @__PURE__ */ new Map();
   const status = {};
-  await Promise.all([...new Set(relays)].map((url) => new Promise((resolve) => {
+  await Promise.all([...new Set(relays)].map((url) => new Promise((resolve2) => {
     let ws;
     const subId = `nswp-${Math.random().toString(36).slice(2, 10)}`;
     const done = (s) => {
@@ -4935,7 +4935,7 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
       }
       if (ws)
         ws.onopen = ws.onerror = ws.onclose = ws.onmessage = null;
-      resolve();
+      resolve2();
     };
     let timer = setTimeout(() => done("timeout"), timeoutMs);
     const started = Date.now();
@@ -4997,7 +4997,7 @@ function latestAddressable(events) {
 }
 async function publishEvent(relays, event, timeoutMs = 6e3) {
   const status = {};
-  await Promise.all([...new Set(relays)].map((url) => new Promise((resolve) => {
+  await Promise.all([...new Set(relays)].map((url) => new Promise((resolve2) => {
     let ws;
     const done = (s) => {
       if (status[url])
@@ -5008,7 +5008,7 @@ async function publishEvent(relays, event, timeoutMs = 6e3) {
         ws.close();
       } catch {
       }
-      resolve();
+      resolve2();
     };
     const timer = setTimeout(() => done("timeout"), timeoutMs);
     try {
@@ -5351,10 +5351,10 @@ function cleanFile(url, sha2562) {
     return null;
   }
 }
-var numbers = (text, n) => {
-  if (typeof text !== "string")
+var numbers = (text2, n) => {
+  if (typeof text2 !== "string")
     return null;
-  const parts2 = text.trim().split(/\s+/).map(Number);
+  const parts2 = text2.trim().split(/\s+/).map(Number);
   return parts2.length === n && parts2.every((x) => Number.isFinite(x) && Math.abs(x) <= 100) ? parts2 : null;
 };
 var within = (n) => n > 0 && n <= ITEM_LIMITS.metres;
@@ -5505,8 +5505,8 @@ function itemProblems(input) {
   if (!isObject(input))
     return bad("item", "not-an-item", "must be an object: { d, title, model, size, \u2026 }"), { errors, warnings };
   const o = input;
-  const cut = (path, text, chars) => {
-    if (typeof text === "string" && cleanLine(text, chars) !== text.replace(/\s+/g, " ").trim())
+  const cut = (path, text2, chars) => {
+    if (typeof text2 === "string" && cleanLine(text2, chars) !== text2.replace(/\s+/g, " ").trim())
       warn(path, "cut", `is cut to ${chars} characters, one line, nothing unseen`);
   };
   const list = (path, v, most) => {
@@ -6532,6 +6532,59 @@ function parsePerformance(input) {
   return c.result({ format: PERFORMANCE_FORMAT, work, seconds: num2(seconds) ? seconds : 0, timeline, parts: parts2 });
 }
 
+// packages/core/dist/made-parts.js
+var MADE_PARTS_FORMAT = "nswp-made-parts/0.1";
+var MADE_PARTS_CODEC = { container: "webm", codec: "opus", channels: 1, rate: 48e3 };
+var MADE_PARTS_BITRATE = { usual: 48e3, least: 24e3, most: 128e3 };
+var SHA = /^[0-9a-f]{64}$/;
+var ID = /^[A-Za-z0-9_.-]{1,64}$/;
+function parseMadeParts(input) {
+  const c = new Collector();
+  if (!isPlainObject(input)) {
+    c.error("made_parts_not_object", "", "A parts.json is a JSON object.");
+    return c.result(null);
+  }
+  if (input.format !== MADE_PARTS_FORMAT)
+    c.error("format_unknown", "format", `A parts.json says "format": "${MADE_PARTS_FORMAT}".`);
+  const work = typeof input.work === "string" && /^[a-z0-9-]{3,120}$/.test(input.work) ? input.work : "";
+  if (!work)
+    c.error("work_invalid", "work", "It names its work by the work's id, as the folder is named.");
+  for (const [k, v] of Object.entries(MADE_PARTS_CODEC))
+    if (input[k] !== v)
+      c.error("codec_unknown", k, `Parts are served as WebM, Opus, mono, 48 kHz: "${k}": ${JSON.stringify(v)}.`);
+  const bitrate = input.bitrate;
+  if (typeof bitrate !== "number" || !Number.isInteger(bitrate) || bitrate < MADE_PARTS_BITRATE.least || bitrate > MADE_PARTS_BITRATE.most)
+    c.error("bitrate_invalid", "bitrate", `Its bit rate is a whole number of bits a second, ${MADE_PARTS_BITRATE.least} to ${MADE_PARTS_BITRATE.most}.`);
+  const f = isPlainObject(input.from) ? input.from : {};
+  const from = { render: String(f.render ?? ""), data: String(f.data ?? ""), engine: String(f.engine ?? "") };
+  if (!SHA.test(from.render) || !SHA.test(from.data) || !SHA.test(from.engine))
+    c.error("from_invalid", "from", "It says what it was made from: the SHA-256 of render.json, data.json and the engine's provenance.json.");
+  const kit = typeof input.kit === "string" ? input.kit : "";
+  const partsIn = Array.isArray(input.parts) ? input.parts : [];
+  if (!partsIn.length)
+    c.error("parts_missing", "parts", "It lists at least one part.");
+  const seen = /* @__PURE__ */ new Set();
+  const parts2 = [];
+  partsIn.forEach((p, i) => {
+    const at = `parts[${i}]`;
+    if (!isPlainObject(p))
+      return c.error("part_invalid", at, "Each part is an object.");
+    const singer = typeof p.singer === "string" && ID.test(p.singer) ? p.singer : "";
+    const section = typeof p.section === "string" && ID.test(p.section) ? p.section : "";
+    const file = typeof p.file === "string" && /^parts\/[A-Za-z0-9_.-]{1,64}\.webm$/.test(p.file) ? p.file : "";
+    const bytes = typeof p.bytes === "number" && Number.isInteger(p.bytes) && p.bytes > 0 ? p.bytes : 0;
+    const sha2562 = typeof p.sha256 === "string" && SHA.test(p.sha256) ? p.sha256 : "";
+    const seconds = typeof p.seconds === "number" && p.seconds > 0 && p.seconds <= 4 * 3600 ? p.seconds : 0;
+    if (!singer || !section || !file || !bytes || !sha2562 || !seconds)
+      return c.error("part_invalid", at, "Each part names its singer, section, file (parts/<name>.webm), bytes, sha256 and seconds.");
+    if (seen.has(singer))
+      return c.error("part_twice", at, `${singer} is listed twice.`);
+    seen.add(singer);
+    parts2.push({ singer, section, file, bytes, sha256: sha2562, seconds });
+  });
+  return c.result({ format: MADE_PARTS_FORMAT, work, ...MADE_PARTS_CODEC, bitrate: typeof bitrate === "number" ? bitrate : 0, from, kit, parts: parts2 });
+}
+
 // packages/core/dist/index.js
 var VERSION = "0.1.0";
 
@@ -6809,13 +6862,13 @@ async function musicAdd(id, o) {
       fonts.push({ file: `music/kit/engine/instruments/${i.file}`, from: url, bytes: body.length, sha256: i.sha256 });
       const info = sf2Info(body);
       if (/MuseScore_General/i.test(info.INAM ?? "") && info.ICOP) {
-        const text = new TextEncoder().encode(`MIT License
+        const text2 = new TextEncoder().encode(`MIT License
 
 Copyright (c) ${info.ICOP}
 
 ${MIT}`);
-        writeFileSync(join2(out, "MUSESCORE-GENERAL-LICENSE.txt"), text);
-        fonts.push({ file: "music/kit/engine/instruments/MUSESCORE-GENERAL-LICENSE.txt", from: `written here: the MIT licence, the copyright line as ${i.file} states it (ICOP); its ICMT: ${JSON.stringify(info.ICMT ?? "")}`, bytes: text.length, sha256: sha(text) });
+        writeFileSync(join2(out, "MUSESCORE-GENERAL-LICENSE.txt"), text2);
+        fonts.push({ file: "music/kit/engine/instruments/MUSESCORE-GENERAL-LICENSE.txt", from: `written here: the MIT licence, the copyright line as ${i.file} states it (ICOP); its ICMT: ${JSON.stringify(info.ICMT ?? "")}`, bytes: text2.length, sha256: sha(text2) });
       }
     }
   }
@@ -6845,6 +6898,337 @@ function musicCheck(id, world) {
     if (!existsSync2(at) || sha(new Uint8Array(readFileSync2(at))) !== p.sha256) bad.push(p.file);
   }
   return bad.length ? { ok: false, said: [`music/${id}: ${bad.join(", ")} not as pinned.`] } : { ok: true, said: [`music/${id}: every file as pinned.`] };
+}
+
+// packages/cli/src/music-make.ts
+import { createHash as createHash2 } from "node:crypto";
+import { existsSync as existsSync3, mkdirSync as mkdirSync2, readdirSync as readdirSync2, readFileSync as readFileSync3, rmSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, extname, join as join3, normalize, resolve, sep } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+// packages/cli/src/webm-opus.ts
+var OPUS_PRE_SKIP = 312;
+var CLUSTER_MS = 5e3;
+var concat = (parts2) => {
+  const out = new Uint8Array(parts2.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts2) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+};
+function vint(n) {
+  for (let len = 1; len <= 8; len++) {
+    if (n < 2 ** (7 * len) - 1) {
+      const out = new Uint8Array(len);
+      let v = n;
+      for (let i = len - 1; i >= 0; i--) {
+        out[i] = v & 255;
+        v = Math.floor(v / 256);
+      }
+      out[0] |= 1 << 8 - len;
+      return out;
+    }
+  }
+  throw new Error("webm: an element too large");
+}
+var idBytes = (id) => {
+  const out = [];
+  for (let v = id; v > 0; v = Math.floor(v / 256)) out.unshift(v & 255);
+  return Uint8Array.from(out);
+};
+var el = (id, ...body) => {
+  const data = concat(body);
+  return concat([idBytes(id), vint(data.length), data]);
+};
+var uint = (id, n) => {
+  const out = [];
+  for (let v = n; v > 0 || !out.length; v = Math.floor(v / 256)) out.unshift(v & 255);
+  return el(id, Uint8Array.from(out));
+};
+var float = (id, x) => {
+  const b = new Uint8Array(8);
+  new DataView(b.buffer).setFloat64(0, x);
+  return el(id, b);
+};
+var text = (id, s) => el(id, new TextEncoder().encode(s));
+function opusHead(channels, rate, preSkip = OPUS_PRE_SKIP) {
+  const b = new Uint8Array(19);
+  b.set(new TextEncoder().encode("OpusHead"), 0);
+  const v = new DataView(b.buffer);
+  v.setUint8(8, 1);
+  v.setUint8(9, channels);
+  v.setUint16(10, preSkip, true);
+  v.setUint32(12, rate, true);
+  v.setInt16(16, 0, true);
+  v.setUint8(18, 0);
+  return b;
+}
+var preSkipOf = (head) => head.length >= 12 && new TextDecoder().decode(head.subarray(0, 8)) === "OpusHead" ? head[10] | head[11] << 8 : OPUS_PRE_SKIP;
+function webmOpus(track) {
+  if (!track.packets.length) throw new Error("webm: a part with no packets");
+  const head = track.head && track.head.length >= 19 ? track.head : opusHead(track.channels, track.rate);
+  const codecDelayNs = Math.round(preSkipOf(head) / 48e3 * 1e9);
+  const ebml = el(440786851, uint(17030, 1), uint(17143, 1), uint(17138, 4), uint(17139, 8), text(17026, "webm"), uint(17031, 4), uint(17029, 2));
+  const info = el(357149030, uint(2807729, 1e6), text(19840, "nswp"), text(22337, track.writer ?? "nswp music make"), float(17545, track.frames / track.rate * 1e3));
+  const audio = el(225, float(181, track.rate), uint(159, track.channels));
+  const entry = el(174, uint(215, 1), uint(29637, 1), uint(131, 2), text(134, "A_OPUS"), el(25506, head), uint(22186, codecDelayNs), uint(22203, 8e7), audio);
+  const tracks = el(374648427, entry);
+  const clusters = [];
+  let open = null;
+  const close = () => {
+    if (open) clusters.push(el(524531317, uint(231, open.at), ...open.blocks));
+    open = null;
+  };
+  for (const p of track.packets) {
+    const ms = Math.round(p.timestamp / 1e3);
+    if (!open || ms - open.at >= CLUSTER_MS) {
+      close();
+      open = { at: ms, blocks: [] };
+    }
+    const rel = ms - open.at;
+    const hdr = new Uint8Array(4);
+    hdr[0] = 129;
+    new DataView(hdr.buffer).setInt16(1, rel);
+    hdr[3] = 128;
+    open.blocks.push(el(163, hdr, p.data));
+  }
+  close();
+  return concat([ebml, el(408125543, info, tracks, ...clusters)]);
+}
+
+// packages/cli/src/music-make.ts
+var sha2 = (b) => createHash2("sha256").update(b).digest("hex");
+var PAGE = "https://music.make";
+var TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json", ".wasm": "application/wasm", ".sf2": "application/octet-stream", ".webm": "audio/webm" };
+function musicKitFor(world, here = dirname(fileURLToPath(import.meta.url))) {
+  const ways = [join3(world, "vendor", "nswp", "music"), join3(here, "music"), join3(here, "..", "..", "sdk", "assets", "music")];
+  return ways.find((d) => existsSync3(join3(d, "provenance.json")) && existsSync3(join3(d, "render", "renderer.js"))) ?? null;
+}
+function madePartsProblems(id, world, kit) {
+  const dir = join3(world, "music", id);
+  const file = join3(dir, "parts.json");
+  if (!existsSync3(file)) return [];
+  const read = parseMadeParts(JSON.parse(readFileSync3(file, "utf8")));
+  if (!read.ok) return [`music/${id}/parts.json: ${read.errors.map((e) => e.message).join(" ")}`];
+  const made = read.value;
+  const out = [];
+  const bad = made.parts.filter((p) => {
+    const at = join3(dir, p.file);
+    if (!existsSync3(at)) return true;
+    const b = new Uint8Array(readFileSync3(at));
+    return b.length !== p.bytes || sha2(b) !== p.sha256;
+  });
+  if (bad.length) out.push(`music/${id}: made parts not as pinned: ${bad.map((p) => p.file).join(", ")}. Make them again: nswp music make ${id}`);
+  const pins = JSON.parse(readFileSync3(join3(dir, "fetched.json"), "utf8"));
+  const pin = (f) => pins.files.find((p) => p.file === f)?.sha256 ?? "";
+  const engine = kit && existsSync3(join3(kit, "provenance.json")) ? sha2(new Uint8Array(readFileSync3(join3(kit, "provenance.json")))) : made.from.engine;
+  if (made.from.render !== pin("render.json") || made.from.data !== pin("data.json")) out.push(`music/${id}: its made parts are from an earlier copy of the work. Make them again: nswp music make ${id}`);
+  else if (made.from.engine !== engine) out.push(`music/${id}: its made parts are from another version of the music engine. Make them again: nswp music make ${id}`);
+  return out;
+}
+function musicCheckAll(id, world) {
+  const r = musicCheck(id, world);
+  if (!r.ok || !existsSync3(join3(world, "music", id, "parts.json"))) return r;
+  const problems = madePartsProblems(id, world, musicKitFor(world));
+  if (problems.length) return { ok: false, said: [...r.said, ...problems] };
+  const made = JSON.parse(readFileSync3(join3(world, "music", id, "parts.json"), "utf8"));
+  return { ok: true, said: [...r.said, `music/${id}: ${made.parts.length} made parts, each as pinned, from this copy of the work and engine.`] };
+}
+var MAKE_PAGE_SCRIPT = `
+const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
+async function encode(samples, rate, bitrate) {
+  const packets = [];
+  let head = null;
+  let failed = null;
+  const enc = new AudioEncoder({
+    output: (chunk, meta) => {
+      const data = new Uint8Array(chunk.byteLength);
+      chunk.copyTo(data);
+      packets.push({ t: chunk.timestamp, data: b64(data) });
+      const d = meta && meta.decoderConfig && meta.decoderConfig.description;
+      if (d && !head) head = b64(d instanceof ArrayBuffer ? new Uint8Array(d) : new Uint8Array(d.buffer, d.byteOffset, d.byteLength));
+    },
+    error: (e) => (failed = e),
+  });
+  enc.configure({ codec: "opus", sampleRate: rate, numberOfChannels: 1, bitrate, opus: { application: "audio" } });
+  for (let i = 0; i < samples.length; i += rate) {
+    const part = samples.slice(i, Math.min(samples.length, i + rate));
+    const data = new AudioData({ format: "f32-planar", sampleRate: rate, numberOfFrames: part.length, numberOfChannels: 1, timestamp: Math.round((i / rate) * 1e6), data: part });
+    enc.encode(data);
+    data.close();
+  }
+  await enc.flush();
+  enc.close();
+  if (failed) throw failed;
+  return { head, packets };
+}
+// How far the decoded part is from what was made, in samples (0: it starts at the work's second 0), over its loudest half second.
+function lagOf(made, back) {
+  const win = 24000, reach = 2400;
+  let at = 0, loud = 0;
+  for (let i = reach; i + win + reach < made.length; i += win) { let e = 0; for (let k = 0; k < win; k += 8) e += made[i + k] * made[i + k]; if (e > loud) { loud = e; at = i; } }
+  let best = 0, bestC = -Infinity;
+  for (let lag = -reach; lag <= reach; lag++) { let c = 0; for (let k = 0; k < win; k += 4) c += made[at + k] * (back[at + k + lag] || 0); if (c > bestC) { bestC = c; best = lag; } }
+  return best;
+}
+window.makeParts = async (work, bitrate, workers) => {
+  const base = "/music/kit/render/";
+  const [lib, core, pool, store] = await Promise.all([import(base + "renderer.js"), import(base + "core.js"), import(base + "pool.js"), import(base + "store.js")]);
+  const r = await lib.Renderer.open({ workBase: "/music/" + work + "/", engineBase: "/music/kit/engine/", store: await store.StemStore.open({ memory: true }) });
+  const ctx = r._ctx(undefined, r.choirParts.map((p) => p.id));
+  const most = Math.max(0, ...r.choirParts.map((p) => p.singerList.length));
+  const singers = [];
+  for (let i = 0; i < most; i++) for (const part of r.choirParts) if (i < part.singerList.length) singers.push({ s: part.singerList[i], section: part.id, voice: part.voice });
+  await window.handOrder(singers.map((x) => ({ singer: x.s.id, section: x.section })));
+  const mod = await r._chimeraModule();
+  const workerPool = new pool.WorkerPool(workers);
+  let next = 0;
+  const one = async () => {
+    while (next < singers.length) {
+      const { s, section, voice } = singers[next++];
+      const begun = performance.now();
+      const inp = await r._input(s);
+      const jsonText = core.applyOverrides(inp.text, inp.json, ctx.voice);
+      const res = await workerPool.run("chimera", (wm) => { const msg = { jsonText, voice }; if (!wm.module) { msg.module = mod; wm.module = true; } return { msg }; });
+      const made = Math.round((performance.now() - begun) / 1000);
+      const { head, packets } = await encode(res.samples, res.rate, bitrate);
+      const file = await window.handPart({ singer: s.id, section, rate: res.rate, frames: res.samples.length, head, packets, made });
+      const bytes = await (await fetch("/music/" + work + "/" + file, { cache: "no-store" })).arrayBuffer();
+      const back = (await new OfflineAudioContext(1, 1, res.rate).decodeAudioData(bytes)).getChannelData(0);
+      await window.handCheck({ singer: s.id, frames: res.samples.length, decoded: back.length, lag: lagOf(res.samples, back) });
+    }
+  };
+  try { await Promise.all(Array.from({ length: Math.max(1, workers) }, one)); } finally { workerPool.cancel(); }
+};
+document.title = "ready";
+`;
+async function playwright(world) {
+  for (const from of [join3(resolve(world), "package.json"), fileURLToPath(import.meta.url)]) {
+    try {
+      const at = createRequire(from).resolve("playwright-core");
+      const m = await import(pathToFileURL(at).href);
+      const chromium = m.chromium ?? m.default?.chromium;
+      if (chromium) return { chromium };
+    } catch {
+    }
+  }
+  return null;
+}
+async function musicMake(id, o) {
+  const said2 = [];
+  const say = o.say ?? (() => {
+  });
+  if (!/^[a-z0-9-]{3,120}$/.test(id)) return { ok: false, said: ["Name a work by its id, as its folder in music/ is named."] };
+  const world = resolve(o.world);
+  const dir = join3(world, "music", id);
+  const pinned = musicCheck(id, world);
+  if (!pinned.ok) return { ok: false, said: [...pinned.said, `Bring it in first: nswp music add ${id}`] };
+  const kit = o.kit ? resolve(o.kit) : musicKitFor(world);
+  if (!kit || !existsSync3(join3(kit, "render", "renderer.js"))) return { ok: false, said: ["No music kit found: a world from the template has it at vendor/nswp/music/ (kit 0.136.0 on); else say where with --kit <folder>."] };
+  const bitrate = o.bitrate ?? MADE_PARTS_BITRATE.usual;
+  if (!Number.isInteger(bitrate) || bitrate < MADE_PARTS_BITRATE.least || bitrate > MADE_PARTS_BITRATE.most) return { ok: false, said: [`The bit rate is ${MADE_PARTS_BITRATE.least} to ${MADE_PARTS_BITRATE.most} bits a second.`] };
+  const workers = Math.max(1, Math.min(8, o.workers ?? 4));
+  const pw = await playwright(world);
+  if (!pw) return { ok: false, said: ["This needs playwright-core, as `npm run preview` does: npm install playwright-core"] };
+  let browser;
+  try {
+    browser = await pw.chromium.launch({ channel: "chrome", headless: true });
+  } catch {
+    try {
+      browser = await pw.chromium.launch({ headless: true });
+    } catch (e) {
+      return { ok: false, said: [`No Chrome to make the parts in (Google Chrome, or the Chromium playwright keeps): ${String(e).split("\n")[0]}`] };
+    }
+  }
+  const out = join3(dir, "parts");
+  const fresh = join3(dir, `parts.making-${process.pid}`);
+  rmSync(fresh, { recursive: true, force: true });
+  mkdirSync2(fresh, { recursive: true });
+  const fontDir = join3(world, "music", "kit", "engine", "instruments");
+  const serve = (path) => {
+    const p = normalize(decodeURIComponent(path));
+    const inside = (base, rest) => {
+      const f = join3(base, rest);
+      return f.startsWith(base + sep) && existsSync3(f) ? f : null;
+    };
+    if (p.startsWith("/music/kit/engine/instruments/")) return inside(fontDir, p.slice("/music/kit/engine/instruments/".length)) ?? inside(kit, p.slice("/music/kit/".length));
+    if (p.startsWith("/music/kit/")) return inside(kit, p.slice("/music/kit/".length));
+    if (p.startsWith(`/music/${id}/parts/`)) return inside(fresh, p.slice(`/music/${id}/parts/`.length));
+    if (p.startsWith(`/music/${id}/`)) return inside(dir, p.slice(`/music/${id}/`.length));
+    return null;
+  };
+  const parts2 = /* @__PURE__ */ new Map();
+  let order = [];
+  const bad = [];
+  const begun = Date.now();
+  try {
+    const page = await browser.newPage();
+    page.on("pageerror", (e) => bad.push(`the page: ${e.message ?? ""}`));
+    await page.route(`${PAGE}/**`, async (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === "/make.html") return route.fulfill({ status: 200, body: '<!doctype html><meta charset="utf-8"><title>making</title><script type="module" src="/make.js"></script>', headers: { "content-type": TYPES[".html"] } });
+      if (path === "/make.js") return route.fulfill({ status: 200, body: MAKE_PAGE_SCRIPT, headers: { "content-type": TYPES[".js"] } });
+      const file = serve(path);
+      if (!file) return route.fulfill({ status: 404, body: "" });
+      return route.fulfill({ status: 200, body: readFileSync3(file), headers: { "content-type": TYPES[extname(file)] ?? "application/octet-stream" } });
+    });
+    await page.exposeFunction("handOrder", ((list) => {
+      order = list;
+      say(`${list.length} singers to make (${list.map((x) => x.singer).join(" ")}), ${workers} at once`);
+    }));
+    await page.exposeFunction("handPart", ((p) => {
+      if (p.rate !== MADE_PARTS_CODEC.rate) throw new Error(`${p.singer} was made at ${p.rate} Hz, not ${MADE_PARTS_CODEC.rate}`);
+      const name = p.singer.replace(/[^A-Za-z0-9_.-]/g, "_");
+      const bytes = webmOpus({ head: p.head ? Buffer.from(p.head, "base64") : null, channels: 1, rate: p.rate, frames: p.frames, packets: p.packets.map((x) => ({ timestamp: x.t, data: Buffer.from(x.data, "base64") })), writer: `nswp music make (kit ${KIT_VERSION})` });
+      writeFileSync2(join3(fresh, `${name}.webm`), bytes);
+      parts2.set(p.singer, { singer: p.singer, section: p.section, file: `parts/${name}.webm`, bytes: bytes.length, sha256: sha2(bytes), seconds: Math.round(p.frames / p.rate * 1e3) / 1e3 });
+      say(`${p.singer}: made in ${p.made} s, ${(bytes.length / 1e6).toFixed(2)} MB`);
+      return `parts/${name}.webm`;
+    }));
+    await page.exposeFunction("handCheck", ((c) => {
+      if (Math.abs(c.decoded - c.frames) > 2 * 960 || Math.abs(c.lag) > 48) bad.push(`${c.singer}: decoded back ${c.decoded} samples, made ${c.frames}, ${c.lag} samples off its start`);
+    }));
+    await page.goto(`${PAGE}/make.html`);
+    await page.waitForFunction("document.title === 'ready'");
+    await page.evaluate(`window.makeParts(${JSON.stringify(id)}, ${bitrate}, ${workers})`);
+  } catch (e) {
+    bad.push(String(e instanceof Error ? e.message : e).split("\n")[0]);
+  } finally {
+    await browser.close();
+  }
+  if (bad.length || parts2.size !== order.length || !order.length) {
+    rmSync(fresh, { recursive: true, force: true });
+    return { ok: false, said: [`music/${id}: the parts weren't made${bad.length ? `: ${bad.slice(0, 4).join("; ")}` : "."} Nothing was changed.`] };
+  }
+  const pins = JSON.parse(readFileSync3(join3(dir, "fetched.json"), "utf8"));
+  const pin = (f) => pins.files.find((p) => p.file === f)?.sha256 ?? "";
+  const made = {
+    format: MADE_PARTS_FORMAT,
+    work: id,
+    ...MADE_PARTS_CODEC,
+    bitrate,
+    from: { render: pin("render.json"), data: pin("data.json"), engine: sha2(new Uint8Array(readFileSync3(join3(kit, "provenance.json")))) },
+    kit: KIT_VERSION,
+    parts: order.map((x) => parts2.get(x.singer))
+  };
+  const check2 = parseMadeParts(made);
+  if (!check2.ok) {
+    rmSync(fresh, { recursive: true, force: true });
+    return { ok: false, said: [`music/${id}: ${check2.errors.map((e) => e.message).join(" ")}`] };
+  }
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync2(out, { recursive: true });
+  for (const f of readdirSync2(fresh)) writeFileSync2(join3(out, f), readFileSync3(join3(fresh, f)));
+  rmSync(fresh, { recursive: true, force: true });
+  writeFileSync2(join3(dir, "parts.json"), `${JSON.stringify(made, null, 2)}
+`);
+  const total = made.parts.reduce((n, p) => n + p.bytes, 0);
+  said2.push(`music/${id}/parts/: ${made.parts.length} parts, Opus at ${bitrate / 1e3} kbit/s in WebM, ${(total / 1e6).toFixed(1)} MB in all (${(Math.min(...made.parts.map((p) => p.bytes)) / 1e6).toFixed(2)}\u2013${(Math.max(...made.parts.map((p) => p.bytes)) / 1e6).toFixed(2)} MB a part), made in ${Math.round((Date.now() - begun) / 1e3)} s.`);
+  said2.push(`Each decoded back with Web Audio and starts at the work's second 0. Pinned in music/${id}/parts.json. A visitor's device fetches them in place of making them.`);
+  return { ok: true, said: said2 };
 }
 
 // packages/cli/src/index.ts
@@ -6985,7 +7369,7 @@ async function check(url) {
   return failed ? 1 : 0;
 }
 function validateFile(path) {
-  const data = JSON.parse(readFileSync3(path, "utf8"));
+  const data = JSON.parse(readFileSync4(path, "utf8"));
   let kind = "unknown";
   let r;
   if (data?.kind === ITEM_KIND) return validateItemEvent(data);
@@ -6995,7 +7379,7 @@ function validateFile(path) {
     if (hasEventShape(data)) console.log(verifyEvent(data) ? `${OK} signature valid` : `${BAD} signature INVALID`);
   } else if (typeof data?.schema === "string" && data.schema.startsWith("nswp/manifest/")) {
     kind = "manifest";
-    r = parseManifest(data, { byteLength: readFileSync3(path).length });
+    r = parseManifest(data, { byteLength: readFileSync4(path).length });
   } else if (typeof data?.schema === "string" && data.schema.startsWith("nswp/portal/")) {
     kind = "portal";
     r = parsePortal(data);
@@ -7026,7 +7410,7 @@ function validateItemInput(input) {
   if (modelPath) {
     let bytes = null;
     try {
-      bytes = new Uint8Array(readFileSync3(modelPath));
+      bytes = new Uint8Array(readFileSync4(modelPath));
     } catch {
       errors.push({ code: "model-file", path: "model", message: `model: ${modelPath} couldn't be read` });
     }
@@ -7076,7 +7460,7 @@ function validateItemEvent(event) {
   return signed ? 0 : 1;
 }
 function address(path) {
-  const event = JSON.parse(readFileSync3(path, "utf8"));
+  const event = JSON.parse(readFileSync4(path, "utf8"));
   if (!hasEventShape(event) || !verifyEvent(event)) {
     console.log(`${BAD} ${path} isn't a signed event: sign it first (nswp sign-item, sign-world or sign-list).`);
     return 1;
@@ -7095,17 +7479,17 @@ function address(path) {
   return 0;
 }
 function readKey(path) {
-  const hex = readFileSync3(path, "utf8").trim();
+  const hex = readFileSync4(path, "utf8").trim();
   if (!/^[0-9a-f]{64}$/.test(hex)) throw new Error(`${path} must contain a 64-character hex secret key`);
   return hexToBytes(hex);
 }
 function keygen(path) {
-  if (existsSync3(path)) {
+  if (existsSync4(path)) {
     console.log(`${BAD} ${path} already exists; refusing to overwrite.`);
     return 1;
   }
   const sk = schnorr.utils.randomSecretKey();
-  writeFileSync2(path, `${bytesToHex(sk)}
+  writeFileSync3(path, `${bytesToHex(sk)}
 `, { mode: 384 });
   chmodSync(path, 384);
   console.log(`${OK} Wrote secret key to ${path} (mode 600). Keep it out of git.`);
@@ -7121,7 +7505,7 @@ function makeItem(path) {
   }
   let bytes;
   try {
-    bytes = new Uint8Array(readFileSync3(path));
+    bytes = new Uint8Array(readFileSync4(path));
   } catch {
     console.log(`${BAD} ${path} couldn't be read`);
     return 1;
@@ -7162,14 +7546,14 @@ function makeItem(path) {
   }
   const files = flag("files");
   if (files) {
-    mkdirSync2(files, { recursive: true });
+    mkdirSync3(files, { recursive: true });
     copyFileSync(path, `${files.replace(/\/$/, "")}/${hash}.glb`);
   }
-  const text = `${JSON.stringify(input, null, 2)}
+  const text2 = `${JSON.stringify(input, null, 2)}
 `;
   const outPath = flag("out");
-  if (outPath) writeFileSync2(outPath, text);
-  else process.stdout.write(text);
+  if (outPath) writeFileSync3(outPath, text2);
+  else process.stdout.write(text2);
   const say = outPath ? console.log : console.error;
   say(`${OK} ${title}: ${measured.size.join(" \xD7 ")} m, ${measured.count.triangles} triangles, ${measured.count.meshes} meshes, ${measured.count.materials} materials${measured.count.animations.length ? `, animations: ${measured.count.animations.join(", ")}` : ""}${measured.tints.length ? `, colours a holder may choose: ${measured.tints.map((t) => t.slot).join(", ")}` : ""}`);
   say(`  Its file must be served at ${input.model.url}${files ? ` (copied to ${files}/${hash}.glb)` : ""}, with Access-Control-Allow-Origin: *. Every world that allows the item fetches it from there.`);
@@ -7205,7 +7589,7 @@ function sellingFrom() {
   if (!termsPath) return no2("--terms <file> is the platform's own signed terms note: what it takes, and the service it sells through. Nothing is fixed in the kit.");
   let termsNote;
   try {
-    termsNote = JSON.parse(readFileSync3(termsPath, "utf8"));
+    termsNote = JSON.parse(readFileSync4(termsPath, "utf8"));
   } catch {
     return no2(`${termsPath} couldn't be read as a signed note.`);
   }
@@ -7247,7 +7631,7 @@ function signItem(inputPath) {
     console.log(`${BAD} --key-file is required`);
     return 1;
   }
-  const read = JSON.parse(readFileSync3(inputPath, "utf8"));
+  const read = JSON.parse(readFileSync4(inputPath, "utf8"));
   const inputs = Array.isArray(read) ? read : [read];
   const outPath = flag("out");
   const outDir = flag("out-dir");
@@ -7269,15 +7653,15 @@ function signItem(inputPath) {
     }
     const tell = outDir || outPath ? console.log : console.error;
     for (const w of problems.warnings) tell(`  ${WARN} ${w.message} ${dim(`[${w.code}]`)}`);
-    const text = `${JSON.stringify(event, null, 2)}
+    const text2 = `${JSON.stringify(event, null, 2)}
 `;
     const to = outDir ? `${outDir.replace(/\/$/, "")}/${item.d}.event.json` : outPath;
     const guessed = heldGuessed(item);
     if (guessed) (to ? console.log : console.error)(`${WARN} ${guessed}`);
     if (to) {
-      writeFileSync2(to, text);
+      writeFileSync3(to, text2);
       console.log(`${OK} Signed ${item.id.slice(0, 14)}\u2026:${item.d} \u2192 ${to}`);
-    } else process.stdout.write(text);
+    } else process.stdout.write(text2);
     for (const line of addressLines(ITEM_KIND, event.pubkey, item.d)) tell(line);
   }
   return 0;
@@ -7288,7 +7672,7 @@ function signWorld(inputPath) {
     console.log(`${BAD} --key-file is required`);
     return 1;
   }
-  const input = JSON.parse(readFileSync3(inputPath, "utf8"));
+  const input = JSON.parse(readFileSync4(inputPath, "utf8"));
   const owed = doorPictureOwed(input);
   if (owed) {
     console.log(
@@ -7314,13 +7698,13 @@ function signWorld(inputPath) {
     printIssues(r.errors, r.warnings);
     return 1;
   }
-  const text = `${JSON.stringify(event, null, 2)}
+  const text2 = `${JSON.stringify(event, null, 2)}
 `;
   const outPath = flag("out");
   if (outPath) {
-    writeFileSync2(outPath, text);
+    writeFileSync3(outPath, text2);
     console.log(`${OK} Signed ${input.d} \u2192 ${outPath}`);
-  } else process.stdout.write(text);
+  } else process.stdout.write(text2);
   printIssues([], r.warnings);
   return 0;
 }
@@ -7376,11 +7760,11 @@ function signWorldList(which, world, people) {
     console.log(`${BAD} The list didn't read back (${read.reason}).`);
     return 1;
   }
-  const text = `${JSON.stringify(event, null, 2)}
+  const text2 = `${JSON.stringify(event, null, 2)}
 `;
   const outPath = flag("out");
-  if (outPath) writeFileSync2(outPath, text);
-  else process.stdout.write(text);
+  if (outPath) writeFileSync3(outPath, text2);
+  else process.stdout.write(text2);
   const who = read.entries.length === 1 ? "1 person" : `${read.entries.length} people`;
   console.error(`${OK} ${scope === "user-deny" ? "Block" : "Guest"} list for ${subject}: ${who}${outPath ? ` \u2192 ${outPath}` : ""}`);
   console.error(`${WARN} Anyone can read this list.${scope === "user-deny" ? " A block list shows whom you blocked." : " A guest list shows who is invited."}`);
@@ -7393,7 +7777,7 @@ function signList(inputPath) {
     console.log(`${BAD} --key-file is required`);
     return 1;
   }
-  const input = JSON.parse(readFileSync3(inputPath, "utf8"));
+  const input = JSON.parse(readFileSync4(inputPath, "utf8"));
   if (typeof input.d !== "string" || typeof input.title !== "string" || !Array.isArray(input.worlds)) {
     console.log(`${BAD} A list needs "d", "title" and "worlds" (an array of world addresses).`);
     return 1;
@@ -7409,15 +7793,15 @@ function signList(inputPath) {
     console.log(`${BAD} ${new Set(worlds2).size - r.value.worlds.length} of the worlds are not world addresses (37300:<pubkey>:<d>, or an naddr).`);
     return 1;
   }
-  const text = `${JSON.stringify(event, null, 2)}
+  const text2 = `${JSON.stringify(event, null, 2)}
 `;
   const outPath = flag("out");
   if (outPath) {
-    writeFileSync2(outPath, text);
+    writeFileSync3(outPath, text2);
     console.log(`${OK} Signed "${r.value.title}" (${r.value.worlds.length} world${r.value.worlds.length === 1 ? "" : "s"}) \u2192 ${outPath}`);
     console.log(`  Once published, this is the address people follow it by:`);
     console.log(`  ${encodeNaddr({ kind: CURATION_SET_KIND, pubkey: event.pubkey, identifier: input.d, relays: relaysArg().slice(0, 2) })}`);
-  } else process.stdout.write(text);
+  } else process.stdout.write(text2);
   printIssues([], r.warnings);
   return 0;
 }
@@ -7427,7 +7811,7 @@ async function worlds() {
   const skip = /* @__PURE__ */ new Set();
   const notOn = flag("not-on");
   if (notOn) {
-    const file = JSON.parse(readFileSync3(notOn, "utf8"));
+    const file = JSON.parse(readFileSync4(notOn, "utf8"));
     const l = parseListEvent(file?.set ?? file);
     if (!l.ok) {
       printIssues(l.errors, l.warnings);
@@ -7460,7 +7844,7 @@ ${rows.length} world${rows.length === 1 ? "" : "s"}${notOn ? " not on that list"
   return 0;
 }
 async function publish(path) {
-  const event = JSON.parse(readFileSync3(path, "utf8"));
+  const event = JSON.parse(readFileSync4(path, "utf8"));
   if (!verifyEvent(event)) {
     console.log(`${BAD} ${path} is not a validly signed event.`);
     return 1;
@@ -7511,7 +7895,8 @@ async function main() {
       const work = positional[2];
       if (!work) break;
       const world = flag("world") ?? ".";
-      const r = arg === "add" ? await musicAdd(work, { world, ...flag("from") ? { from: flag("from") } : {}, update: has("update") }) : arg === "check" ? musicCheck(work, world) : null;
+      const num3 = (k) => flag(k) === void 0 ? void 0 : Number(flag(k));
+      const r = arg === "add" ? await musicAdd(work, { world, ...flag("from") ? { from: flag("from") } : {}, update: has("update") }) : arg === "check" ? musicCheckAll(work, world) : arg === "make" ? await musicMake(work, { world, ...flag("kit") ? { kit: flag("kit") } : {}, ...num3("bitrate") !== void 0 ? { bitrate: num3("bitrate") * 1e3 } : {}, ...num3("workers") !== void 0 ? { workers: num3("workers") } : {}, say: (line) => console.log(`  ${line}`) }) : null;
       if (!r) break;
       for (const line of r.said) console.log(`${r.ok ? OK : BAD} ${line}`);
       return r.ok ? 0 : 1;
@@ -7544,7 +7929,10 @@ async function main() {
   nswp music add <work> [--world dir] [--from dir] [--update]
                                                           a work of the Thesaurus Musicae Sacrae into the world's music/<work>/,
                                                           pinned, its soundfonts checked, read as a performance (NSWP-18)
-  nswp music check <work> [--world dir]                  whether its files still match their pins`);
+  nswp music make <work> [--world dir] [--bitrate kbit/s] [--workers n] [--kit dir]
+                                                          each singer's part made once, here, into music/<work>/parts/ (Opus in
+                                                          WebM, pinned in parts.json), so visitors fetch them instead of waiting
+  nswp music check <work> [--world dir]                  whether its files, and any made parts, still match their pins`);
   return cmd ? 1 : 0;
 }
 main().then(

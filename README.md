@@ -294,6 +294,11 @@ one line, `ctx.bench([x, 0, z], { facing, length, builder })`: drawn, solid,
 and a seat for one person every 0.6 m. The example game's benches are made
 that way, and a home's benches, tables, lamps, plants and plinths are solid
 by themselves.
+Where the place ends, `ctx.glowWalls({ segments, runs, color, height })`
+stands a wall of light rising from the floor and fading to nothing, with
+traces running along it: light only, never in the way of a press, and still
+for a visitor with Motion off. A hall of doors stands its own with
+`walls: true`.
 A click while they are walking adds to the path from where the last click
 ended, so a path is clicked out as it is walked, and the view turns to face
 the way they are going. Two clicks close together are a run straight there.
