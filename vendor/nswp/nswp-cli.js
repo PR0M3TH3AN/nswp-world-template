@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.144.0";
+var KIT_VERSION = "0.145.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -3782,8 +3782,8 @@ function splitPrice(price, shares, seller, o = {}) {
   const left = price - given - (author === seller ? charge : 0);
   const authorLabel = shares.find((s) => s.to === author)?.label ?? "seller";
   if (author !== seller) {
-    const own = paid.get(seller) ?? { sats: 0, label: "seller" };
-    paid.set(seller, { sats: own.sats - charge, label: own.label });
+    const own2 = paid.get(seller) ?? { sats: 0, label: "seller" };
+    paid.set(seller, { sats: own2.sats - charge, label: own2.label });
     paid.set(author, { sats: left, label: authorLabel });
   }
   const parts2 = [...paid].filter(([to]) => to !== seller).map(([to, p]) => ({ to, sats: p.sats, label: p.label, seller: false }));
@@ -6357,7 +6357,7 @@ function measureGlb(bytes) {
           o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
     return o;
   };
-  const own = (n) => {
+  const own2 = (n) => {
     if (Array.isArray(n.matrix) && n.matrix.length === 16)
       return n.matrix;
     const [x, y, z, w] = Array.isArray(n.rotation) && n.rotation.length === 4 ? n.rotation : [0, 0, 0, 1];
@@ -6388,7 +6388,7 @@ function measureGlb(bytes) {
     const node = nodes[index];
     if (!node || depth > 32)
       return;
-    const here = times(above, own(node));
+    const here = times(above, own2(node));
     const mesh = typeof node.mesh === "number" ? meshes[node.mesh] : void 0;
     for (const p of Array.isArray(mesh?.primitives) ? mesh.primitives : []) {
       const a = accessors[p.attributes?.POSITION ?? -1];
@@ -6705,6 +6705,29 @@ function parsePerformance(input) {
     return { id: str(o.id) ? o.id : "", label: str(o.label) ? o.label : "", kind: kind ?? "singer", sound: str(o.sound) ? o.sound : "", performers, ...dynamics ? { dynamics } : {} };
   });
   return c.result({ format: PERFORMANCE_FORMAT, work, seconds: num2(seconds) ? seconds : 0, timeline, parts: parts2 });
+}
+
+// packages/core/dist/cast.js
+var own = (sound) => sound;
+var kindOf = (p) => p.kind === "instrument" ? "player" : "singer";
+function castOf(parts2, instrumentOf = own) {
+  return parts2.flatMap((p) => p.kind === "instrument" ? p.performers[0] ? [{ kind: "player", part: p.id, instrument: instrumentOf(p.sound) }] : [] : p.performers.map(() => ({ kind: "singer", part: p.id })));
+}
+function castMisfits(places, next, instrumentOf = own) {
+  const held = /* @__PURE__ */ new Map();
+  for (const s of places)
+    held.set(`${s.kind}:${s.part}`, [...held.get(`${s.kind}:${s.part}`) ?? [], s]);
+  const said2 = [];
+  for (const p of next.parts) {
+    const kind = kindOf(p);
+    const have = held.get(`${kind}:${p.id}`) ?? [];
+    const want = kind === "player" ? Math.min(1, p.performers.length) : p.performers.length;
+    if (want > have.length)
+      said2.push(`${p.label} (${p.id}) has ${want} ${kind === "player" ? "player" : want === 1 ? "singer" : "singers"} in ${next.work.title}, and this choir has ${have.length === 0 ? "no place" : `places for ${have.length}`}`);
+    else if (kind === "player" && want && have[0].instrument !== instrumentOf(p.sound))
+      said2.push(`${p.label} (${p.id}) plays ${instrumentOf(p.sound)} in ${next.work.title}, and this choir's ${p.id} is a ${have[0].instrument}`);
+  }
+  return said2;
 }
 
 // packages/core/dist/webm-pieces.js
@@ -7282,9 +7305,9 @@ ${MIT}`);
 `);
   said2.push(`${id}: ${files.map((f) => `${f.file} ${f.bytes} B`).join(", ")}${fonts.length ? `; ${fonts.filter((f) => f.file.endsWith(".sf2")).length} soundfont(s)` : ""}; performance.json read back (${back.value.parts.length} part(s), ${back.warnings.length} warning(s)); pinned in music/${id}/fetched.json.`);
   const worldFile = join2(o.world, "world.json");
-  const own = existsSync2(worldFile) ? JSON.parse(readFileSync2(worldFile, "utf8")) : {};
-  if (!(Array.isArray(own.music) && own.music.includes(id))) said2.push(`To perform it, name it in this world's world.json, at its top level: "music": [${JSON.stringify(id)}] (the works it performs). Its build then serves it, and the kit's engine at music/kit/.`);
-  const wasm = own.webassembly === true;
+  const own2 = existsSync2(worldFile) ? JSON.parse(readFileSync2(worldFile, "utf8")) : {};
+  if (!(Array.isArray(own2.music) && own2.music.includes(id))) said2.push(`To perform it, name it in this world's world.json, at its top level: "music": [${JSON.stringify(id)}] (the works it performs). Its build then serves it, and the kit's engine at music/kit/.`);
+  const wasm = own2.webassembly === true;
   if (!wasm) said2.push(`To make its parts on the visitor's device, this world's world.json needs "webassembly": true beside "world" (it adds 'wasm-unsafe-eval' to the page's script-src, and nothing else); without it the browser refuses the engine.`);
   return { ok: true, said: said2, performance: back.value };
 }
@@ -7303,6 +7326,35 @@ function musicCheck(id, world) {
     if (!existsSync2(at) || sha(new Uint8Array(readFileSync2(at))) !== p.sha256) bad.push(p.file);
   }
   return bad.length ? { ok: false, said: [`music/${id}: ${bad.join(", ")} not as pinned.`] } : { ok: true, said: [`music/${id}: every file as pinned.`] };
+}
+function musicCastFit(id, world) {
+  const worldFile = join2(world, "world.json");
+  if (!existsSync2(worldFile)) return null;
+  const own2 = JSON.parse(readFileSync2(worldFile, "utf8"));
+  const served = Array.isArray(own2.music) ? own2.music.filter((w) => typeof w === "string") : [];
+  const first = served[0];
+  if (own2.musicCast === "every" || !first || first === id || !served.includes(id)) return null;
+  const read = (w) => {
+    const at = join2(world, "music", w, "performance.json");
+    if (!existsSync2(at)) return `music/${w}: no performance.json.`;
+    const back = parsePerformance(JSON.parse(readFileSync2(at, "utf8")));
+    return back.ok ? back.value : `music/${w}: its performance.json doesn't read as a performance: ${back.errors.map((e) => `${e.code} at ${e.path}`).join("; ")}.`;
+  };
+  const [cast, next] = [read(first), read(id)];
+  if (typeof cast === "string" || typeof next === "string") return { ok: false, said: [typeof cast === "string" ? cast : next] };
+  const singers = own2.musicCast === "singers";
+  const sung = (perf) => singers ? { ...perf, parts: perf.parts.filter((p) => p.kind !== "instrument") } : perf;
+  const misfits = castMisfits(castOf(sung(cast).parts), sung(next));
+  const whose = singers ? "the singers of" : "the cast of";
+  if (!misfits.length) return { ok: true, said: [`music/${id}: fits ${whose} ${first}, the first work this world serves.`] };
+  const onlyPlayers = !singers && castMisfits(castOf(cast.parts.filter((p) => p.kind !== "instrument")), { ...next, parts: next.parts.filter((p) => p.kind !== "instrument") }).length === 0;
+  return {
+    ok: false,
+    said: [
+      `music/${id}: a choir built with ${whose} ${first}, the first work this world serves, can't sing it: ${misfits.join("; ")}. Choir.perform refuses it, and it would drop out of the jukebox unseen.`,
+      onlyPlayers ? `Its singers all have places: only its instruments don't. If this world sings the choir alone, its instruments left out of what it performs, say so in world.json: "musicCast": "singers". Else serve first the work with the largest cast (world.json's "music", first named), or build the choir with every work's cast (o.waiting) and say "musicCast": "every".` : `Serve first the work with the largest cast (world.json's "music", first named), or build the choir with every work's cast (o.waiting) and say so in world.json: "musicCast": "every". A world that sings the choir alone, its instruments left out, says "musicCast": "singers".`
+    ]
+  };
 }
 
 // packages/cli/src/music-make.ts
@@ -7406,8 +7458,12 @@ function musicRepin(id, where, kitDir) {
   return { ok: true, said: [`music/${id}: ${made.parts.length} made parts, each as pinned, now pinned to what makes them: ${files}. Nothing was made again.`] };
 }
 function musicCheckAll(id, world) {
-  const r = musicCheck(id, world);
-  if (!r.ok || !existsSync3(join3(world, "music", id, "parts.json"))) return r;
+  const pins = musicCheck(id, world);
+  if (!pins.ok) return pins;
+  const cast = musicCastFit(id, world);
+  if (cast && !cast.ok) return { ok: false, said: [...pins.said, ...cast.said] };
+  const r = cast ? { ok: true, said: [...pins.said, ...cast.said] } : pins;
+  if (!existsSync3(join3(world, "music", id, "parts.json"))) return r;
   const problems = madePartsProblems(id, world, musicKitFor(world));
   if (problems.length) return { ok: false, said: [...r.said, ...problems] };
   const made = JSON.parse(readFileSync3(join3(world, "music", id, "parts.json"), "utf8"));
@@ -7430,7 +7486,7 @@ function lagOf(made, back) {
   const n = loud.length ? win : Math.max(0, made.length - 2 * reach);
   if (!loud.length) loud.push({ at: reach, e: 0 });
   if (n <= 0) return 0;
-  const own = loud.map((w) => {
+  const own2 = loud.map((w) => {
     let mm = 0;
     for (let k = 0; k < n; k += step) mm += made[w.at + k] * made[w.at + k];
     return mm;
@@ -7441,7 +7497,7 @@ function lagOf(made, back) {
     let score = 0;
     for (let j = 0; j < loud.length; j++) {
       const at = loud[j].at;
-      const mm = own[j];
+      const mm = own2[j];
       let c = 0;
       let bb = 0;
       for (let k = 0; k < n; k += step) {
@@ -8423,7 +8479,8 @@ async function main() {
   nswp music make <work> --repin [--world dir] [--kit dir]
                                                           its made parts, as they are, pinned to the engine files that make
                                                           them (only where those files made them, byte for byte)
-  nswp music check <work> [--world dir]                  whether its files, and any made parts, still match their pins`);
+  nswp music check <work> [--world dir]                  whether its files, and any made parts, still match their pins, and a
+                                                         served work fits the first one's cast (world.json "musicCast": "every" to skip, "singers" for the choir alone)`);
   return cmd ? 1 : 0;
 }
 main().then(
