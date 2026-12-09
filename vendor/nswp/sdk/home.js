@@ -31,6 +31,7 @@ import {
   facingStep,
   freePlace,
   frontOf,
+  gateGlowGeometry,
   inFrame,
   offerTilesInfo,
   onFootprint,
@@ -40,7 +41,7 @@ import {
   seatWords,
   taken,
   wireFrameGeometry
-} from "./shared-UTGG4JG3.js";
+} from "./shared-3APICX2O.js";
 import "./shared-KGNTUJPZ.js";
 import {
   OFFER_ICONS
@@ -146,6 +147,7 @@ export {
   facingStep,
   freePlace,
   frontOf,
+  gateGlowGeometry,
   inFrame,
   loopFrames,
   metalTone,
