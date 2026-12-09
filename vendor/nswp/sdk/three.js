@@ -22,6 +22,7 @@ import {
   HELD_HOLD,
   HELD_HOLD_TOUCH,
   HELD_NUDGE_MOST,
+  HELD_OVER,
   HELD_SMALLEST,
   HELD_TAG,
   INTENSE_COMFORT,
@@ -106,6 +107,7 @@ import {
   doorRow,
   doorsOnArc,
   doorsTooClose,
+  drawnOver,
   faceAsMeant,
   fetchCancelled,
   figureAction,
@@ -122,6 +124,7 @@ import {
   identityHost,
   identitySection,
   identityWords,
+  isDrawnOver,
   isIntense,
   itemIn,
   keyIn,
@@ -175,7 +178,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-NN5MPDDS.js";
+} from "./shared-E3JLF2TP.js";
 import "./shared-TOA4FFDF.js";
 import {
   addDoorControls,
@@ -339,6 +342,7 @@ export {
   HELD_HOLD_TOUCH,
   HELD_NUDGE_MOST,
   HELD_ONE_HAND,
+  HELD_OVER,
   HELD_SMALLEST,
   HELD_TAG,
   INTENSE_COMFORT,
@@ -468,6 +472,7 @@ export {
   doorsTooClose,
   dotsBetween,
   dragTurn,
+  drawnOver,
   faceAsMeant,
   fetchCancelled,
   figureAction,
@@ -492,6 +497,7 @@ export {
   identityHost,
   identitySection,
   identityWords,
+  isDrawnOver,
   isIntense,
   itemIn,
   keyIn,
