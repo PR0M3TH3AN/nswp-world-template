@@ -18,7 +18,7 @@ import * as THREE from "three";
 import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace } from "nswp-sdk/home";
-import { hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
+import { floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -926,19 +926,13 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     if (far > most) spotAt.set(headAt.x + (dx / far) * most, 0, headAt.z + (dz / far) * most);
     return spotAt;
   };
-  const visible = (o: THREE.Object3D | null) => {
-    for (; o; o = o.parent) if (!o.visible) return false;
-    return true;
-  };
   /**
    * Whether the ray reaches the floor it was last pointed at. Pointing at a thing is not pointing at the floor
-   * behind it: if anything solid is in the way, the scene's own handling of that thing stands.
+   * behind it: if anything solid is in the way, the scene's own handling of that thing stands. The kit's
+   * `floorIsClear`: shown, opaque things tried by their boxes, only large ones by their triangles (every triangle of
+   * the scene took a third of a desk's time with a mouse over the floor of a big place).
    */
-  const floorIsClear = () => {
-    const toFloor = raycaster.ray.origin.distanceTo(floorHit);
-    const inTheWay = raycaster.intersectObjects(scene.children, true).find((h) => (h.object as THREE.Mesh).isMesh && h.object !== reticle && visible(h.object));
-    return !(inTheWay && inTheWay.distance < toFloor - 0.05);
-  };
+  const floorIsClear = () => floorClearOf(raycaster, floorHit, scene.children, { skip: (o) => o === reticle });
   // Where a press would take them, where they are going and the way there: drawn for this visitor and nobody else.
   const marks = createFloorMarks(controls.theme.accent);
   scene.add(marks.group);
