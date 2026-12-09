@@ -3,7 +3,7 @@ import {
 } from "./shared-EGXGKKYY.js";
 import {
   visitorsOwnRow
-} from "./shared-X5CTD5HE.js";
+} from "./shared-BHIJL6IV.js";
 import {
   KIT_QUESTION_TABS,
   OFFER_ROW,
@@ -12,7 +12,7 @@ import {
   loadPicture,
   plainPress,
   viewCovers
-} from "./shared-DYKQCHV5.js";
+} from "./shared-AA4O55PP.js";
 import {
   changeSettings,
   currentSettings,
@@ -24,7 +24,7 @@ import {
   setSaver,
   sinceHere,
   speakMenu
-} from "./shared-BNZCY7DT.js";
+} from "./shared-TST5UJSK.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/menu-above.ts
@@ -511,6 +511,9 @@ function portAbove(controls, opts = {}) {
     if (view.presence !== "hidden" && view.keys.menu && e.key.toLowerCase() === view.keys.menu) return tell("menu");
     if (view.keys.hotbar && view.presence === "full" && MENU_KEYS.includes(e.key) && /^[1-9]$/.test(e.key)) tell(e.key);
   };
+  const stopOpening = controls.onSignal((name) => {
+    if (name === "openMenu" && has) tell("menu");
+  });
   const swallow = (e) => {
     if (has && e.code === SUMMON_KEY && plainPress(e)) e.stopImmediatePropagation();
   };
@@ -575,6 +578,7 @@ function portAbove(controls, opts = {}) {
       hearPlaying(false);
       keys?.removeEventListener("keydown", onKey, listening);
       keys?.removeEventListener("keyup", swallow, listening);
+      stopOpening();
       watchers.clear();
       know();
       stopCover();

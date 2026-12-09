@@ -106,6 +106,7 @@ import {
   doorRow,
   doorsOnArc,
   doorsTooClose,
+  faceAsMeant,
   fetchCancelled,
   figureAction,
   fitToSize,
@@ -113,6 +114,7 @@ import {
   freshAction,
   hallMayShow,
   hallPicturesInfo,
+  headYaw,
   heldModelOn,
   heldTagLines,
   hereAs,
@@ -158,6 +160,7 @@ import {
   takePicture,
   takeSelfie,
   textSprite,
+  turnAbout,
   turnVisitor,
   useWorldSigner,
   viewScale,
@@ -172,8 +175,8 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-3APICX2O.js";
-import "./shared-KGNTUJPZ.js";
+} from "./shared-CNV62UZA.js";
+import "./shared-TOA4FFDF.js";
 import {
   addDoorControls,
   vouchedWords
@@ -194,13 +197,13 @@ import {
   addSoundControls,
   createSounds,
   saveFile
-} from "./shared-SZIY6XM4.js";
-import "./shared-RSTV3LFW.js";
+} from "./shared-ZOLFVTBF.js";
+import "./shared-LILOH4LO.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
   resumeFullscreen
-} from "./shared-BS6DG456.js";
+} from "./shared-U4ZMG626.js";
 import {
   CROUCH_DROP,
   CROUCH_EASE_S,
@@ -240,7 +243,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-X5CTD5HE.js";
+} from "./shared-BHIJL6IV.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -256,7 +259,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-DYKQCHV5.js";
+} from "./shared-AA4O55PP.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -271,7 +274,7 @@ import {
   reportSettings,
   startingForm,
   usedForm
-} from "./shared-BNZCY7DT.js";
+} from "./shared-TST5UJSK.js";
 import {
   browserVoice,
   computerVoice,
@@ -294,8 +297,9 @@ import {
   holdInHand,
   howHeld,
   mirroredGrip,
-  palmOnGrip
-} from "./shared-QBZSXTUV.js";
+  palmOnGrip,
+  shareSkeletons
+} from "./shared-LURF4TS5.js";
 import "./shared-QLSLERQ3.js";
 export {
   ADD_REFUSED,
@@ -464,6 +468,7 @@ export {
   doorsTooClose,
   dotsBetween,
   dragTurn,
+  faceAsMeant,
   fetchCancelled,
   figureAction,
   fitToSize,
@@ -474,6 +479,7 @@ export {
   fullscreenWaiting,
   hallMayShow,
   hallPicturesInfo,
+  headYaw,
   heldInPalm,
   heldKey,
   heldModelOn,
@@ -541,6 +547,7 @@ export {
   setShowsItems,
   setShowsPictures,
   setVisitorFov,
+  shareSkeletons,
   showsBought,
   showsItems,
   showsPictures,
@@ -554,6 +561,7 @@ export {
   takeSelfie,
   textSprite,
   toPcm16,
+  turnAbout,
   turnVisitor,
   useWorldSigner,
   usedForm,
