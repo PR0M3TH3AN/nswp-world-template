@@ -18,7 +18,7 @@ import * as THREE from "three";
 import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace } from "nswp-sdk/home";
-import { floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
+import { floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -639,6 +639,29 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
    * them first, naming where the door says it leads. Walked into, there is nothing to bring up: they are already
    * going through it, so they go. Either way their Airlock shows the real address next.
    */
+  /**
+   * The doorway they went into, while the page waits on the browser to take them through it. Let go of when the door
+   * didn't open (`stayed`: a step back out of it, on the side they came from, and a line saying so), or, walked into,
+   * once they walk a metre away from it: never a door that stays dead for the rest of a visit (NSWP
+   * docs/backlog/door-didnt-open.md), as the kit's own worlds do.
+   */
+  let waitingOn: THREE.Object3D | null = null;
+  let cameFrom = 1;
+  const waitOn = (door: THREE.Object3D) => {
+    waitingOn = door;
+    cameFrom = fromDoorway(door, camera.getWorldPosition(new THREE.Vector3()));
+  };
+  const letGo = (say: boolean) => {
+    const door = waitingOn;
+    if (!door || !state.leaving) return;
+    waitingOn = null;
+    state.leaving = false;
+    document.body.classList.remove("leaving");
+    if (crossing.state === "leaving" || crossing.state === "shut") crossing.dismiss();
+    if (!say) return;
+    stepOutOfDoor(door, rig, camera, cameFrom);
+    controls.say(DOOR_STAYED.words);
+  };
   const go = async (gate: PortalGate, how: "chosen" | "walked" = "chosen") => {
     if (state.leaving) return;
     state.leaving = true;
@@ -652,7 +675,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     const hallDoor = hallOf.get(gate)?.doorOf(gate);
     if (how === "chosen") await crossing.leave({ title: hallDoor?.label ?? String(gate.group.userData.label ?? "another place"), address: hostOf(gate.destination.url) || (hallDoor ? "a world on Nostr" : "") });
     document.body.classList.add("leaving");
-    await portal.go(gate.destination, { xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() });
+    waitOn(gate.group);
+    await portal.go(gate.destination, { xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow(), stayed: () => letGo(true) });
   };
   const goHome = async () => {
     const back = arrival.returnAirlock();
@@ -1866,6 +1890,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       // Walking into a doorway goes through it, on foot or in a headset, with nothing brought up first.
       const through = state.ready ? walkedInto() : null;
       if (through) void go(through, "walked");
+      // A doorway walked into that hasn't taken them: let go of once they walk away from it.
+      if (waitingOn && state.left === "walked" && Math.abs(fromDoorway(waitingOn, headAt)) >= DOOR_STAYED.back) letGo(false);
       panels!.aim(panelAimed);
       for (const g of gates) g.aimed = g === aimed ? 1 : 0;
       for (const g of ownGates) g.update(t, dt);
