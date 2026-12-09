@@ -264,7 +264,10 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   it is put). Give the mesh a `name`. What they hold moves on their screen
   only. A thing of your own held as a Bag item is (a blaster, a torch):
   `ctx.hold(thing, how, { use, second, onSecond })`, and the kit does its
-  hands, its tag, the other hand taking it and the room seeing it.
+  hands, its tag, the other hand taking it and the room seeing it. At a desk
+  and on a phone it is drawn over the world so a wall never cuts into it, and
+  true to depth in a headset; for a held thing your scene draws itself,
+  `drawnOver(thing, true)` from `nswp-sdk/three`.
   **Never make a stick, a grip or a button the only way to do
   something a visitor needs.** Most visitors have a mouse, a touch screen or
   a single pinch, so everything must also work by pointing and selecting.
@@ -343,8 +346,10 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   the way `home.json` names one.
   `position` is where the doorway stands on the floor. The plumbing does the
   rest: it animates the doorway, looks up the place's name for the sign, and
-  handles clicking it, pointing at it in VR and walking through it. A portal
-  works whenever it is visible. For an exit that appears later, either add it
+  handles clicking it, pointing at it in VR and walking through it. A door
+  that doesn't open (the visitor's browser said no, or never answered) puts
+  them a step back out of it, says so, and works again: the plumbing does
+  that too. A portal works whenever it is visible. For an exit that appears later, either add it
   later, or add it at the start and set `gate.group.visible = false` until
   then.
 - **Casual and intense.** There are two ways to move, and the menu calls
