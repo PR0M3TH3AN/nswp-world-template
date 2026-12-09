@@ -385,6 +385,14 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   no `<audio>` tags or audio contexts of your own, nothing from another site,
   nothing before the visitor's first touch, and nothing that goes round their
   volumes.
+- **The console in your style.** `"ui"` in `world.json`: `hud` is `"full"`,
+  `"restyled"` or `"own"`; `skin` gives `accent`, `ink`, `glass`, `warn`,
+  `corners`, `type`, `icons`, `bar`, `size` and per-piece looks (`bar`,
+  `console`, `panels`, `prompts`, `meters`); `mark` gives `corner` and `dim`.
+  At `"own"` the scene draws its HUD and must say its actions with
+  `ctx.controls.means`. Never draw a menu of your own: a button that opens the
+  console calls `ctx.controls.openMenu()`. Never hide the mark or take a way
+  back (the M key, the summons). Fix every `ui` warning `npm run check` gives.
 - **The room's echo.** `"acoustics": { "reverb": { "decay": 4.5 } }` in
   `world.json` makes the place sound like a room of that size (see
   `sounds/README.md`); `ctx.acoustics(…)` changes it as the visitor moves
