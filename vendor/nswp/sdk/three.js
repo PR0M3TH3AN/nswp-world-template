@@ -6,8 +6,6 @@ import {
   CASUAL_COMFORT,
   CHAMBER_ORDER,
   DEFAULT_COMFORT,
-  DOOR_REACH,
-  DOOR_SPACING,
   FRAME_GUARD_SAYS,
   FROM_YOUR_PHONE,
   GATE_TIMES,
@@ -108,6 +106,7 @@ import {
   fitToSize,
   followHall,
   freshAction,
+  hallMayShow,
   hallPicturesInfo,
   hereAs,
   identityAction,
@@ -165,7 +164,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-WFGPXJXN.js";
+} from "./shared-ICG2WIO4.js";
 import "./shared-X2K6OFQP.js";
 import {
   addDoorControls,
@@ -187,8 +186,8 @@ import {
   addSoundControls,
   createSounds,
   saveFile
-} from "./shared-ZXK27IZS.js";
-import "./shared-M7T7X732.js";
+} from "./shared-GNAD5HMP.js";
+import "./shared-Y4ZS4ANK.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
@@ -276,12 +275,14 @@ import {
 } from "./shared-UBZ34GUM.js";
 import {
   DOCENT_LIMITS,
+  DOOR_REACH,
+  DOOR_SPACING,
   HELD_CLOSED,
   HELD_ONE_HAND,
   PERSON_FACES,
   createDocent,
   howHeld
-} from "./shared-XIJXA3R2.js";
+} from "./shared-UR4OFRLK.js";
 import "./shared-QLSLERQ3.js";
 export {
   ADD_REFUSED,
@@ -453,6 +454,7 @@ export {
   foundRelays,
   freshAction,
   fullscreenWaiting,
+  hallMayShow,
   hallPicturesInfo,
   heldKey,
   hereAs,
