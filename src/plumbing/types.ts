@@ -51,6 +51,13 @@ export interface WorldConfig {
    */
   acoustics?: unknown;
   /**
+   * How the visitor's console is drawn here: `{ hud, skin, mark }` (the kit's "A world's skin"). `hud` is "full" (as
+   * always, in the skin's colours), "restyled" (the same pieces with your corners, type, icon weight, bar side and
+   * size) or "own" (only the mark: your scene draws its HUD, and must say its actions with `ctx.controls.means`).
+   * Left out, the console as always, in your home's accent.
+   */
+  ui?: unknown;
+  /**
    * Whether this world's page may run WebAssembly, for an engine shipped as WebAssembly (Godot, a voice or a physics
    * engine). The site's own setting, read by the build into the page's rules (`'wasm-unsafe-eval'`), and not part of
    * the signed announcement. Off unless true.

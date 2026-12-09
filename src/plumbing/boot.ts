@@ -232,7 +232,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // and the console draws it in a headset; neither has any logic of its own.
   // The console takes this world's accent unless the visitor has chosen a look.
   // world.json's `controls` says how much room they take; a scene can change that as it goes.
-  const controls = createControls({ title: config.world.title, address: new URL(config.world.url).host, theme: { accent: layout.room.accent }, ...config.controls });
+  const controls = createControls({ title: config.world.title, address: new URL(config.world.url).host, theme: { accent: layout.room.accent }, ...(config.ui !== undefined ? { ui: config.ui } : {}), ...config.controls });
   // The visitor's menu. Shown in its client's frame, this world asks the page above whether it has the menu
   // (`portAbove`). If it does, this page draws none: it describes itself upward and takes presses back, and the
   // client's bar, Home and pins are the visitor's own, the same as in every other world. If not, or nothing is said in

@@ -362,6 +362,16 @@ and they appear in both. A scene with an interface of its own can turn the
 controls down to one small mark in a corner (`"quiet"`), as the example game
 does, or set that for the whole world in `world.json`.
 
+**Your style on the controls.** `"ui"` in `world.json` draws them in your
+world's style: `{ "hud": "restyled", "skin": { "accent": "#ff9f1c",
+"corners": "square", "type": "mono", "icons": "bold", "bar": "top" } }`.
+`"hud": "own"` leaves only the mark, for a scene that draws its own HUD; it
+must say what a player can do (`ctx.controls.means`), or the bar stays. The
+mark, the M key and the summons always bring the console back, and a button
+of yours can too: `ctx.controls.openMenu()`. Colours too faint to read are
+lifted, and `npm run check` says which. A visitor can choose to see every
+world in BitPortal's own look instead.
+
 ### Keeping the kit up to date
 
 Your world carries its own copy of the kit, so nobody else can change what

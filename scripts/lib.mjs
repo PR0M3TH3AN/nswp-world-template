@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { acousticsProblems, buildLayoutEvent, buildWorldEvent, CARRY_CSP, CARRY_HTML, carryScript, cleanItemLists, cleanItemsRule, cleanLightningAddress, cleanMove, itemListsIssue, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, withCarryTag, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, stockIssue, verifyEvent } from "../vendor/nswp/nswp-core.js";
+import { acousticsProblems, uiProblems, buildLayoutEvent, buildWorldEvent, CARRY_CSP, CARRY_HTML, carryScript, cleanItemLists, cleanItemsRule, cleanLightningAddress, cleanMove, itemListsIssue, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, withCarryTag, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, stockIssue, verifyEvent } from "../vendor/nswp/nswp-core.js";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const dist = join(root, "dist");
@@ -377,6 +377,10 @@ export function validate({ config, home, pictures }) {
   if (config.sharedMusic !== undefined && typeof config.sharedMusic !== "boolean") errors.push('world.json: "sharedMusic" is true or false.');
   // The room's echo, each number within its bounds (the kit's `acousticsProblems`).
   errors.push(...acousticsProblems(config.acoustics).map((p) => `world.json: ${p}.`));
+  // How the visitor's console is drawn here (the kit's `uiProblems`): what it can't read, and colours it must lift to read.
+  const ui = uiProblems(config.ui);
+  errors.push(...ui.errors.map((p) => `world.json: ui: ${p}`));
+  warnings.push(...ui.warnings.map((p) => `world.json: ui: ${p}`));
   const wasm = webassemblyProblem(config);
   if (wasm) errors.push(wasm);
   // The works it performs, each brought in and as its pins say. Its engine is WebAssembly: without it on, the browser
