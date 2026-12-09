@@ -7,6 +7,7 @@ import {
   CASUAL_COMFORT,
   CHAMBER_ORDER,
   DEFAULT_COMFORT,
+  DOOR_STAYED,
   FRAME_GUARD_SAYS,
   FROM_YOUR_PHONE,
   GATE_TIMES,
@@ -112,8 +113,10 @@ import {
   fetchCancelled,
   figureAction,
   fitToSize,
+  floorIsClear,
   followHall,
   freshAction,
+  fromDoorway,
   hallMayShow,
   hallPicturesInfo,
   headYaw,
@@ -160,6 +163,7 @@ import {
   signerNamed,
   someOf,
   speechSprite,
+  stepOutOfDoor,
   takePicture,
   takeSelfie,
   textSprite,
@@ -168,6 +172,7 @@ import {
   useWorldSigner,
   viewScale,
   watchFresh,
+  whenSessionGranted,
   whenWindowGone,
   withinBudget,
   worldBagAdd,
@@ -178,8 +183,8 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-E3JLF2TP.js";
-import "./shared-TOA4FFDF.js";
+} from "./shared-KXL2J24H.js";
+import "./shared-4AL37Q4C.js";
 import {
   addDoorControls,
   vouchedWords
@@ -321,6 +326,7 @@ export {
   DOCENT_LIMITS,
   DOOR_REACH,
   DOOR_SPACING,
+  DOOR_STAYED,
   DOUBLE_TAP,
   DRAG_LOOK,
   FACE_RATE,
@@ -477,10 +483,12 @@ export {
   fetchCancelled,
   figureAction,
   fitToSize,
+  floorIsClear,
   followHall,
   formFor,
   foundRelays,
   freshAction,
+  fromDoorway,
   fullscreenWaiting,
   hallMayShow,
   hallPicturesInfo,
@@ -562,6 +570,7 @@ export {
   someOf,
   speechSprite,
   startingForm,
+  stepOutOfDoor,
   strideOf,
   takePicture,
   takeSelfie,
@@ -578,6 +587,7 @@ export {
   wasRefreshed,
   watchFov,
   watchFresh,
+  whenSessionGranted,
   whenWindowGone,
   withinBudget,
   worldBagAdd,
