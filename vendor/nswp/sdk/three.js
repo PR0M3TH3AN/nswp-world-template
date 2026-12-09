@@ -90,6 +90,7 @@ import {
   createPortalWindow,
   createPresence,
   createProfiles,
+  createRoomIds,
   createSaves,
   createScores,
   createSelling,
@@ -108,6 +109,7 @@ import {
   freshAction,
   hallMayShow,
   hallPicturesInfo,
+  heldModelOn,
   hereAs,
   identityAction,
   identityHost,
@@ -164,8 +166,8 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-ICG2WIO4.js";
-import "./shared-X2K6OFQP.js";
+} from "./shared-4NF5LX4Q.js";
+import "./shared-KGNTUJPZ.js";
 import {
   addDoorControls,
   vouchedWords
@@ -186,13 +188,13 @@ import {
   addSoundControls,
   createSounds,
   saveFile
-} from "./shared-GNAD5HMP.js";
-import "./shared-Y4ZS4ANK.js";
+} from "./shared-WPC5PGDJ.js";
+import "./shared-RSTV3LFW.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
   resumeFullscreen
-} from "./shared-7OVE4TOR.js";
+} from "./shared-BS6DG456.js";
 import {
   CROUCH_DROP,
   CROUCH_EASE_S,
@@ -232,7 +234,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-S2HTAOLP.js";
+} from "./shared-X5CTD5HE.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -248,7 +250,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-LFNJTOEK.js";
+} from "./shared-DYKQCHV5.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -263,7 +265,7 @@ import {
   reportSettings,
   startingForm,
   usedForm
-} from "./shared-LIRQJUZY.js";
+} from "./shared-BNZCY7DT.js";
 import {
   browserVoice,
   computerVoice,
@@ -281,8 +283,13 @@ import {
   HELD_ONE_HAND,
   PERSON_FACES,
   createDocent,
-  howHeld
-} from "./shared-UR4OFRLK.js";
+  heldInPalm,
+  heldTurn,
+  holdInHand,
+  howHeld,
+  mirroredGrip,
+  palmOnGrip
+} from "./shared-QBZSXTUV.js";
 import "./shared-QLSLERQ3.js";
 export {
   ADD_REFUSED,
@@ -425,6 +432,7 @@ export {
   createPortalWindow,
   createPresence,
   createProfiles,
+  createRoomIds,
   createSaves,
   createScores,
   createSelling,
@@ -456,8 +464,12 @@ export {
   fullscreenWaiting,
   hallMayShow,
   hallPicturesInfo,
+  heldInPalm,
   heldKey,
+  heldModelOn,
+  heldTurn,
   hereAs,
+  holdInHand,
   howHeld,
   identityAction,
   identityHost,
@@ -473,6 +485,7 @@ export {
   lookAfter,
   lookScale,
   mayHold,
+  mirroredGrip,
   offerItemFor,
   onBoughtChange,
   onClientSignIn,
@@ -485,6 +498,7 @@ export {
   overHatLimits,
   padMeanings,
   paintHealth,
+  palmOnGrip,
   panoramaTexture,
   partOnView,
   pictureAverage,
