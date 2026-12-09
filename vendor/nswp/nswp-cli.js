@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.142.0";
+var KIT_VERSION = "0.143.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -5209,6 +5209,26 @@ var FILE_LIMITS = {
   bytes: 25 * 1024 * 1024,
   /** The most characters in its name. */
   name: 120
+};
+
+// packages/core/dist/vr-way.js
+var VR_CONFIRM = {
+  /** The press that says yes can't be made sooner than this after the question is shown. */
+  guardMs: 900,
+  /** Nor later than this: the signer takes no answer after a minute. */
+  withinMs: 6e4,
+  /** The most lines of words one question carries; more are left off. */
+  lines: 40,
+  /** The most files a pick offers; more are left off. */
+  files: 200,
+  /** One line of BitLogin's words. */
+  lineChars: 300,
+  /** The most accounts an Allow offers to answer as; more are left off. */
+  accounts: 12,
+  /** An account's picture on an Allow: a PNG or JPEG sent whole, at most this many bytes... */
+  pictureBytes: 24 * 1024,
+  /** ...and at most this many pixels on a side (checked where it is drawn: a larger one isn't drawn). */
+  picturePx: 96
 };
 
 // packages/core/dist/pass.js
