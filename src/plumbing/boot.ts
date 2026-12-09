@@ -401,6 +401,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   let meNow: () => string | null = () => null;
   // The room as a jukebox needs it (`ctx.jukeboxChannel`): none until the room is made, then one for each room.
   let jukeboxNow: () => JukeboxChannel | null = () => null;
+  // The room's presence, once it is made further down (`ctx.presence.heads()` reads it): null until then.
+  let presenceNow: Presence | null = null;
   const scenePlay: WorldPlay | null = itemsRule === "play" && config.world.capabilities?.includes("rooms") ? worldPlay(() => playNow, { items, listen: (fn) => void landedFns.add(fn), me: () => meNow() }) : null;
   // Scores and achievements, where world.json names boards or achievements (NSWP-15, NSWP-16): kept on the device as
   // they are earned, and posted or shown only at the visitor's own press. As the kit's own worlds keep them.
@@ -512,6 +514,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     bench,
     glowWalls: glowWallsOf,
     jukeboxChannel: () => jukeboxNow(),
+    // Where the room's others are (`ctx.presence.heads()`): none before the room's presence is made.
+    presence: { heads: () => presenceNow?.roomHeads() ?? [] },
     grabbable(object, options) {
       if (input) input.grabbable(object, options);
       else toHold.push([object, options]);
@@ -1154,8 +1158,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // Sticks, grips and buttons, for visitors who have them. They add to pointing and selecting and never
   // replace it. A stick's step is the same step as a select on the floor.
   // The room and what is in hand are made further down, where this world has rooms: the headset's input asks for
-  // them as it is then.
-  let presenceNow: Presence | null = null;
+  // them as it is then (`presenceNow`, above).
   input = createXrInput({
     renderer,
     scene,
@@ -1477,7 +1480,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       const now = travelling();
       return { has: true, joined: now.joined, mic: now.joined ? now.mic : null, count: presence.session ? presence.people().length : 0 };
     };
-    itemControls = addItemControls(controls, { play: () => presence.play, holdingHand: () => presence.holdingHand, dom: renderer.domElement, sight: (on) => presence.setSighting(on), presenting: () => renderer.xr.isPresenting });
+    // "Swap hands" in the Bag tab at a desk and on a phone, as the kit's own worlds have it: what is held goes into the
+    // other hand, drawn on the left of the view. In a headset the free hand's grip on it does the same (presence's own).
+    itemControls = addItemControls(controls, { play: () => presence.play, holdingHand: () => presence.holdingHand, dom: renderer.domElement, sight: (on) => presence.setSighting(on), presenting: () => renderer.xr.isPresenting, swap: { holds: () => !!presence.holding, side: () => presence.heldSide, swap: () => presence.swapHands() } });
     hooks.thumbs = () => itemControls?.thumbs() ?? null;
     hooks.play = () => presence.play?.info() ?? null;
     hooks.itemUse = () => presence.play?.use();

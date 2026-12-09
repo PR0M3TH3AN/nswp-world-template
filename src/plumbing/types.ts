@@ -2,7 +2,7 @@
 import type * as THREE from "three";
 import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@nswp/core";
 import type { Footprint, GlowWalls, GlowWallsOptions, MeshBuilder, PortalGate, Seat, V3 } from "nswp-sdk/home";
-import type { Achievements, DoorHall, FigureStyle, GrabOptions, PanelContent, PanelPlace, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
+import type { Achievements, DoorHall, FigureStyle, GrabOptions, PanelContent, PanelPlace, RoomHead, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
 import type { Captions, JukeboxChannel, Performer } from "nswp-sdk/music";
 
@@ -181,6 +181,13 @@ export interface SceneContext {
    * the jukebox's words: the room's others stay the kit's.
    */
   jukeboxChannel(): JukeboxChannel | null;
+  /**
+   * Where the room's other members are now, for your NPCs and bodies to keep room from live players: `ctx.presence.heads()`
+   * gives each as `{ id, at }`, `at` their head in the world's space (x, height, z) and `id` this page's own name for them
+   * (`m1`, `m2`, ...), the same while the page is open. Never their key or their name. Only those drawn here, never the
+   * visitor themselves; empty out of a room. Read only: ask it each frame.
+   */
+  presence: { heads(): RoomHead[] };
   /** How the visitor arrived, or null if they came by an ordinary link. */
   arrival: Arrival | null;
   /**

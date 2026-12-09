@@ -83,6 +83,12 @@ grid). `room.color` is the ground's colour and `room.accent` is the colour of
 its light: the grid, the edges of things, anything that glows. The home is
 drawn as a dark ground ruled with light under a night sky, with modelled
 walls and furniture of dark metal.
+
+The menu takes `room.accent` too. Inside BitPortal, or any client that draws
+the menu over your world, the client's own bar and menu are drawn in it as
+well (NSWP-02, "A client that keeps the screen"). Pick an accent that reads on
+dark glass; a client lightens one that doesn't. The visitor's own choice of
+colours, made in their client, still wins.
 [`RULES.md`](RULES.md) has the room's measurements and how each item sits.
 
 A portal is an arched doorway with a sign above it. The sign's second line is
@@ -190,7 +196,9 @@ again after changing this, so doors elsewhere say the same.
   ordinary meshes, and nothing of yours has to be an item.
 - **A person is reached only if their own device says so.** With no rule of your own, it takes from their health
   (five, back by itself). A visitor can mute one person's items from that person's card.
-- **Fire and Reload** are on the bar, on the mouse and R at a desk. In a headset, Fire is the trigger, and Reload is B or Y on the hand that holds it.
+- **Fire and Reload** are on the bar, on the mouse and R at a desk. In a headset, Fire is the trigger and Reload is B or Y on the hand that holds it, and a tag over that hand says so when it is taken up and while the thumb rests on B or Y.
+- **The other hand takes it.** In a headset, the free hand's grip pressed on what the other holds takes it into that hand; the trigger, B or Y and the tag follow, and others in the room see it in that hand. At a desk and on a phone, "Swap hands" in the Bag tab draws it on the left, and the lines said over the view move to the right, clear of it.
+- **A thing of your world's own, held in the kit's hand:** `holdInHand(thing, palm, how, side, points)` from `nswp-sdk/three`, with `palm` from `heldModelOn(grip)?.palm`.
 
 The locked box needs your host to serve `item-box.html` under its own rules and without your site's. The build
 writes that for Vercel (`vercel.json`) and Cloudflare Pages (`_headers`). On a host that can't, the box doesn't
@@ -299,6 +307,10 @@ stands a wall of light rising from the floor and fading to nothing, with
 traces running along it: light only, never in the way of a press, and still
 for a visitor with Motion off. A hall of doors stands its own with
 `walls: true`.
+Where the room's others are: `ctx.presence.heads()` gives `{ id, at }` for
+each other member, where their head is in the world (x, height, z) under an id
+of the page's own (`m1`, `m2`, ...), never their key or name. Empty out of a
+room. For NPCs and bodies that keep room from live players: ask it each frame.
 A click while they are walking adds to the path from where the last click
 ended, so a path is clicked out as it is walked, and the view turns to face
 the way they are going. Two clicks close together are a run straight there.
