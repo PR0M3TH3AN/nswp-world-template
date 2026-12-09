@@ -1,10 +1,5 @@
 import {
-  BENCH_LENGTH,
-  BENCH_LONGEST,
-  BENCH_SHORTEST,
   BODY_RADIUS,
-  DOOR_GLOW_FADE_S,
-  DOOR_GLOW_STRENGTH,
   FOOTPRINT_MOST,
   GLOW_MOTES_MOST,
   GLOW_RUN_SHORTEST,
@@ -14,35 +9,16 @@ import {
   GLOW_WALL_HEIGHT,
   GLOW_WALL_LANE,
   GROUND,
-  MeshBuilder,
   OFFER_COLUMN_X,
   OFFER_TILE,
   OFFER_TILES_KEPT,
-  PORTAL_HEIGHT,
-  PORTAL_WIDTH,
   SEAT_FRONT_M,
   SEAT_NEAR_M,
   SEAT_PLACE,
   SEAT_TAKEN_M,
-  addArchFrame,
-  addBench,
-  addCrystal,
-  addGyro,
-  addHelix,
-  addKnot,
-  addLamp,
-  addPictureFrame,
-  addPlant,
-  addPlinth,
-  addSpiral,
-  addTable,
-  addTree,
-  addWall,
   archFrameGeometry,
-  bandProfile,
   cleanFootprint,
   cleanSeat,
-  createAlloy,
   createDoorOffers,
   createEnvironment,
   createGlowWalls,
@@ -56,10 +32,6 @@ import {
   freePlace,
   frontOf,
   inFrame,
-  loopFrames,
-  metalTone,
-  mouldingPaint,
-  mouldingProfile,
   offerTilesInfo,
   onFootprint,
   placesOf,
@@ -68,20 +40,51 @@ import {
   seatWords,
   taken,
   wireFrameGeometry
-} from "./shared-WFGPXJXN.js";
+} from "./shared-ICG2WIO4.js";
 import "./shared-X2K6OFQP.js";
 import {
   OFFER_ICONS
 } from "./shared-OVTRXCLD.js";
 import "./shared-BLLATBJB.js";
-import "./shared-ZXK27IZS.js";
-import "./shared-M7T7X732.js";
+import "./shared-GNAD5HMP.js";
+import "./shared-Y4ZS4ANK.js";
 import "./shared-7OVE4TOR.js";
 import "./shared-S2HTAOLP.js";
 import "./shared-LFNJTOEK.js";
 import "./shared-LIRQJUZY.js";
 import "./shared-UBZ34GUM.js";
-import "./shared-XIJXA3R2.js";
+import {
+  BENCH_LENGTH,
+  BENCH_LONGEST,
+  BENCH_SHORTEST,
+  DOOR_GLOW_FADE_S,
+  DOOR_GLOW_STRENGTH,
+  MeshBuilder,
+  PORTAL_HEIGHT,
+  PORTAL_WIDTH,
+  STOOL_HEIGHT,
+  addArchFrame,
+  addBench,
+  addCrystal,
+  addGyro,
+  addHelix,
+  addKnot,
+  addLamp,
+  addPictureFrame,
+  addPlant,
+  addPlinth,
+  addSpiral,
+  addStool,
+  addTable,
+  addTree,
+  addWall,
+  bandProfile,
+  createAlloy,
+  loopFrames,
+  metalTone,
+  mouldingPaint,
+  mouldingProfile
+} from "./shared-UR4OFRLK.js";
 import "./shared-QLSLERQ3.js";
 export {
   BENCH_LENGTH,
@@ -110,6 +113,7 @@ export {
   SEAT_NEAR_M,
   SEAT_PLACE,
   SEAT_TAKEN_M,
+  STOOL_HEIGHT,
   addArchFrame,
   addBench,
   addCrystal,
@@ -121,6 +125,7 @@ export {
   addPlant,
   addPlinth,
   addSpiral,
+  addStool,
   addTable,
   addTree,
   addWall,

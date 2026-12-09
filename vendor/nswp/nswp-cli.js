@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.139.0";
+var KIT_VERSION = "0.140.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -3016,6 +3016,7 @@ function cleanItemsRule(rule) {
     return "allowed";
   return typeof rule === "string" && ITEM_RULES.includes(rule) ? rule : "none";
 }
+var WORLD_DISCOVERY = ["open", "doors"];
 var CATEGORIES = ["game", "experience", "social", "app", "site"];
 var COMFORT = {
   locomotion: ["stationary", "teleport", "smooth", "vehicle"],
@@ -3125,16 +3126,32 @@ function hasEventShape(v) {
   const e = v;
   return Number.isInteger(e.kind) && e.kind >= 0 && Number.isInteger(e.created_at) && typeof e.content === "string" && Array.isArray(e.tags) && e.tags.every((t) => Array.isArray(t) && t.every((x) => typeof x === "string")) && isHex64(e.pubkey) && isHex64(e.id) && typeof e.sig === "string" && HEX128.test(e.sig);
 }
+var VERIFIED_MOST = 4096;
+var verified = /* @__PURE__ */ new Set();
+var verifyCounts = { checked: 0, remembered: 0 };
 function verifyEvent(v) {
   if (!hasEventShape(v))
     return false;
   if (getEventHash(v) !== v.id)
     return false;
+  const key = v.id + v.sig + v.pubkey;
+  if (verified.has(key)) {
+    verifyCounts.remembered++;
+    return true;
+  }
+  verifyCounts.checked++;
+  let ok;
   try {
-    return schnorr.verify(hexToBytes(v.sig), hexToBytes(v.id), hexToBytes(v.pubkey));
+    ok = schnorr.verify(hexToBytes(v.sig), hexToBytes(v.id), hexToBytes(v.pubkey));
   } catch {
     return false;
   }
+  if (ok) {
+    if (verified.size >= VERIFIED_MOST)
+      verified.delete(verified.values().next().value);
+    verified.add(key);
+  }
+  return ok;
 }
 function getTags(e, name) {
   return e.tags.filter((t) => t[0] === name);
@@ -4115,6 +4132,8 @@ function buildWorldEvent(w) {
     tags.push(["a", listing, "", "access"]);
   if (w.byInvitation)
     tags.push(["by-invitation"]);
+  if (w.discovery)
+    tags.push(["discovery", w.discovery]);
   tags.push(["alt", `Spatial world listing: ${w.title}`]);
   return { kind: WORLD_KIND, created_at: w.createdAt ?? nowSeconds(), tags, content: w.description ?? "" };
 }
@@ -4359,6 +4378,18 @@ function parseWorldEvent(input, opts = {}) {
     c.warn("duplicate_tag", "tags.by-invitation", "by-invitation appears more than once.");
   if (invitation.some((t) => t.length > 1))
     c.warn("ignored_value", "tags.by-invitation", "by-invitation takes no value; what follows it is ignored.");
+  let doorsOnly = false;
+  for (const t of getTags({ tags }, "discovery")) {
+    const v = t[1];
+    if (v === void 0 || v === "")
+      c.warn("empty_tag", "tags.discovery", "discovery has no value; treated as not stated (found everywhere).");
+    else if (v === "doors")
+      doorsOnly = true;
+    else if (!WORLD_DISCOVERY.includes(v)) {
+      doorsOnly = true;
+      c.warn("unknown_discovery", "tags.discovery", `Unknown discovery "${v}"; treated as doors (found only through doors).`);
+    }
+  }
   const world = {
     d: d ?? "",
     title: title ?? "",
@@ -4406,6 +4437,8 @@ function parseWorldEvent(input, opts = {}) {
     world.access = access;
   if (invitation.length)
     world.byInvitation = true;
+  if (doorsOnly)
+    world.discovery = "doors";
   return c.result(world);
 }
 function doorPictureOwed(world) {
@@ -4426,6 +4459,28 @@ function softPictureMissing(world) {
 var DOOR_OFFERS = ["headset", "people", "voice", "items", "saves", "records", "by-invitation", "paid"];
 var MORE_OFFERS = ["tips", "doors", "looks", "by-name", "home"];
 var OFFERS = [...DOOR_OFFERS, ...MORE_OFFERS];
+
+// packages/core/dist/discovery.js
+var LED_THROUGH = ["door", "saved", "history", "address"];
+function discoveryOf(world) {
+  if (!world || typeof world !== "object")
+    return "open";
+  if ("tags" in world && Array.isArray(world.tags)) {
+    return getTags({ tags: world.tags }, "discovery").some((t) => typeof t[1] === "string" && t[1] !== "" && t[1] !== "open") ? "doors" : "open";
+  }
+  return world.discovery === "doors" ? "doors" : "open";
+}
+var keyOf = (world) => typeof world.pubkey === "string" && world.pubkey ? world.pubkey : null;
+function findable(world, through) {
+  if (discoveryOf(world) === "open")
+    return true;
+  if (typeof through === "object")
+    return keyOf(world) !== null && through.list === keyOf(world);
+  return LED_THROUGH.includes(through);
+}
+function gathered(things, through, worldOf = (t) => t) {
+  return things.filter((t) => findable(worldOf(t), through));
+}
 
 // packages/core/dist/owner-lists.js
 var LIST_KIND = 30078;
@@ -4916,71 +4971,151 @@ var RELAY_PICK = {
   graceMs: 1e3
 };
 var RELAY_ANSWER_MS = 1500;
-async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
-  const byId = /* @__PURE__ */ new Map();
-  const status = {};
-  await Promise.all([...new Set(relays)].map((url) => new Promise((resolve2) => {
+var RELAY_KEEP_MS = 3e4;
+var RELAY_SUBS_PER_SOCKET = 8;
+var conns = /* @__PURE__ */ new Map();
+var keepMs = () => typeof document !== "undefined" ? RELAY_KEEP_MS : 0;
+var relayCounts = { opened: 0, shared: 0 };
+function endConn(c, status) {
+  if (c.ended)
+    return;
+  c.ended = true;
+  clearTimeout(c.idle);
+  const list = conns.get(c.url)?.filter((x) => x !== c) ?? [];
+  if (list.length)
+    conns.set(c.url, list);
+  else
+    conns.delete(c.url);
+  c.ws.onopen = c.ws.onerror = c.ws.onclose = c.ws.onmessage = null;
+  try {
+    c.ws.close();
+  } catch {
+  }
+  const users = [...c.users];
+  c.users.clear();
+  for (const u of users)
+    u.ended(status);
+}
+function joinRelay(url, user) {
+  let c = conns.get(url)?.find((x) => !x.ended && !x.stale && x.users.size < RELAY_SUBS_PER_SOCKET);
+  if (c)
+    relayCounts.shared++;
+  else {
     let ws;
-    const subId = `nswp-${Math.random().toString(36).slice(2, 10)}`;
-    const done = (s) => {
-      if (status[url])
-        return;
-      status[url] = s;
-      clearTimeout(timer);
-      try {
-        if (ws.readyState === WebSocket.OPEN)
-          ws.send(JSON.stringify(["CLOSE", subId]));
-        ws.close();
-      } catch {
-      }
-      if (ws)
-        ws.onopen = ws.onerror = ws.onclose = ws.onmessage = null;
-      resolve2();
-    };
-    let timer = setTimeout(() => done("timeout"), timeoutMs);
-    const started = Date.now();
     try {
       ws = new WebSocket(url);
     } catch (e) {
-      done(`error: ${e instanceof Error ? e.message : String(e)}`);
-      return;
+      return `error: ${e instanceof Error ? e.message : String(e)}`;
     }
+    relayCounts.opened++;
+    const made = { url, ws, open: false, ended: false, users: /* @__PURE__ */ new Set(), idle: void 0, heard: 0, stale: false };
+    c = made;
+    conns.set(url, [...conns.get(url) ?? [], made]);
     ws.onopen = () => {
-      if (status[url])
-        return;
-      ws.send(JSON.stringify(["REQ", subId, filter]));
-      const left = timeoutMs - (Date.now() - started);
-      const fair = Math.min(timeoutMs, RELAY_ANSWER_MS);
-      if (left < fair) {
-        clearTimeout(timer);
-        timer = setTimeout(() => done("timeout"), fair);
-      }
+      made.open = true;
+      for (const u of [...made.users])
+        u.opened();
     };
-    ws.onerror = () => done("error: connection failed");
-    ws.onclose = () => done("closed");
+    ws.onerror = () => endConn(made, "error: connection failed");
+    ws.onclose = () => endConn(made, "closed");
     ws.onmessage = (msg) => {
+      made.heard++;
       let data;
       try {
         data = JSON.parse(String(msg.data));
       } catch {
         return;
       }
-      if (!Array.isArray(data) || data[1] !== subId)
+      if (!Array.isArray(data))
         return;
-      if (data[0] === "EVENT" && verifyEvent(data[2])) {
-        const fresh = !byId.has(data[2].id);
-        byId.set(data[2].id, data[2]);
-        if (fresh && o.onEvent) {
-          try {
-            o.onEvent(data[2]);
-          } catch {
-          }
-        }
-      } else if (data[0] === "EOSE")
-        done("eose");
-      else if (data[0] === "CLOSED")
-        done(`closed: ${String(data[2] ?? "")}`);
+      for (const u of [...made.users])
+        u.heard(data);
     };
+  }
+  clearTimeout(c.idle);
+  c.idle = void 0;
+  c.users.add(user);
+  return c;
+}
+function leaveRelay(c, user) {
+  if (!c.users.delete(user) || c.users.size || c.ended)
+    return;
+  const keep = keepMs();
+  if (!keep || c.stale)
+    endConn(c, "closed");
+  else
+    c.idle = setTimeout(() => endConn(c, "closed"), keep);
+}
+async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
+  const filters = Array.isArray(filter) ? filter : [filter];
+  if (!filters.length)
+    return { events: [], relays: {} };
+  const byId = /* @__PURE__ */ new Map();
+  const status = {};
+  await Promise.all([...new Set(relays)].map((url) => new Promise((resolve2) => {
+    const subId = `nswp-${Math.random().toString(36).slice(2, 10)}`;
+    let conn = null;
+    let asked = false;
+    const joinedAt = Date.now();
+    let heardBefore = 0;
+    const done = (s) => {
+      if (status[url])
+        return;
+      status[url] = s;
+      clearTimeout(timer);
+      const c = conn;
+      if (c && !c.ended) {
+        try {
+          if (asked && c.open)
+            c.ws.send(JSON.stringify(["CLOSE", subId]));
+        } catch {
+        }
+        if (s === "timeout" && c.heard === heardBefore)
+          c.stale = true;
+        leaveRelay(c, user);
+      }
+      resolve2();
+    };
+    let timer = setTimeout(() => done("timeout"), timeoutMs);
+    const user = {
+      opened() {
+        if (status[url] || asked || !conn)
+          return;
+        asked = true;
+        conn.ws.send(JSON.stringify(["REQ", subId, ...filters]));
+        const left = timeoutMs - (Date.now() - joinedAt);
+        const fair = Math.min(timeoutMs, RELAY_ANSWER_MS);
+        if (left < fair) {
+          clearTimeout(timer);
+          timer = setTimeout(() => done("timeout"), fair);
+        }
+      },
+      heard(data) {
+        if (data[1] !== subId)
+          return;
+        if (data[0] === "EVENT" && verifyEvent(data[2])) {
+          const fresh = !byId.has(data[2].id);
+          byId.set(data[2].id, data[2]);
+          if (fresh && o.onEvent) {
+            try {
+              o.onEvent(data[2]);
+            } catch {
+            }
+          }
+        } else if (data[0] === "EOSE")
+          done("eose");
+        else if (data[0] === "CLOSED")
+          done(`closed: ${String(data[2] ?? "")}`);
+      },
+      ended: (s) => done(s)
+    };
+    const joined = joinRelay(url, user);
+    if (typeof joined === "string")
+      return done(joined);
+    conn = joined;
+    heardBefore = joined.heard;
+    if (joined.open)
+      user.opened();
   })));
   return { events: [...byId.values()], relays: status };
 }
@@ -4998,35 +5133,38 @@ function latestAddressable(events) {
 async function publishEvent(relays, event, timeoutMs = 6e3) {
   const status = {};
   await Promise.all([...new Set(relays)].map((url) => new Promise((resolve2) => {
-    let ws;
+    let conn = null;
+    let sent = false;
     const done = (s) => {
       if (status[url])
         return;
       status[url] = s;
       clearTimeout(timer);
-      try {
-        ws.close();
-      } catch {
-      }
+      if (conn && !conn.ended)
+        leaveRelay(conn, user);
       resolve2();
     };
     const timer = setTimeout(() => done("timeout"), timeoutMs);
-    try {
-      ws = new WebSocket(url);
-    } catch (e) {
-      done(`error: ${e instanceof Error ? e.message : String(e)}`);
-      return;
-    }
-    ws.onopen = () => ws.send(JSON.stringify(["EVENT", event]));
-    ws.onerror = () => done("error: connection failed");
-    ws.onmessage = (msg) => {
-      try {
-        const data = JSON.parse(String(msg.data));
-        if (Array.isArray(data) && data[0] === "OK" && data[1] === event.id)
+    const user = {
+      opened() {
+        if (status[url] || sent || !conn)
+          return;
+        sent = true;
+        conn.ws.send(JSON.stringify(["EVENT", event]));
+      },
+      heard(data) {
+        if (data[0] === "OK" && data[1] === event.id)
           done(data[2] ? "ok" : `rejected: ${String(data[3] ?? "")}`);
-      } catch {
-      }
+      },
+      // As before: a connection that fails says so; one closed with no OK is waited out to the bound.
+      ended: (s) => void (s.startsWith("error") && done(s))
     };
+    const joined = joinRelay(url, user);
+    if (typeof joined === "string")
+      return done(joined);
+    conn = joined;
+    if (joined.open)
+      user.opened();
   })));
   return { relays: status };
 }
@@ -6458,9 +6596,12 @@ function parsePerformance(input) {
   const tl = isPlainObject(input.timeline) ? input.timeline : null;
   const tempo = tl && Array.isArray(tl.tempo) ? tl.tempo.filter((x) => Array.isArray(x) && x.length === 3 && x.every(num2) && x[2] > 0) : [];
   const barStarts = tl && Array.isArray(tl.barStarts) ? tl.barStarts.filter(num2) : [];
-  if (!tl || !num2(tl.beatsPerBar) || tl.beatsPerBar <= 0 || !tempo.length)
-    c.error("timeline_invalid", "timeline", "A timeline gives beatsPerBar, its bars' starts, and at least one tempo: [beat, second, secondsPerBeat].");
-  const timeline = { beatsPerBar: tl && num2(tl.beatsPerBar) ? tl.beatsPerBar : 0, barStarts, tempo };
+  const beatsIn = tl && Array.isArray(tl.barBeats) ? tl.barBeats : null;
+  const barBeats = beatsIn && beatsIn.length === barStarts.length && beatsIn.every((b) => num2(b) && b > 0) && barStarts.every((x, i) => i === 0 || x > barStarts[i - 1]) ? beatsIn : null;
+  const metered = tl !== null && num2(tl.beatsPerBar) && tl.beatsPerBar > 0;
+  if (!tl || !tempo.length || beatsIn !== null && !barBeats || !metered && !(tl.beatsPerBar === null && barBeats))
+    c.error("timeline_invalid", "timeline", "A timeline gives its bars' starts, at least one tempo: [beat, second, secondsPerBeat], and beatsPerBar; or, with no fixed bar length, beatsPerBar null and barBeats, the beats in each bar, one to each start, each more than 0.");
+  const timeline = { beatsPerBar: metered ? tl.beatsPerBar : tl?.beatsPerBar === null ? null : 0, barStarts, ...barBeats ? { barBeats } : {}, tempo };
   const partsIn = Array.isArray(input.parts) ? input.parts : [];
   if (!partsIn.length)
     c.error("parts_missing", "parts", "A performance has at least one part.");
@@ -6532,6 +6673,106 @@ function parsePerformance(input) {
   return c.result({ format: PERFORMANCE_FORMAT, work, seconds: num2(seconds) ? seconds : 0, timeline, parts: parts2 });
 }
 
+// packages/core/dist/webm-pieces.js
+var MADE_PART_FIRST_PIECE_S = 10;
+var MADE_PART_MOST_PIECES = 24;
+var SEGMENT = 408125543;
+var INFO = 357149030;
+var CLUSTER = 524531317;
+var CLUSTER_TIME = 231;
+var TIMESCALE = 2807729;
+function element(b, at) {
+  const vint2 = (from, keepMarker) => {
+    const first = b[from];
+    if (first === void 0 || first === 0)
+      return null;
+    let len = 1;
+    while (!(first & 128 >> len - 1))
+      len++;
+    if (from + len > b.length)
+      return null;
+    const mask = 255 >> len;
+    let v = keepMarker ? first : first & mask;
+    let unknown = (first & mask) === mask;
+    for (let i = 1; i < len; i++) {
+      v = v * 256 + b[from + i];
+      if (b[from + i] !== 255)
+        unknown = false;
+    }
+    return { v, len, unknown };
+  };
+  const id = vint2(at, true);
+  if (!id || id.len > 4)
+    return null;
+  const size = vint2(at + id.len, false);
+  if (!size)
+    return null;
+  const body = at + id.len + size.len;
+  return { id: id.v, at, body, end: size.unknown ? Number.POSITIVE_INFINITY : body + size.v };
+}
+var uintOf = (b, e) => {
+  let v = 0;
+  for (let i = e.body; i < e.end; i++)
+    v = v * 256 + b[i];
+  return v;
+};
+function segmentOf(b) {
+  const ebml = element(b, 0);
+  if (!ebml || ebml.id !== 440786851 || !Number.isFinite(ebml.end))
+    return null;
+  const segment = element(b, ebml.end);
+  if (!segment || segment.id !== SEGMENT)
+    return null;
+  const children = [];
+  for (let at = segment.body; at < Math.min(b.length, segment.end); ) {
+    const e = element(b, at);
+    if (!e || !Number.isFinite(e.end))
+      break;
+    children.push(e);
+    at = e.end;
+  }
+  return { segment, children };
+}
+function madePartPieceEnds(file, firstSeconds = MADE_PART_FIRST_PIECE_S) {
+  const read = segmentOf(file);
+  if (!read || read.segment.end !== file.length)
+    return [file.length];
+  const info = read.children.find((e) => e.id === INFO);
+  let scale = 1e6;
+  if (info) {
+    for (let at = info.body; at < info.end; ) {
+      const e = element(file, at);
+      if (!e || e.end > info.end)
+        break;
+      if (e.id === TIMESCALE)
+        scale = uintOf(file, e) || scale;
+      at = e.end;
+    }
+  }
+  const clusters = [];
+  for (const c of read.children) {
+    if (c.id !== CLUSTER)
+      continue;
+    const t = element(file, c.body);
+    if (!t || t.id !== CLUSTER_TIME || t.end > c.end)
+      return [file.length];
+    clusters.push({ end: c.end, start: uintOf(file, t) * scale / 1e9 });
+  }
+  if (!clusters.length || read.children[read.children.length - 1].end !== file.length)
+    return [file.length];
+  const ends = [];
+  let want = firstSeconds;
+  for (let i = 0; i < clusters.length - 1; i++) {
+    const upTo = clusters[i + 1].start;
+    if (upTo >= want && ends.length < MADE_PART_MOST_PIECES - 1) {
+      ends.push(clusters[i].end);
+      want = upTo * 2;
+    }
+  }
+  ends.push(file.length);
+  return ends;
+}
+
 // packages/core/dist/made-parts.js
 var MADE_PARTS_FORMAT = "nswp-made-parts/0.1";
 var MADE_PARTS_CODEC = { container: "webm", codec: "opus", channels: 1, rate: 48e3 };
@@ -6558,7 +6799,7 @@ function parseMadeParts(input) {
   const f = isPlainObject(input.from) ? input.from : {};
   const from = { render: String(f.render ?? ""), data: String(f.data ?? ""), engine: String(f.engine ?? "") };
   if (!SHA.test(from.render) || !SHA.test(from.data) || !SHA.test(from.engine))
-    c.error("from_invalid", "from", "It says what it was made from: the SHA-256 of render.json, data.json and the engine's provenance.json.");
+    c.error("from_invalid", "from", "It says what it was made from: the SHA-256 of render.json, data.json and the engine files that make it.");
   const kit = typeof input.kit === "string" ? input.kit : "";
   const partsIn = Array.isArray(input.parts) ? input.parts : [];
   if (!partsIn.length)
@@ -6577,12 +6818,117 @@ function parseMadeParts(input) {
     const seconds = typeof p.seconds === "number" && p.seconds > 0 && p.seconds <= 4 * 3600 ? p.seconds : 0;
     if (!singer || !section || !file || !bytes || !sha2562 || !seconds)
       return c.error("part_invalid", at, "Each part names its singer, section, file (parts/<name>.webm), bytes, sha256 and seconds.");
+    if (p.kind !== void 0 && p.kind !== "instrument")
+      return c.error("part_invalid", at, `A part's "kind" is "instrument", or left out for a singer.`);
+    let pieces;
+    if (p.pieces !== void 0) {
+      const list = Array.isArray(p.pieces) ? p.pieces : [];
+      pieces = list.map((x) => isPlainObject(x) && typeof x.bytes === "number" && Number.isInteger(x.bytes) && x.bytes > 0 && typeof x.sha256 === "string" && SHA.test(x.sha256) ? { bytes: x.bytes, sha256: x.sha256 } : { bytes: 0, sha256: "" });
+      if (!pieces.length || pieces.length > MADE_PART_MOST_PIECES || pieces.some((x) => !x.bytes) || pieces.reduce((n, x) => n + x.bytes, 0) !== bytes)
+        return c.error("pieces_invalid", `${at}.pieces`, `A part's pieces are 1 to ${MADE_PART_MOST_PIECES}, each its bytes and sha256, adding up to the file's bytes.`);
+    }
     if (seen.has(singer))
       return c.error("part_twice", at, `${singer} is listed twice.`);
     seen.add(singer);
-    parts2.push({ singer, section, file, bytes, sha256: sha2562, seconds });
+    parts2.push({ singer, section, ...p.kind === "instrument" ? { kind: "instrument" } : {}, file, bytes, sha256: sha2562, seconds, ...pieces ? { pieces } : {} });
   });
   return c.result({ format: MADE_PARTS_FORMAT, work, ...MADE_PARTS_CODEC, bitrate: typeof bitrate === "number" ? bitrate : 0, from, kit, parts: parts2 });
+}
+
+// packages/core/dist/webm-opus.js
+var OPUS_PRE_SKIP = 312;
+var CLUSTER_MS = 5e3;
+var concat = (parts2) => {
+  const out = new Uint8Array(parts2.reduce((n, p) => n + p.length, 0));
+  let at = 0;
+  for (const p of parts2) {
+    out.set(p, at);
+    at += p.length;
+  }
+  return out;
+};
+function vint(n) {
+  for (let len = 1; len <= 8; len++) {
+    if (n < 2 ** (7 * len) - 1) {
+      const out = new Uint8Array(len);
+      let v = n;
+      for (let i = len - 1; i >= 0; i--) {
+        out[i] = v & 255;
+        v = Math.floor(v / 256);
+      }
+      out[0] |= 1 << 8 - len;
+      return out;
+    }
+  }
+  throw new Error("webm: an element too large");
+}
+var idBytes = (id) => {
+  const out = [];
+  for (let v = id; v > 0; v = Math.floor(v / 256))
+    out.unshift(v & 255);
+  return Uint8Array.from(out);
+};
+var el = (id, ...body) => {
+  const data = concat(body);
+  return concat([idBytes(id), vint(data.length), data]);
+};
+var uint = (id, n) => {
+  const out = [];
+  for (let v = n; v > 0 || !out.length; v = Math.floor(v / 256))
+    out.unshift(v & 255);
+  return el(id, Uint8Array.from(out));
+};
+var float = (id, x) => {
+  const b = new Uint8Array(8);
+  new DataView(b.buffer).setFloat64(0, x);
+  return el(id, b);
+};
+var text = (id, s) => el(id, new TextEncoder().encode(s));
+function opusHead(channels, rate, preSkip = OPUS_PRE_SKIP) {
+  const b = new Uint8Array(19);
+  b.set(new TextEncoder().encode("OpusHead"), 0);
+  const v = new DataView(b.buffer);
+  v.setUint8(8, 1);
+  v.setUint8(9, channels);
+  v.setUint16(10, preSkip, true);
+  v.setUint32(12, rate, true);
+  v.setInt16(16, 0, true);
+  v.setUint8(18, 0);
+  return b;
+}
+var preSkipOf = (head) => head.length >= 12 && new TextDecoder().decode(head.subarray(0, 8)) === "OpusHead" ? head[10] | head[11] << 8 : OPUS_PRE_SKIP;
+function webmOpus(track) {
+  if (!track.packets.length)
+    throw new Error("webm: a part with no packets");
+  const head = track.head && track.head.length >= 19 ? track.head : opusHead(track.channels, track.rate);
+  const codecDelayNs = Math.round(preSkipOf(head) / 48e3 * 1e9);
+  const ebml = el(440786851, uint(17030, 1), uint(17143, 1), uint(17138, 4), uint(17139, 8), text(17026, "webm"), uint(17031, 4), uint(17029, 2));
+  const info = el(357149030, uint(2807729, 1e6), text(19840, "nswp"), text(22337, track.writer ?? "nswp music make"), float(17545, track.frames / track.rate * 1e3));
+  const audio = el(225, float(181, track.rate), uint(159, track.channels));
+  const entry = el(174, uint(215, 1), uint(29637, 1), uint(131, 2), text(134, "A_OPUS"), el(25506, head), uint(22186, codecDelayNs), uint(22203, 8e7), audio);
+  const tracks = el(374648427, entry);
+  const clusters = [];
+  let open = null;
+  const close = () => {
+    if (open)
+      clusters.push(el(524531317, uint(231, open.at), ...open.blocks));
+    open = null;
+  };
+  for (const p of track.packets) {
+    const ms = Math.round(p.timestamp / 1e3);
+    if (!open || ms - open.at >= CLUSTER_MS) {
+      close();
+      open = { at: ms, blocks: [] };
+    }
+    const rel = ms - open.at;
+    const hdr = new Uint8Array(4);
+    hdr[0] = 129;
+    new DataView(hdr.buffer).setInt16(1, rel);
+    hdr[3] = 128;
+    open.blocks.push(el(163, hdr, p.data));
+  }
+  close();
+  return concat([ebml, el(408125543, info, tracks, ...clusters)]);
 }
 
 // packages/core/dist/index.js
@@ -6667,25 +7013,34 @@ var workFiles = (id, site = ARCHIVE) => [
 ];
 function unpack(x) {
   if (Array.isArray(x)) return x.map(unpack);
-  if (!x || typeof x !== "object") return x;
+  if (x === null || typeof x !== "object") return x;
   const o = x;
-  const keys = Object.keys(o);
-  if (keys.length === 1 && keys[0] === "$r" && Array.isArray(o.$r)) {
-    const r = o.$r;
+  const rows = (cols) => cols.length ? Math.min(...cols.map((c) => c.length)) : 0;
+  const columns = (c) => (Array.isArray(c) ? c : []).map((col) => {
+    const u = unpack(col);
+    return Array.isArray(u) ? u : [];
+  });
+  if ("$t" in o) {
+    const keys = Array.isArray(o.$t) ? o.$t : [];
+    const cols = columns(o.c);
+    return Array.from({ length: rows(cols) }, (_, i) => Object.fromEntries(keys.map((k, j) => [k, cols[j]?.[i]])));
+  }
+  if ("$c" in o) {
+    const cols = columns(o.$c);
+    return Array.from({ length: rows(cols) }, (_, i) => cols.map((c) => c[i]));
+  }
+  if ("$d" in o) {
+    const d = Array.isArray(o.$d) ? o.$d : [];
+    let acc = 0;
+    return d.map((v, i) => acc = i ? acc + v : v);
+  }
+  if ("$r" in o) {
+    const r = Array.isArray(o.$r) ? o.$r : [];
     const out = [];
-    for (let i = 0; i + 1 < r.length; i += 2) for (let k = 0; k < Number(r[i + 1]); k++) out.push(unpack(r[i]));
+    for (let i = 0; i < r.length; i += 2) for (let k = 0; k < Number(r[i + 1]); k++) out.push(r[i]);
     return out;
   }
-  if (keys.length === 1 && keys[0] === "$c" && Array.isArray(o.$c)) {
-    const cols = o.$c.map((c) => unpack(c));
-    return (cols[0] ?? []).map((_, i) => cols.map((c) => c[i]));
-  }
-  if (keys.length === 2 && "$t" in o && "c" in o && Array.isArray(o.$t)) {
-    const names = o.$t;
-    const cols = o.c.map((c) => unpack(c));
-    return (cols[0] ?? []).map((_, i) => Object.fromEntries(names.map((n, k) => [n, cols[k][i]])));
-  }
-  return Object.fromEntries(keys.map((k) => [k, unpack(o[k])]));
+  return Object.fromEntries(Object.keys(o).map((k) => [k, unpack(o[k])]));
 }
 var round = (x) => Math.round(x * 1e4) / 1e4;
 function fromThesaurus(workIn, timelineIn, renderIn, dataIn) {
@@ -6703,15 +7058,18 @@ function fromThesaurus(workIn, timelineIn, renderIn, dataIn) {
   for (const p of render.choir?.parts ?? []) {
     const site = data.singers?.[p.id];
     if (!site) continue;
+    const field = (id, k) => k in (site.shared ?? {}) ? site.shared[k] : site.own?.[id]?.[k];
     const performers = p.singers.map((s) => {
       const notes = [];
       let t = 0;
-      for (const [midi, len] of site.own[s.id]?.notes ?? []) {
-        if (midi > 0) notes.push([round(t), round(len), midi]);
+      for (const [midi, len] of field(s.id, "notes") ?? []) {
+        const start = round(t);
+        const end = round(t + len);
+        if (midi > 0) notes.push([start, start + round(len) > end ? round(end - start) : round(len), midi]);
         t += len;
       }
-      const seed = site.own[s.id]?.seed;
-      return { id: s.id, notes, syllables: syllablesOver(notes, site.shared.syllables), ...seed !== void 0 ? { seed } : {} };
+      const seed = field(s.id, "seed");
+      return { id: s.id, notes, syllables: syllablesOver(notes, field(s.id, "syllables") ?? []), ...seed !== void 0 ? { seed } : {} };
     });
     const dynamics = curveFor(p.label);
     parts2.push({ id: p.id, label: p.label, kind: "singer", sound: p.label.toLowerCase(), performers, ...dynamics ? { dynamics } : {} });
@@ -6725,9 +7083,22 @@ function fromThesaurus(workIn, timelineIn, renderIn, dataIn) {
     format: PERFORMANCE_FORMAT,
     work: { id: work.id ?? "", title: work.title ?? "", composer: work.composer?.name ?? "", credits: (work.sources ?? []).map((s) => ({ role: s.role, title: s.title, license: s.license })) },
     seconds: tl.total_seconds ?? 0,
-    timeline: { beatsPerBar: tl.beats_per_bar ?? 0, barStarts: tl.bar_starts ?? [], tempo: tl.tempo ?? [] },
+    timeline: timelineOf(tl),
     parts: parts2
   };
+}
+function timelineOf(tl) {
+  const tempo = tl.tempo ?? [];
+  if (typeof tl.beats_per_bar === "number" || !Array.isArray(tl.bar_beats)) return { beatsPerBar: tl.beats_per_bar ?? 0, barStarts: tl.bar_starts ?? [], tempo };
+  const begins = tl.bar_beats;
+  const barBeats = begins.map((b, i) => round((begins[i + 1] ?? tl.total_beats ?? Number.NaN) - b));
+  let at = 0;
+  const barStarts = tl.bar_starts ?? (tl.bar_durations ?? []).map((d) => {
+    const start = round(at);
+    at += d;
+    return start;
+  });
+  return { beatsPerBar: null, barStarts, barBeats, tempo };
 }
 function syllablesOver(notes, syl) {
   const out = [];
@@ -6906,106 +7277,53 @@ import { existsSync as existsSync3, mkdirSync as mkdirSync2, readdirSync as read
 import { createRequire } from "node:module";
 import { dirname, extname, join as join3, normalize, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-
-// packages/cli/src/webm-opus.ts
-var OPUS_PRE_SKIP = 312;
-var CLUSTER_MS = 5e3;
-var concat = (parts2) => {
-  const out = new Uint8Array(parts2.reduce((n, p) => n + p.length, 0));
-  let at = 0;
-  for (const p of parts2) {
-    out.set(p, at);
-    at += p.length;
-  }
-  return out;
-};
-function vint(n) {
-  for (let len = 1; len <= 8; len++) {
-    if (n < 2 ** (7 * len) - 1) {
-      const out = new Uint8Array(len);
-      let v = n;
-      for (let i = len - 1; i >= 0; i--) {
-        out[i] = v & 255;
-        v = Math.floor(v / 256);
-      }
-      out[0] |= 1 << 8 - len;
-      return out;
-    }
-  }
-  throw new Error("webm: an element too large");
-}
-var idBytes = (id) => {
-  const out = [];
-  for (let v = id; v > 0; v = Math.floor(v / 256)) out.unshift(v & 255);
-  return Uint8Array.from(out);
-};
-var el = (id, ...body) => {
-  const data = concat(body);
-  return concat([idBytes(id), vint(data.length), data]);
-};
-var uint = (id, n) => {
-  const out = [];
-  for (let v = n; v > 0 || !out.length; v = Math.floor(v / 256)) out.unshift(v & 255);
-  return el(id, Uint8Array.from(out));
-};
-var float = (id, x) => {
-  const b = new Uint8Array(8);
-  new DataView(b.buffer).setFloat64(0, x);
-  return el(id, b);
-};
-var text = (id, s) => el(id, new TextEncoder().encode(s));
-function opusHead(channels, rate, preSkip = OPUS_PRE_SKIP) {
-  const b = new Uint8Array(19);
-  b.set(new TextEncoder().encode("OpusHead"), 0);
-  const v = new DataView(b.buffer);
-  v.setUint8(8, 1);
-  v.setUint8(9, channels);
-  v.setUint16(10, preSkip, true);
-  v.setUint32(12, rate, true);
-  v.setInt16(16, 0, true);
-  v.setUint8(18, 0);
-  return b;
-}
-var preSkipOf = (head) => head.length >= 12 && new TextDecoder().decode(head.subarray(0, 8)) === "OpusHead" ? head[10] | head[11] << 8 : OPUS_PRE_SKIP;
-function webmOpus(track) {
-  if (!track.packets.length) throw new Error("webm: a part with no packets");
-  const head = track.head && track.head.length >= 19 ? track.head : opusHead(track.channels, track.rate);
-  const codecDelayNs = Math.round(preSkipOf(head) / 48e3 * 1e9);
-  const ebml = el(440786851, uint(17030, 1), uint(17143, 1), uint(17138, 4), uint(17139, 8), text(17026, "webm"), uint(17031, 4), uint(17029, 2));
-  const info = el(357149030, uint(2807729, 1e6), text(19840, "nswp"), text(22337, track.writer ?? "nswp music make"), float(17545, track.frames / track.rate * 1e3));
-  const audio = el(225, float(181, track.rate), uint(159, track.channels));
-  const entry = el(174, uint(215, 1), uint(29637, 1), uint(131, 2), text(134, "A_OPUS"), el(25506, head), uint(22186, codecDelayNs), uint(22203, 8e7), audio);
-  const tracks = el(374648427, entry);
-  const clusters = [];
-  let open = null;
-  const close = () => {
-    if (open) clusters.push(el(524531317, uint(231, open.at), ...open.blocks));
-    open = null;
-  };
-  for (const p of track.packets) {
-    const ms = Math.round(p.timestamp / 1e3);
-    if (!open || ms - open.at >= CLUSTER_MS) {
-      close();
-      open = { at: ms, blocks: [] };
-    }
-    const rel = ms - open.at;
-    const hdr = new Uint8Array(4);
-    hdr[0] = 129;
-    new DataView(hdr.buffer).setInt16(1, rel);
-    hdr[3] = 128;
-    open.blocks.push(el(163, hdr, p.data));
-  }
-  close();
-  return concat([ebml, el(408125543, info, tracks, ...clusters)]);
-}
-
-// packages/cli/src/music-make.ts
 var sha2 = (b) => createHash2("sha256").update(b).digest("hex");
+function piecesOf(file) {
+  const ends = madePartPieceEnds(file);
+  if (ends.length < 2) return null;
+  return ends.map((end, i) => {
+    const from = i ? ends[i - 1] : 0;
+    return { bytes: end - from, sha256: sha2(file.subarray(from, end)) };
+  });
+}
 var PAGE = "https://music.make";
 var TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".mjs": "text/javascript; charset=utf-8", ".json": "application/json", ".wasm": "application/wasm", ".sf2": "application/octet-stream", ".webm": "audio/webm" };
 function musicKitFor(world, here = dirname(fileURLToPath(import.meta.url))) {
   const ways = [join3(world, "vendor", "nswp", "music"), join3(here, "music"), join3(here, "..", "..", "sdk", "assets", "music")];
   return ways.find((d) => existsSync3(join3(d, "provenance.json")) && existsSync3(join3(d, "render", "renderer.js"))) ?? null;
+}
+function madeEngineOf(kit, dir) {
+  const read = (f, or) => existsSync3(f) ? JSON.parse(readFileSync3(f, "utf8")) : or;
+  const prov = read(join3(kit, "provenance.json"), {});
+  const pinOf = new Map((prov.files ?? []).map((f) => [f.path, f.sha256]));
+  const engines = read(join3(kit, "engine", "engines.json"), {});
+  const render = read(join3(dir, "render.json"), {});
+  const fetched = read(join3(dir, "fetched.json"), {});
+  const want = [];
+  if (render.choir?.parts?.length) {
+    const wasm = render.choir.engine?.wasm ?? engines.chimera?.wasm;
+    want.push(wasm ? `engine/${wasm}` : "engine/(the chimera engine engines.json names)", "render/chimera-engine.js", "render/chimera-worker.js");
+  }
+  const files = [];
+  if (render.orchestra?.parts?.length) {
+    const f = engines.fluidsynth;
+    want.push(f?.js ? `engine/${f.js}` : "engine/(fluidsynth's js)", f?.wasm ? `engine/${f.wasm}` : "engine/(fluidsynth's wasm)", "render/fluid-core.js", "render/fluid-worker.js");
+    for (const sf of fetched.soundfonts ?? []) if (sf.file.endsWith(".sf2")) files.push([sf.file, sf.sha256]);
+  }
+  const missing = want.filter((p) => !pinOf.has(p));
+  for (const p of want) if (pinOf.has(p)) files.push([p, pinOf.get(p)]);
+  files.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+  return { pin: sha2(new TextEncoder().encode(JSON.stringify({ madeBy: files }))), files, missing };
+}
+function partsNotAsPinned(dir, made) {
+  return made.parts.filter((p) => {
+    const at = join3(dir, p.file);
+    if (!existsSync3(at)) return true;
+    const b = new Uint8Array(readFileSync3(at));
+    if (b.length !== p.bytes || sha2(b) !== p.sha256) return true;
+    let from = 0;
+    return !!p.pieces?.some((x) => sha2(b.subarray(from, from += x.bytes)) !== x.sha256);
+  });
 }
 function madePartsProblems(id, world, kit) {
   const dir = join3(world, "music", id);
@@ -7015,19 +7333,43 @@ function madePartsProblems(id, world, kit) {
   if (!read.ok) return [`music/${id}/parts.json: ${read.errors.map((e) => e.message).join(" ")}`];
   const made = read.value;
   const out = [];
-  const bad = made.parts.filter((p) => {
-    const at = join3(dir, p.file);
-    if (!existsSync3(at)) return true;
-    const b = new Uint8Array(readFileSync3(at));
-    return b.length !== p.bytes || sha2(b) !== p.sha256;
-  });
+  const bad = partsNotAsPinned(dir, made);
   if (bad.length) out.push(`music/${id}: made parts not as pinned: ${bad.map((p) => p.file).join(", ")}. Make them again: nswp music make ${id}`);
   const pins = JSON.parse(readFileSync3(join3(dir, "fetched.json"), "utf8"));
   const pin = (f) => pins.files.find((p) => p.file === f)?.sha256 ?? "";
-  const engine = kit && existsSync3(join3(kit, "provenance.json")) ? sha2(new Uint8Array(readFileSync3(join3(kit, "provenance.json")))) : made.from.engine;
+  const engine = kit && existsSync3(join3(kit, "provenance.json")) ? madeEngineOf(kit, dir) : null;
   if (made.from.render !== pin("render.json") || made.from.data !== pin("data.json")) out.push(`music/${id}: its made parts are from an earlier copy of the work. Make them again: nswp music make ${id}`);
-  else if (made.from.engine !== engine) out.push(`music/${id}: its made parts are from another version of the music engine. Make them again: nswp music make ${id}`);
+  else if (engine?.missing.length) out.push(`music/${id}: the music kit carries none of ${engine.missing.join(", ")}, which make its parts.`);
+  else if (engine && made.from.engine !== engine.pin) out.push(`music/${id}: its made parts are from another version of the music engine (${engine.files.map((f) => f[0]).join(", ")}). Make them again: nswp music make ${id}`);
   return out;
+}
+function musicRepin(id, where, kitDir) {
+  if (!/^[a-z0-9-]{3,120}$/.test(id)) return { ok: false, said: ["Name a work by its id, as its folder in music/ is named."] };
+  const world = resolve(where);
+  const dir = join3(world, "music", id);
+  const file = join3(dir, "parts.json");
+  if (!existsSync3(file)) return { ok: false, said: [`music/${id}: no made parts to pin (no parts.json).`] };
+  const pinned = musicCheck(id, world);
+  if (!pinned.ok) return pinned;
+  const read = parseMadeParts(JSON.parse(readFileSync3(file, "utf8")));
+  if (!read.ok) return { ok: false, said: [`music/${id}/parts.json: ${read.errors.map((e) => e.message).join(" ")}`] };
+  const made = read.value;
+  const bad = partsNotAsPinned(dir, made);
+  if (bad.length) return { ok: false, said: [`music/${id}: made parts not as pinned: ${bad.map((p) => p.file).join(", ")}. Nothing was changed: make them again, nswp music make ${id}`] };
+  const pins = JSON.parse(readFileSync3(join3(dir, "fetched.json"), "utf8"));
+  const pin = (f) => pins.files.find((p) => p.file === f)?.sha256 ?? "";
+  if (made.from.render !== pin("render.json") || made.from.data !== pin("data.json")) return { ok: false, said: [`music/${id}: its made parts are from an earlier copy of the work. Nothing was changed: make them again, nswp music make ${id}`] };
+  const kit = kitDir ? resolve(kitDir) : musicKitFor(world);
+  if (!kit || !existsSync3(join3(kit, "provenance.json"))) return { ok: false, said: ["No music kit found: a world from the template has it at vendor/nswp/music/; else say where with --kit <folder>."] };
+  const engine = madeEngineOf(kit, dir);
+  if (engine.missing.length) return { ok: false, said: [`music/${id}: the music kit carries none of ${engine.missing.join(", ")}, which make its parts. Nothing was changed.`] };
+  const files = `${engine.files.map(([p, h]) => `${p} ${h.slice(0, 12)}`).join(", ")}`;
+  if (made.from.engine === engine.pin) return { ok: true, said: [`music/${id}: already pinned to what makes it: ${files}.`] };
+  const raw = JSON.parse(readFileSync3(file, "utf8"));
+  raw.from.engine = engine.pin;
+  writeFileSync2(file, `${JSON.stringify(raw, null, 2)}
+`);
+  return { ok: true, said: [`music/${id}: ${made.parts.length} made parts, each as pinned, now pinned to what makes them: ${files}. Nothing was made again.`] };
 }
 function musicCheckAll(id, world) {
   const r = musicCheck(id, world);
@@ -7036,6 +7378,52 @@ function musicCheckAll(id, world) {
   if (problems.length) return { ok: false, said: [...r.said, ...problems] };
   const made = JSON.parse(readFileSync3(join3(world, "music", id, "parts.json"), "utf8"));
   return { ok: true, said: [...r.said, `music/${id}: ${made.parts.length} made parts, each as pinned, from this copy of the work and engine.`] };
+}
+function lagOf(made, back) {
+  const win = 24e3;
+  const reach = 2400;
+  const most = 6;
+  const step = 4;
+  const wins = [];
+  for (let i = reach; i + win + reach < made.length; i += win) {
+    let e = 0;
+    for (let k = 0; k < win; k += 8) e += made[i + k] * made[i + k];
+    wins.push({ at: i, e });
+  }
+  wins.sort((x, y) => y.e - x.e);
+  const loud = wins.slice(0, most).filter((w) => w.e > 0);
+  if (wins.length && !loud.length) return 0;
+  const n = loud.length ? win : Math.max(0, made.length - 2 * reach);
+  if (!loud.length) loud.push({ at: reach, e: 0 });
+  if (n <= 0) return 0;
+  const own = loud.map((w) => {
+    let mm = 0;
+    for (let k = 0; k < n; k += step) mm += made[w.at + k] * made[w.at + k];
+    return mm;
+  });
+  let best = 0;
+  let bestScore = -Infinity;
+  for (let lag = -reach; lag <= reach; lag++) {
+    let score = 0;
+    for (let j = 0; j < loud.length; j++) {
+      const at = loud[j].at;
+      const mm = own[j];
+      let c = 0;
+      let bb = 0;
+      for (let k = 0; k < n; k += step) {
+        const x = made[at + k];
+        const y = back[at + k + lag] ?? 0;
+        c += x * y;
+        bb += y * y;
+      }
+      score += mm > 0 && bb > 0 ? c / Math.sqrt(mm * bb) : 0;
+    }
+    if (score > bestScore) {
+      bestScore = score;
+      best = lag;
+    }
+  }
+  return bestScore > 0 ? best : 0;
 }
 var MAKE_PAGE_SCRIPT = `
 const b64 = (u8) => { let s = ""; for (let i = 0; i < u8.length; i += 0x8000) s += String.fromCharCode(...u8.subarray(i, i + 0x8000)); return btoa(s); };
@@ -7065,15 +7453,7 @@ async function encode(samples, rate, bitrate) {
   if (failed) throw failed;
   return { head, packets };
 }
-// How far the decoded part is from what was made, in samples (0: it starts at the work's second 0), over its loudest half second.
-function lagOf(made, back) {
-  const win = 24000, reach = 2400;
-  let at = 0, loud = 0;
-  for (let i = reach; i + win + reach < made.length; i += win) { let e = 0; for (let k = 0; k < win; k += 8) e += made[i + k] * made[i + k]; if (e > loud) { loud = e; at = i; } }
-  let best = 0, bestC = -Infinity;
-  for (let lag = -reach; lag <= reach; lag++) { let c = 0; for (let k = 0; k < win; k += 4) c += made[at + k] * (back[at + k + lag] || 0); if (c > bestC) { bestC = c; best = lag; } }
-  return best;
-}
+const lagOf = ${lagOf.toString()};
 window.makeParts = async (work, bitrate, workers) => {
   const base = "/music/kit/render/";
   const [lib, core, pool, store] = await Promise.all([import(base + "renderer.js"), import(base + "core.js"), import(base + "pool.js"), import(base + "store.js")]);
@@ -7082,7 +7462,39 @@ window.makeParts = async (work, bitrate, workers) => {
   const most = Math.max(0, ...r.choirParts.map((p) => p.singerList.length));
   const singers = [];
   for (let i = 0; i < most; i++) for (const part of r.choirParts) if (i < part.singerList.length) singers.push({ s: part.singerList[i], section: part.id, voice: part.voice });
-  await window.handOrder(singers.map((x) => ({ singer: x.s.id, section: x.section })));
+  // The instruments first (the organ, the strings): quick, by FluidSynth with the soundfonts the work names, as a
+  // visitor's device would make them (makeInstrumentParts), each folded to mono.
+  const orch = r.events ? r.orchParts : [];
+  await window.handOrder([...orch.map((p) => ({ singer: p.id, section: p.id, kind: "instrument" })), ...singers.map((x) => ({ singer: x.s.id, section: x.section }))]);
+  if (orch.length) {
+    const fluid = new pool.WorkerPool(1);
+    try {
+      const wasm = await r._fluidWasm();
+      let first = true;
+      const sent = new Set();
+      for (const p of orch) {
+        const begun = performance.now();
+        const sf2s = await Promise.all(p.instruments.map((i) => r._sf2(i)));
+        const ev = r.events.parts[p.evIndex];
+        const res = await fluid.run("fluid", () => {
+          const sf2 = {};
+          p.instruments.forEach((i, k) => { if (!sent.has(i)) { sf2[i] = sf2s[k]; sent.add(i); } });
+          const msg = { engineJs: r.engineBase + r.engines.fluidsynth.js, sf2, instruments: p.instruments, events: ev.events, nFrames: r.events.n_frames, rate: r.rate, synth: (r.render.orchestra && r.render.orchestra.synth) || {} };
+          if (first) { msg.wasm = wasm; first = false; }
+          return { msg };
+        });
+        const mono = new Float32Array(res.stem.length >> 1);
+        for (let i = 0; i < mono.length; i++) mono[i] = 0.5 * (res.stem[2 * i] + res.stem[2 * i + 1]);
+        const made = Math.round((performance.now() - begun) / 1000);
+        const { head, packets } = await encode(mono, r.rate, bitrate);
+        const file = await window.handPart({ singer: p.id, section: p.id, kind: "instrument", rate: r.rate, frames: mono.length, head, packets, made });
+        const bytes = await (await fetch("/music/" + work + "/" + file, { cache: "no-store" })).arrayBuffer();
+        const back = (await new OfflineAudioContext(1, 1, r.rate).decodeAudioData(bytes)).getChannelData(0);
+        await window.handCheck({ singer: p.id, frames: mono.length, decoded: back.length, lag: lagOf(mono, back) });
+      }
+    } finally { fluid.cancel(); }
+  }
+  if (!singers.length) return;
   const mod = await r._chimeraModule();
   const workerPool = new pool.WorkerPool(workers);
   let next = 0;
@@ -7117,6 +7529,30 @@ async function playwright(world) {
   }
   return null;
 }
+function musicPieces(id, o) {
+  if (!/^[a-z0-9-]{3,120}$/.test(id)) return { ok: false, said: ["Name a work by its id, as its folder in music/ is named."] };
+  const dir = join3(resolve(o.world), "music", id);
+  const file = join3(dir, "parts.json");
+  if (!existsSync3(file)) return { ok: false, said: [`music/${id} has no made parts to pin in pieces. Make them: nswp music make ${id}`] };
+  const read = parseMadeParts(JSON.parse(readFileSync3(file, "utf8")));
+  if (!read.ok) return { ok: false, said: [`music/${id}/parts.json: ${read.errors.map((e) => e.message).join(" ")}`] };
+  const parts2 = [];
+  for (const p of read.value.parts) {
+    const at = join3(dir, p.file);
+    const b = existsSync3(at) ? new Uint8Array(readFileSync3(at)) : null;
+    if (!b || b.length !== p.bytes || sha2(b) !== p.sha256) return { ok: false, said: [`music/${id}/${p.file} is not as pinned. Make the parts again: nswp music make ${id}. Nothing was changed.`] };
+    const { pieces: _was, ...rest } = p;
+    const pieces = piecesOf(b);
+    parts2.push({ ...rest, ...pieces ? { pieces } : {} });
+  }
+  const made = { ...read.value, parts: parts2 };
+  const check2 = parseMadeParts(made);
+  if (!check2.ok) return { ok: false, said: [`music/${id}: ${check2.errors.map((e) => e.message).join(" ")} Nothing was changed.`] };
+  writeFileSync2(file, `${JSON.stringify(made, null, 2)}
+`);
+  const counts = parts2.map((p) => p.pieces?.length ?? 1);
+  return { ok: true, said: [`music/${id}/parts.json: ${parts2.length} parts pinned in pieces (${Math.min(...counts)}\u2013${Math.max(...counts)} a part, the first the header and 10 s), from their files as they are. A visitor's device plays each from its opening while the rest comes.`] };
+}
 async function musicMake(id, o) {
   const said2 = [];
   const say = o.say ?? (() => {
@@ -7128,6 +7564,8 @@ async function musicMake(id, o) {
   if (!pinned.ok) return { ok: false, said: [...pinned.said, `Bring it in first: nswp music add ${id}`] };
   const kit = o.kit ? resolve(o.kit) : musicKitFor(world);
   if (!kit || !existsSync3(join3(kit, "render", "renderer.js"))) return { ok: false, said: ["No music kit found: a world from the template has it at vendor/nswp/music/ (kit 0.136.0 on); else say where with --kit <folder>."] };
+  const engineMissing = madeEngineOf(kit, dir).missing;
+  if (engineMissing.length) return { ok: false, said: [`music/${id}: the music kit carries none of ${engineMissing.join(", ")}, which make its parts.`] };
   const bitrate = o.bitrate ?? MADE_PARTS_BITRATE.usual;
   if (!Number.isInteger(bitrate) || bitrate < MADE_PARTS_BITRATE.least || bitrate > MADE_PARTS_BITRATE.most) return { ok: false, said: [`The bit rate is ${MADE_PARTS_BITRATE.least} to ${MADE_PARTS_BITRATE.most} bits a second.`] };
   const workers = Math.max(1, Math.min(8, o.workers ?? 4));
@@ -7177,14 +7615,17 @@ async function musicMake(id, o) {
     });
     await page.exposeFunction("handOrder", ((list) => {
       order = list;
-      say(`${list.length} singers to make (${list.map((x) => x.singer).join(" ")}), ${workers} at once`);
+      const players = list.filter((x) => x.kind === "instrument");
+      const singing = list.filter((x) => x.kind !== "instrument");
+      say(`${players.length ? `${players.length} instrument part${players.length === 1 ? "" : "s"} to make first (${players.map((x) => x.singer).join(" ")}), then ` : ""}${singing.length} singers (${singing.map((x) => x.singer).join(" ")}), ${workers} at once`);
     }));
     await page.exposeFunction("handPart", ((p) => {
       if (p.rate !== MADE_PARTS_CODEC.rate) throw new Error(`${p.singer} was made at ${p.rate} Hz, not ${MADE_PARTS_CODEC.rate}`);
       const name = p.singer.replace(/[^A-Za-z0-9_.-]/g, "_");
       const bytes = webmOpus({ head: p.head ? Buffer.from(p.head, "base64") : null, channels: 1, rate: p.rate, frames: p.frames, packets: p.packets.map((x) => ({ timestamp: x.t, data: Buffer.from(x.data, "base64") })), writer: `nswp music make (kit ${KIT_VERSION})` });
       writeFileSync2(join3(fresh, `${name}.webm`), bytes);
-      parts2.set(p.singer, { singer: p.singer, section: p.section, file: `parts/${name}.webm`, bytes: bytes.length, sha256: sha2(bytes), seconds: Math.round(p.frames / p.rate * 1e3) / 1e3 });
+      const pieces = piecesOf(bytes);
+      parts2.set(p.singer, { singer: p.singer, section: p.section, ...p.kind === "instrument" ? { kind: "instrument" } : {}, file: `parts/${name}.webm`, bytes: bytes.length, sha256: sha2(bytes), seconds: Math.round(p.frames / p.rate * 1e3) / 1e3, ...pieces ? { pieces } : {} });
       say(`${p.singer}: made in ${p.made} s, ${(bytes.length / 1e6).toFixed(2)} MB`);
       return `parts/${name}.webm`;
     }));
@@ -7210,7 +7651,7 @@ async function musicMake(id, o) {
     work: id,
     ...MADE_PARTS_CODEC,
     bitrate,
-    from: { render: pin("render.json"), data: pin("data.json"), engine: sha2(new Uint8Array(readFileSync3(join3(kit, "provenance.json")))) },
+    from: { render: pin("render.json"), data: pin("data.json"), engine: madeEngineOf(kit, dir).pin },
     kit: KIT_VERSION,
     parts: order.map((x) => parts2.get(x.singer))
   };
@@ -7342,13 +7783,14 @@ async function check(url) {
     if (v?.verified) anyVerified = true;
     out(`  ${v?.verified ? OK : WARN} ${bold(w.value.title)} ${dim(`by ${e.pubkey.slice(0, 12)}\u2026  d=${w.value.d}`)}`);
     out(`      ${v?.verified ? green("verified for this origin") : yellow("listed, not verified")}`);
+    out(`      ${discoveryOf(w.value) === "doors" ? "found only through doors: left out of search, feeds and other people's lists (the maker's wish, not secrecy)" : "found everywhere"}`);
     if (v && !v.verified) for (const c of v.checks.filter((x) => !x.ok)) out(`      ${BAD} ${c.message}`);
     printIssues([], w.warnings, "      ");
     const naddr = encodeNaddr({ kind: WORLD_KIND, pubkey: e.pubkey, identifier: w.value.d, relays: relays.slice(0, 2) });
     out(dim(`      ${naddr}`));
     const airlock = m.manifest?.worlds[w.value.d]?.airlock;
     if (v?.verified && airlock && !seeDoor) seeDoor = `${airlock}#to=${naddr}`;
-    found.push({ id: e.id, pubkey: e.pubkey, d: w.value.d, valid: true, verified: v?.verified ?? false, checks: v?.checks ?? [] });
+    found.push({ id: e.id, pubkey: e.pubkey, d: w.value.d, valid: true, verified: v?.verified ?? false, discovery: discoveryOf(w.value), checks: v?.checks ?? [] });
   }
   report.announcements = found;
   report.verified = anyVerified;
@@ -7706,6 +8148,11 @@ function signWorld(inputPath) {
     console.log(`${OK} Signed ${input.d} \u2192 ${outPath}`);
   } else process.stdout.write(text2);
   printIssues([], r.warnings);
+  if (discoveryOf(r.value) === "doors") {
+    const say = outPath ? console.log : console.error;
+    say(`${OK} ${input.d} is found only through doors: left out of search, feeds, ranked halls, starter sets, shops and lists by other keys; shown through a door that names it, lists by your own key, a visitor's Saved Doors and history, and its exact address.`);
+    say(dim(`    It is your wish, which compliant clients keep, not secrecy: the announcement is public on relays. A world closed to people is by invitation ("byInvitation").`));
+  }
   return 0;
 }
 function worldCoordinate2(s) {
@@ -7821,26 +8268,31 @@ async function worlds() {
   }
   const res = await queryRelays(relays, { kinds: [WORLD_KIND], limit: 500 }, 6e3);
   const rows = [];
-  const events = latestAddressable(res.events).sort((a, b) => b.created_at - a.created_at);
+  const all = latestAddressable(res.events).sort((a, b) => b.created_at - a.created_at);
+  const events = gathered(all, "feed");
+  const doorsOnly = all.length - events.length;
   for (const e of events) {
     const w = parseWorldEvent(e);
     if (!w.ok || !w.value.coordinate || skip.has(w.value.coordinate) || w.value.status === "retired") continue;
-    let verified = null;
+    let verified2 = null;
     if (has("verify")) {
       const m = await fetchManifest(w.value.url);
-      verified = m.manifest ? verifyOrigin(w.value, m.manifest, m.url).verified : false;
+      verified2 = m.manifest ? verifyOrigin(w.value, m.manifest, m.url).verified : false;
     }
     const naddr = encodeNaddr({ kind: WORLD_KIND, pubkey: e.pubkey, identifier: w.value.d, relays: relays.slice(0, 2) });
-    rows.push({ coordinate: w.value.coordinate, title: w.value.title, url: w.value.url, announced: new Date(e.created_at * 1e3).toISOString().slice(0, 10), verified, naddr });
+    rows.push({ coordinate: w.value.coordinate, title: w.value.title, url: w.value.url, announced: new Date(e.created_at * 1e3).toISOString().slice(0, 10), verified: verified2, naddr });
     if (!json) {
-      const mark = verified === null ? " " : verified ? OK : WARN;
+      const mark = verified2 === null ? " " : verified2 ? OK : WARN;
       console.log(`${mark} ${bold(w.value.title)} ${dim(w.value.url)}`);
-      console.log(dim(`    ${new Date(e.created_at * 1e3).toISOString().slice(0, 10)}  ${verified === null ? "" : verified ? "verified  " : "not verified  "}${w.value.coordinate}`));
+      console.log(dim(`    ${new Date(e.created_at * 1e3).toISOString().slice(0, 10)}  ${verified2 === null ? "" : verified2 ? "verified  " : "not verified  "}${w.value.coordinate}`));
     }
   }
-  if (json) console.log(JSON.stringify({ relays: res.relays, worlds: rows }, null, 2));
-  else console.log(`
+  if (json) console.log(JSON.stringify({ relays: res.relays, worlds: rows, foundOnlyThroughDoors: doorsOnly }, null, 2));
+  else {
+    console.log(`
 ${rows.length} world${rows.length === 1 ? "" : "s"}${notOn ? " not on that list" : ""}. ${has("verify") ? "" : dim("Add --verify to check each site vouches for its announcement.")}`);
+    if (doorsOnly) console.log(dim(`${doorsOnly} more ${doorsOnly === 1 ? "is" : "are"} found only through doors, so left out: ${doorsOnly === 1 ? "its maker asks" : "their makers ask"} not to be listed by anyone else.`));
+  }
   return 0;
 }
 async function publish(path) {
@@ -7896,7 +8348,7 @@ async function main() {
       if (!work) break;
       const world = flag("world") ?? ".";
       const num3 = (k) => flag(k) === void 0 ? void 0 : Number(flag(k));
-      const r = arg === "add" ? await musicAdd(work, { world, ...flag("from") ? { from: flag("from") } : {}, update: has("update") }) : arg === "check" ? musicCheckAll(work, world) : arg === "make" ? await musicMake(work, { world, ...flag("kit") ? { kit: flag("kit") } : {}, ...num3("bitrate") !== void 0 ? { bitrate: num3("bitrate") * 1e3 } : {}, ...num3("workers") !== void 0 ? { workers: num3("workers") } : {}, say: (line) => console.log(`  ${line}`) }) : null;
+      const r = arg === "add" ? await musicAdd(work, { world, ...flag("from") ? { from: flag("from") } : {}, update: has("update") }) : arg === "check" ? musicCheckAll(work, world) : arg === "make" && has("repin") ? musicRepin(work, world, flag("kit")) : arg === "make" && has("pieces") ? musicPieces(work, { world }) : arg === "make" ? await musicMake(work, { world, ...flag("kit") ? { kit: flag("kit") } : {}, ...num3("bitrate") !== void 0 ? { bitrate: num3("bitrate") * 1e3 } : {}, ...num3("workers") !== void 0 ? { workers: num3("workers") } : {}, say: (line) => console.log(`  ${line}`) }) : null;
       if (!r) break;
       for (const line of r.said) console.log(`${r.ok ? OK : BAD} ${line}`);
       return r.ok ? 0 : 1;
@@ -7931,7 +8383,12 @@ async function main() {
                                                           pinned, its soundfonts checked, read as a performance (NSWP-18)
   nswp music make <work> [--world dir] [--bitrate kbit/s] [--workers n] [--kit dir]
                                                           each singer's part made once, here, into music/<work>/parts/ (Opus in
-                                                          WebM, pinned in parts.json), so visitors fetch them instead of waiting
+                                                          WebM, pinned in parts.json, in pieces), so visitors fetch them instead
+                                                          of waiting, and hear each from its opening while the rest comes
+  nswp music make <work> --pieces [--world dir]          pin parts already made in pieces, from their files as they are
+  nswp music make <work> --repin [--world dir] [--kit dir]
+                                                          its made parts, as they are, pinned to the engine files that make
+                                                          them (only where those files made them, byte for byte)
   nswp music check <work> [--world dir]                  whether its files, and any made parts, still match their pins`);
   return cmd ? 1 : 0;
 }
