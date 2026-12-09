@@ -41,7 +41,7 @@ import {
   seatWords,
   taken,
   wireFrameGeometry
-} from "./shared-CNV62UZA.js";
+} from "./shared-NN5MPDDS.js";
 import "./shared-TOA4FFDF.js";
 import {
   OFFER_ICONS
