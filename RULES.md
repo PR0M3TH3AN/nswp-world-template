@@ -55,7 +55,9 @@ disagree, the documents are right and this file has a bug.
    from `nswp-sdk/three` gives `{ pubkey, name }` while their own signer says
    so, or `undefined` for a guest: the same one gate the room asks. Show it; gate nothing on it; never store the pass or send it
    anywhere. It is proof that this person came here, and it isn't the world's
-   to keep.
+   to keep. In a headset the kit offers a guest "Sign In using Phone" (their
+   own account takes the guest's place) and "Create an account using Phone"
+   (the guest becomes an account, the same key). Draw neither yourself.
 3. **No code from other sites.** No `<script src="https://…">`, no importing
    from a URL. Add a dependency with `npm install` so it is bundled. The
    arrival context must never be readable by foreign code.
@@ -234,6 +236,8 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   //   nearest first and settle, the end arch travelling back; `hall.again()` starts over; `endWords(doors)` says
   //   your words over the end of an empty hall ("Search above"), or null for none. `walls: true` (or { color,
   //   height, density, motes }) stands glowing walls behind its doors, following its end arch.
+  //   A hall fed from a search, a feed, a ranking, a starter set, a shop or another key's list passes `through` to
+  //   createDoorHall (`through: "feed"`, say): it then stands no door to a world found only through doors.
   // ctx.glowWalls({ segments, runs, color, height, density, motes }): glowing walls where the place ends, light only.
   return {
     update(t, dt) { /* every frame; t and dt are in seconds */ },
@@ -632,6 +636,7 @@ understands:
 | `category` | `game`, `experience`, `social`, `app`, `site` | What kind of place it is: one, or leave it out. `game`: something to win, beat or finish. `experience`: a place to walk through and look at. `social`: for meeting people. `app`: a tool. `site`: mostly words and pictures. Doors that lead here say it. Pick what a visitor would expect at the door |
 | `audience` | `kids`, `general`, `adult` | Who the world is for. `kids`: made for children. `general`: not made for kids. `adult`: NSFW. It is the owner's word, and it must be true: ask them rather than guess, and if what you are building for them is plainly adult, say that it needs `adult`. Never set `kids` or `general` to get a world listed |
 | `topics` | Short lowercase words, without `#` (`game`, `art`, `music`) | How people find the world by subject. A few true ones; not a list of every popular word |
+| `discovery` | `open` (or left out), `doors` | Where the world may be found. `doors`: only through doors (a door in another world that names it), lists by its own key, a visitor's Saved Doors and history, and its exact address; left out of search, feeds, Cyberspace's halls, starter sets, shops and other people's lists. For a campaign over several sites: the first chapter `open`, each later one `doors`. The owner's to set. It is their wish, which compliant clients keep, not secrecy: the announcement is public, and a world that must keep people out is by invitation |
 | `owner` | The owner's own public key, `npub1…` | Beside `world`, not inside it. Lets the site admit the key the owner signs in with, so they can show the world is theirs and make it their home. Only ever a public key: if the owner pastes something starting `nsec`, stop and tell them it is their secret key and must not be put in any file |
 | `capabilities` | `webxr`, `spatial-portals`, `rooms`, `home`, `voice`, `avatars` | The six this template's `world.json` says. Removing `rooms` removes the shared room and its buttons. Do that when each visitor sees something different, such as a random level. `home` says this world can be the place its owner starts, and adds **Your doors** beside the way home. `voice`: people can talk there. `avatars`: people appear as they chose to look (NSWP-05), as the kit's Docent. Take one out if you take the thing out. The protocol names more (NSWP-01); claim one only if the world really does it |
 | `status` | `live`, `beta`, `maintenance`, `retired` | |

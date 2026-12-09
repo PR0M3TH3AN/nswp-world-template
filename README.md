@@ -712,6 +712,13 @@ feed": their own Nostr posts, and the place to write another, which anyone
 can read. What is said to the room is never posted. Never ask a visitor for a password or a key: there is
 nothing you could do with one, and asking is how people are robbed.
 
+In a headset no window of the sign-in address can be seen, so signing in is
+from the visitor's phone: "Sign In using Phone" under You leaves VR for a
+moment and opens BitLogin's page for it, and "Back into VR" is one press. A
+visitor who is a guest gets it too, for their own account, and beside it
+"Create an account using Phone", which makes the guest an account with the
+same key.
+
 You can stand in your world while you change it.
 
 - **A refresh puts you back where you stood,** facing the way you faced. If
@@ -753,6 +760,14 @@ shown and how people find it.
 - `"topics"`: hashtags, lowercase, without the `#`, such as
   `["gallery", "photography"]`. People find worlds by them, and a client can
   rank by the ones its visitor likes.
+- `"discovery": "doors"`: found only through doors. Your world is left out of
+  search, feeds, Cyberspace's halls, starter sets, shops and anyone else's
+  lists; a door that names it, in any world, still leads there, and so do your
+  own lists, a visitor's Saved Doors and history, and its exact address. For a
+  long campaign over several sites, leave the first chapter found everywhere
+  and put this on each later one. It is your wish, which compliant clients
+  keep, not secrecy: the announcement is public, and a world that must keep
+  people out is by invitation. Sign and announce again after changing it.
 
 A rating gets a world treated properly; it doesn't get it listed.
 
