@@ -262,7 +262,10 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   can choose smooth walking under **Moving**. To let them pick something up,
   call `ctx.grabbable(mesh, { release: "return" })` (`"stay"` leaves it where
   it is put). Give the mesh a `name`. What they hold moves on their screen
-  only. **Never make a stick, a grip or a button the only way to do
+  only. A thing of your own held as a Bag item is (a blaster, a torch):
+  `ctx.hold(thing, how, { use, second, onSecond })`, and the kit does its
+  hands, its tag, the other hand taking it and the room seeing it.
+  **Never make a stick, a grip or a button the only way to do
   something a visitor needs.** Most visitors have a mouse, a touch screen or
   a single pinch, so everything must also work by pointing and selecting.
   Don't load a controller's or a hand's 3D model from another site: it tells

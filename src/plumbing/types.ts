@@ -2,7 +2,7 @@
 import type * as THREE from "three";
 import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@nswp/core";
 import type { Footprint, GlowWalls, GlowWallsOptions, MeshBuilder, PortalGate, Seat, V3 } from "nswp-sdk/home";
-import type { Achievements, DoorHall, FigureStyle, GrabOptions, PanelContent, PanelPlace, RoomHead, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
+import type { Achievements, DoorHall, FigureStyle, GrabOptions, HowHeld, OwnHeldDoes, OwnHold, PanelContent, PanelPlace, RoomHead, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
 import type { Captions, JukeboxChannel, Performer } from "nswp-sdk/music";
 
@@ -219,6 +219,16 @@ export interface SceneContext {
    * visitor needs: most visitors have no grip.
    */
   grabbable(object: THREE.Object3D, options?: GrabOptions): void;
+  /**
+   * Hold a thing of your world's own as a Bag item is held: `ctx.hold(blaster, howHeld({ size, colliders: [], carry:
+   * "aimed", muzzle }), { use: "Fire", second: "Reload", onSecond: reload, onSide })`. In a headset the kit puts it in
+   * the holding hand's palm by its grip, aimed along that hand's ray, and closes the hand round it; the free hand's
+   * grip (or pinch) on it takes it, as "Swap hands" in the Bag tab does at a desk and on a phone; the room sees which
+   * hand; the tag over the hand says its presses; and B (Y on the left) on the holding hand is `onSecond`, the menu
+   * the free hand's. The trigger's first press stays yours. Its origin is its foot, as an item's. At a desk and on a
+   * phone you still draw it, on the side `onSide` says. `release()` lets it go; a Bag item taken lets it go too.
+   */
+  hold(thing: THREE.Object3D, how: Pick<HowHeld, "grips" | "carry">, does?: OwnHeldDoes): OwnHold;
   /**
    * Hang a panel: a note, a picture or a video in a frame a visitor can
    * move, resize and put away. Without a place it hangs in front of where
