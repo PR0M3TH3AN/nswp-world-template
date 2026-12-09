@@ -22,6 +22,7 @@ import {
   HELD_HOLD_TOUCH,
   HELD_NUDGE_MOST,
   HELD_SMALLEST,
+  HELD_TAG,
   INTENSE_COMFORT,
   ITEM_BUDGET,
   JUMP_GRAVITY,
@@ -75,6 +76,7 @@ import {
   createFigure,
   createFloorMarks,
   createFrameGuard,
+  createHeldTag,
   createItemPreviews,
   createItems,
   createJump,
@@ -110,6 +112,7 @@ import {
   hallMayShow,
   hallPicturesInfo,
   heldModelOn,
+  heldTagLines,
   hereAs,
   identityAction,
   identityHost,
@@ -166,7 +169,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-4NF5LX4Q.js";
+} from "./shared-UTGG4JG3.js";
 import "./shared-KGNTUJPZ.js";
 import {
   addDoorControls,
@@ -188,7 +191,7 @@ import {
   addSoundControls,
   createSounds,
   saveFile
-} from "./shared-WPC5PGDJ.js";
+} from "./shared-SZIY6XM4.js";
 import "./shared-RSTV3LFW.js";
 import {
   fullscreenWaiting,
@@ -329,6 +332,7 @@ export {
   HELD_NUDGE_MOST,
   HELD_ONE_HAND,
   HELD_SMALLEST,
+  HELD_TAG,
   INTENSE_COMFORT,
   ITEM_BUDGET,
   JUMP_GRAVITY,
@@ -417,6 +421,7 @@ export {
   createFloorMarks,
   createFps,
   createFrameGuard,
+  createHeldTag,
   createItemPreviews,
   createItems,
   createJump,
@@ -467,6 +472,7 @@ export {
   heldInPalm,
   heldKey,
   heldModelOn,
+  heldTagLines,
   heldTurn,
   hereAs,
   holdInHand,
