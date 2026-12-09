@@ -18,7 +18,7 @@ import * as THREE from "three";
 import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace } from "nswp-sdk/home";
-import { hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
+import { hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -278,9 +278,13 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     const signer = worldSigner();
     return signer.asking ? "asking" : signer.unanswered ? "unanswered" : signer.state === "none" ? "none" : "ready";
   };
+  // Settles when the world is drawn and ready to be walked into.
+  let worldOpened = () => {};
+  const opened = new Promise<void>((resolve) => (worldOpened = resolve));
   // Sound: the kit's cues unless world.json names this world's own, the place's music, and the visitor's own
-  // songs. The volumes are the visitor's, kept for this site.
-  const sounds = createSounds({ context: THREE.AudioContext.getContext() as unknown as AudioContext, seed: config.world.title, kit: "sounds/kit/", theme: config.sounds ?? null, ...(config.acoustics !== undefined ? { acoustics: config.acoustics } : {}) });
+  // songs. The volumes are the visitor's, kept for this site. No sound file is fetched before the world is ready
+  // (`fetchAfter`), so they never hold up its first picture; a cue before then is made in the browser.
+  const sounds = createSounds({ context: THREE.AudioContext.getContext() as unknown as AudioContext, seed: config.world.title, kit: "sounds/kit/", theme: config.sounds ?? null, ...(config.acoustics !== undefined ? { acoustics: config.acoustics } : {}), fetchAfter: opened });
   // The menu's own cues are its client's to play where it draws the menu: played here too, they'd be heard twice.
   const MENU_CUES: readonly string[] = ["press", "menuOpen", "menuClose", "notice"];
   addSoundControls(controls, sounds, { quiet: (cue) => above.has && MENU_CUES.includes(cue) });
@@ -296,12 +300,11 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const hallOf = new Map<PortalGate, DoorHall>();
   let followLater: ((h: { hall: DoorHall; section?: string }) => unknown) | null = null;
   let built = false;
-  // Settles when the world is drawn and ready to be walked into.
-  let worldOpened = () => {};
-  const opened = new Promise<void>((resolve) => (worldOpened = resolve));
   // Hands in a headset are set up further down, once there is something to point with.
   let input: XrInput | null = null;
   const toHold: [THREE.Object3D, GrabOptions | undefined][] = [];
+  /** A scene's `ctx.hold` asked for before the room's presence was made: held once it is. */
+  let holdLater: (() => void) | null = null;
   const toHang: [PanelContent, Partial<PanelPlace> | undefined][] = [];
   /** The panels, once made further down: a scene asks for a panel while it is built, before they are. */
   let hangIn: Panels | null = null;
@@ -519,6 +522,24 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     grabbable(object, options) {
       if (input) input.grabbable(object, options);
       else toHold.push([object, options]);
+    },
+    hold(thing, how, does) {
+      // Held as soon as the room's presence is made: a scene built before it holds on its first frame there.
+      const held: { now: OwnHold | null; gone: boolean } = { now: null, gone: false };
+      const start = () => {
+        if (!held.gone && presenceNow) held.now = presenceNow.holdOwn(thing, how, does);
+      };
+      if (presenceNow) start();
+      else holdLater = start;
+      return {
+        get side() {
+          return held.now?.side ?? presenceNow?.heldSide ?? "right";
+        },
+        release() {
+          held.gone = true;
+          held.now?.release();
+        },
+      };
     },
     panel(content, place) {
       if (hangIn) hangIn.open(content, { ...(place ? { place } : {}), keep: false });
@@ -1182,11 +1203,11 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     onMenu: () => xrConsole.setOpen(!xrConsole.open),
     // While an item with a second press is held, B or Y on its hand is that press (Reload), and the menu is the free
     // hand's. Something held that has none (a lantern), and with the console open, either hand's B or Y is the menu,
-    // as before. As the kit's own worlds do.
-    holding: () => (presenceNow?.play?.does?.second ? presenceNow.holdingHand : -1),
+    // as before. A thing of the world's own held by `ctx.hold` is the same as a Bag item. As the kit's own worlds do.
+    holding: () => (presenceNow?.heldDoes?.second ? presenceNow.holdingHand : -1),
     menuOpen: () => xrConsole.open,
     onSecond: () => {
-      if (presenceNow?.play?.does?.second) presenceNow.play.second();
+      if (presenceNow?.heldDoes?.second) presenceNow.pressSecond();
     },
     onJump: () => void jump.jump(),
     // The visitor's own way to their controls, whatever this world is showing: the menu button held (NSWP-11).
@@ -1447,6 +1468,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     let selling: Selling | undefined;
     const presence = createPresence({ ...(paidShown ? { paid: paidShown, ownPaid: (item: string) => selling?.own(item) ?? null, showsBought } : {}), scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), seatAt: (x: number, z: number) => placesOf(seats.list).find((p) => Math.hypot(p.at[0] - x, p.at[2] - z) <= SEAT_TAKEN_M + 0.1)?.at[1] ?? null, sounds, ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemLists: () => itemLists, itemScripts: true, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), onLookChange: (fn) => arrival.onLook(fn), identity: () => hereAs(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()), onLanded: (l) => { for (const fn of [...landedFns]) fn(l); } });
     presenceNow = presence;
+    // A ctx.hold the scene made before presence was: held now. (Set in a closure, so the compiler can't see it here.)
+    const heldLater = holdLater as (() => void) | null;
+    holdLater = null;
+    heldLater?.();
     playNow = presence.play;
     meNow = () => presence.session?.self.pubkey ?? null;
     let jukeboxHad: { session: NonNullable<typeof presence.session>; channel: JukeboxChannel } | null = null;
@@ -1482,7 +1507,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     };
     // "Swap hands" in the Bag tab at a desk and on a phone, as the kit's own worlds have it: what is held goes into the
     // other hand, drawn on the left of the view. In a headset the free hand's grip on it does the same (presence's own).
-    itemControls = addItemControls(controls, { play: () => presence.play, holdingHand: () => presence.holdingHand, dom: renderer.domElement, sight: (on) => presence.setSighting(on), presenting: () => renderer.xr.isPresenting, swap: { holds: () => !!presence.holding, side: () => presence.heldSide, swap: () => presence.swapHands() } });
+    itemControls = addItemControls(controls, { play: () => presence.play, holdingHand: () => presence.holdingHand, dom: renderer.domElement, sight: (on) => presence.setSighting(on), presenting: () => renderer.xr.isPresenting, swap: { holds: () => presence.holdsAnything, side: () => presence.heldSide, swap: () => presence.swapHands() } });
     hooks.thumbs = () => itemControls?.thumbs() ?? null;
     hooks.play = () => presence.play?.info() ?? null;
     hooks.itemUse = () => presence.play?.use();
