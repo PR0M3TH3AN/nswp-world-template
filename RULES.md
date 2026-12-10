@@ -258,7 +258,9 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   already costs three. A scene that takes long to build should build after
   `buildScene` returns, behind the chamber's doors.
 - **Hands in a headset.** The plumbing already reads any controller and
-  tracked hands: a stick turns and steps, B or Y opens the menu, and a visitor
+  tracked hands: a stick turns and steps, a hand turned palm up shows the
+  menu's arch on that forearm (every face button, B and Y too, is the
+  world's: no button opens the menu), and a visitor
   can choose smooth walking under **Moving**. To let them pick something up,
   call `ctx.grabbable(mesh, { release: "return" })` (`"stay"` leaves it where
   it is put). Give the mesh a `name`. What they hold moves on their screen
@@ -395,9 +397,13 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   `corners`, `type`, `icons`, `bar`, `size` and per-piece looks (`bar`,
   `console`, `panels`, `prompts`, `meters`); `mark` gives `corner` and `dim`.
   At `"own"` the scene draws its HUD and must say its actions with
-  `ctx.controls.means`. Never draw a menu of your own: a button that opens the
-  console calls `ctx.controls.openMenu()`. Never hide the mark or take a way
-  back (the M key, the summons). Fix every `ui` warning `npm run check` gives.
+  `ctx.controls.means`. Never draw a menu that could be taken for BitPortal's:
+  a menu of your own goes behind your world's tile beside the arch
+  (`ctx.controls.worldMenu`), and a button that opens the console calls
+  `ctx.controls.openMenu()`. Never hide the mark or take a way back (the M key,
+  the summons: the key left of 1 alone, a tap on the mark, a palm turned up).
+  Shift with the key left of 1 is the world's, for a console of its own.
+  Fix every `ui` warning `npm run check` gives.
 - **The room's echo.** `"acoustics": { "reverb": { "decay": 4.5 } }` in
   `world.json` makes the place sound like a room of that size (see
   `sounds/README.md`); `ctx.acoustics(…)` changes it as the visitor moves
