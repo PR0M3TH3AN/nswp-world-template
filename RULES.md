@@ -279,7 +279,11 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   `"items": "play"` in `world.json` and rooms, `ctx.play` tells you where a
   shot came to rest (`onLanded`), lets you say how many a visitor carries
   (`supply`) and gives your own bodies an item (`bodyHolds`, `sendFor`).
-  Nothing of it is said to the room. A round is yours: `ctx.controls.setPlaying(true)`
+  Nothing of it is said to the room. A value of your world's own that the
+  room should share (a hall's state, who is in it) is `ctx.say(name, value)`
+  and `ctx.heard(name, fn)`: the name `<world>:<word>`, the value JSON of 4096
+  bytes at most, the latest at most once a second, and a value someone sends
+  checked before your world acts on it. A round is yours: `ctx.controls.setPlaying(true)`
   while it runs. Name `boards` (NSWP-15) or `achievements` (NSWP-16) in
   `world.json`, with `scores` or `achievements` in its capabilities, and
   `ctx.scores.record(board, n)` and `ctx.achievements.earn(id)` keep them;
