@@ -10,7 +10,7 @@ import {
   keptSize,
   setDrawnAtOwnSize,
   sizeSwitch
-} from "./shared-G3C7T5IN.js";
+} from "./shared-2DRKGWTC.js";
 import {
   mountMenu,
   portHere,
@@ -51,6 +51,7 @@ import {
   changeSettings,
   currentSettings
 } from "./shared-TST5UJSK.js";
+import "./shared-PEFTM6FP.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/ui/port-below.ts
