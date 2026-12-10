@@ -17,11 +17,11 @@ import {
   mountHud,
   mountMenu,
   portHere
-} from "./shared-WHEFENH4.js";
+} from "./shared-GNAB3QWB.js";
 import {
   ICONS,
   markSvg
-} from "./shared-7ZYLX56U.js";
+} from "./shared-NCR7WNOT.js";
 import "./shared-U4ZMG626.js";
 import {
   CHAT_KEY,
@@ -46,6 +46,7 @@ import {
   createControls,
   createHeldButton,
   createHoldWatch,
+  isSummons,
   loadPicture,
   mixHex,
   onChatChange,
@@ -55,7 +56,7 @@ import {
   setShowsPictures,
   showsChat,
   showsPictures
-} from "./shared-GJRU6Y4I.js";
+} from "./shared-U3FQWAX4.js";
 import {
   mayFetchUnasked
 } from "./shared-TST5UJSK.js";
@@ -87,6 +88,7 @@ export {
   createHeldButton,
   createHoldWatch,
   foundRelays,
+  isSummons,
   learnFrom,
   loadPicture,
   markSvg,

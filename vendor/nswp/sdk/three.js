@@ -184,7 +184,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-M53I6JTC.js";
+} from "./shared-J2MLE334.js";
 import "./shared-YQ4RZJOC.js";
 import {
   addDoorControls,
@@ -203,11 +203,21 @@ import {
 } from "./shared-BLLATBJB.js";
 import {
   CUES,
+  WAVLAKE,
+  WAVLAKE_PREVIEW_SAID,
   addSoundControls,
+  addWavlakeControls,
+  cleanRelease,
+  cleanTrack,
   createSounds,
-  saveFile
-} from "./shared-ZOLFVTBF.js";
-import "./shared-7ZYLX56U.js";
+  createWavlake,
+  releaseTracks,
+  saveFile,
+  searchWavlake,
+  wavlakeMatch,
+  wavlakeSong
+} from "./shared-G3C7T5IN.js";
+import "./shared-NCR7WNOT.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
@@ -252,7 +262,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-7OUFJP4O.js";
+} from "./shared-W7OBIJ3Y.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -268,7 +278,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-GJRU6Y4I.js";
+} from "./shared-U3FQWAX4.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -391,6 +401,8 @@ export {
   TRYING_WORDS,
   VR_WAY_TABS,
   WALK_SPEED,
+  WAVLAKE,
+  WAVLAKE_PREVIEW_SAID,
   WORLD_BODIES_MOST,
   WORLD_PART_STOPPED,
   addAchievementControls,
@@ -411,6 +423,7 @@ export {
   addViewControls,
   addViewCover,
   addVrWayControls,
+  addWavlakeControls,
   allowScript,
   arriveWith,
   arrivedSettings,
@@ -422,6 +435,8 @@ export {
   canRecord,
   capturePanorama,
   checkHallDoor,
+  cleanRelease,
+  cleanTrack,
   clearParts,
   clientPanelOpen,
   clientSignsInAt,
@@ -468,6 +483,7 @@ export {
   createStroll,
   createTouchPad,
   createVoice,
+  createWavlake,
   createWorldSigner,
   createXrInput,
   currentForm,
@@ -548,6 +564,7 @@ export {
   refusedWords,
   relayBackup,
   relaysWell,
+  releaseTracks,
   reportSettings,
   resumeFullscreen,
   ripplePortal,
@@ -555,6 +572,7 @@ export {
   salePrice,
   saveFile,
   scriptAllowed,
+  searchWavlake,
   seekPass,
   sendWell,
   setLookScale,
@@ -589,6 +607,8 @@ export {
   wasRefreshed,
   watchFov,
   watchFresh,
+  wavlakeMatch,
+  wavlakeSong,
   whenSessionGranted,
   whenWindowGone,
   withinBudget,
