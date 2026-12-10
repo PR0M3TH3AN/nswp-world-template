@@ -4210,6 +4210,7 @@ var arrival = {
   }
 };
 var carried = (opts, immersive) => ({
+  ...opts.ask ? { ask: true } : {},
   immersive,
   ...opts.joined ? { joined: true, ...opts.mic ? { mic: true } : {} } : {},
   ...opts.blocked?.length ? { blocked: opts.blocked } : {},

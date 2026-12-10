@@ -17,11 +17,11 @@ import {
   mountHud,
   mountMenu,
   portHere
-} from "./shared-ARKPQMPW.js";
+} from "./shared-WHEFENH4.js";
 import {
   ICONS,
   markSvg
-} from "./shared-LILOH4LO.js";
+} from "./shared-7ZYLX56U.js";
 import "./shared-U4ZMG626.js";
 import {
   CHAT_KEY,
@@ -39,6 +39,7 @@ import {
   SUMMON_SLOP,
   UI_PRESETS,
   ago,
+  chatParts,
   cleanTheme,
   coloursFromLook,
   contrastRatio,
@@ -54,7 +55,7 @@ import {
   setShowsPictures,
   showsChat,
   showsPictures
-} from "./shared-AA4O55PP.js";
+} from "./shared-GJRU6Y4I.js";
 import {
   mayFetchUnasked
 } from "./shared-TST5UJSK.js";
@@ -78,6 +79,7 @@ export {
   addDoorControls,
   ago,
   askWell,
+  chatParts,
   cleanTheme,
   coloursFromLook,
   contrastRatio,
