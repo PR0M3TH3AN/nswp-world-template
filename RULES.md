@@ -378,7 +378,11 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   `hideFromPreview`: the camera leaves those out too.
 - **Sound.** Every world has sounds without doing anything: recorded steps,
   presses and doors, a room's hum, a piece of music, and a Sound menu where a
-  visitor sets their own volumes and plays their own songs. The recordings
+  visitor sets their own volumes and plays their own songs, and a Wavlake tab
+  where they search Wavlake's catalog and play it through their own player
+  (played from `https://stream.wavlake.com`, the one host your page's
+  `media-src` lets in besides its own; the catalog comes from Wavlake's relay,
+  under the `wss:` the page already reaches). The recordings
   are in `vendor/nswp/sounds/` and are not yours to edit: they are replaced
   per world, in `sounds/`. To give the world
   its own, put files in `sounds/` and name them under `"sounds"` in
