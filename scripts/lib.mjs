@@ -622,7 +622,7 @@ function writeStatic({ config, signed, pictures }) {
   // fetches them, so without it no picture in any model is had and the Docent, whose paint is read from its pictures,
   // isn't drawn (as NSWP's own sites found, its PR 788). Only what this page itself made: nothing from elsewhere.
   // WebAssembly only where world.json turns it on (`scriptSrc`).
-  const csp = ["default-src 'self'", scriptSrc(config), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob:", "connect-src 'self' blob: https: wss:", "frame-src 'self' https:", "base-uri 'none'", "form-action 'none'", `frame-ancestors 'self'${clients.map((c) => ` ${c}`).join("")}`].join("; ");
+  const csp = ["default-src 'self'", scriptSrc(config), "style-src 'self' 'unsafe-inline'", "img-src 'self' data: blob:", "media-src 'self' blob: https://stream.wavlake.com", "connect-src 'self' blob: https: wss:", "frame-src 'self' https:", "base-uri 'none'", "form-action 'none'", `frame-ancestors 'self'${clients.map((c) => ` ${c}`).join("")}`].join("; ");
   const all = [
     ["Content-Security-Policy", csp],
     ["Referrer-Policy", "no-referrer"],

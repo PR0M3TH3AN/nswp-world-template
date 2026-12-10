@@ -711,8 +711,9 @@ world, for touch or for a mouse and keys.
 
 **It has sound.** Recorded steps, presses and doors, a room's hum, and a
 piece of music. Visitors set their own volumes and can play their own songs,
-which only they hear. To use sounds of your own, see
-[`sounds/README.md`](sounds/README.md).
+which only they hear, and search [Wavlake](https://wavlake.com)'s catalog in
+a Wavlake tab beside Sound and play what they find the same way. To use sounds
+of your own, see [`sounds/README.md`](sounds/README.md).
 
 **People can write to each other.** Anyone who joins your world's room can
 write to the others in it: Enter or T on a keyboard, the Chat button
