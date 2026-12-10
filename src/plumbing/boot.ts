@@ -309,6 +309,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const toHold: [THREE.Object3D, GrabOptions | undefined][] = [];
   /** A scene's `ctx.hold` asked for before the room's presence was made: held once it is. */
   let holdLater: (() => void) | null = null;
+  // ctx.heard asked for before the room's presence is made: taken up once it is (below).
+  const heardLater: { name: string; fn: (k: string, v: unknown) => void; stop?: () => void; gone?: boolean }[] = [];
   const toHang: [PanelContent, Partial<PanelPlace> | undefined][] = [];
   /** The panels, once made further down: a scene asks for a panel while it is built, before they are. */
   let hangIn: Panels | null = null;
@@ -523,6 +525,18 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     jukeboxChannel: () => jukeboxNow(),
     // Where the room's others are (`ctx.presence.heads()`): none before the room's presence is made.
     presence: { heads: () => presenceNow?.roomHeads() ?? [] },
+    // A value of the world's own, said to the room (the kit's `presence.say`): nothing said before its presence is made.
+    say: (name, value) => presenceNow?.say(name, value) ?? false,
+    heard: (name, fn) => {
+      if (presenceNow) return presenceNow.heard(name, fn);
+      // Asked while the scene builds, before the room's presence is made: taken up as it is.
+      const later: { name: string; fn: typeof fn; stop?: () => void; gone?: boolean } = { name, fn };
+      heardLater.push(later);
+      return () => {
+        later.gone = true;
+        later.stop?.();
+      };
+    },
     grabbable(object, options) {
       if (input) input.grabbable(object, options);
       else toHold.push([object, options]);
@@ -1490,6 +1504,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     let selling: Selling | undefined;
     const presence = createPresence({ ...(paidShown ? { paid: paidShown, ownPaid: (item: string) => selling?.own(item) ?? null, showsBought } : {}), scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), seatAt: (x: number, z: number) => placesOf(seats.list).find((p) => Math.hypot(p.at[0] - x, p.at[2] - z) <= SEAT_TAKEN_M + 0.1)?.at[1] ?? null, sounds, ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemLists: () => itemLists, itemScripts: true, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), onLookChange: (fn) => arrival.onLook(fn), identity: () => hereAs(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()), onLanded: (l) => { for (const fn of [...landedFns]) fn(l); } });
     presenceNow = presence;
+    // A ctx.heard the scene asked for before presence was: taken up now.
+    for (const h of heardLater.splice(0)) if (!h.gone) h.stop = presence.heard(h.name, h.fn);
     // A ctx.hold the scene made before presence was: held now. (Set in a closure, so the compiler can't see it here.)
     const heldLater = holdLater as (() => void) | null;
     holdLater = null;

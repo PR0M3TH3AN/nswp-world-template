@@ -312,10 +312,20 @@ stands a wall of light rising from the floor and fading to nothing, with
 traces running along it: light only, never in the way of a press, and still
 for a visitor with Motion off. A hall of doors stands its own with
 `walls: true`.
-Where the room's others are: `ctx.presence.heads()` gives `{ id, at }` for
-each other member, where their head is in the world (x, height, z) under an id
-of the page's own (`m1`, `m2`, ...), never their key or name. Empty out of a
-room. For NPCs and bodies that keep room from live players: ask it each frame.
+Where the room's others are: `ctx.presence.heads()` gives `{ id, at, yaw,
+headset }` for each other member, where their head is in the world (x, height,
+z), where it faces (`yaw`, radians, 0 along -z; forward on the floor is
+`[-Math.sin(yaw), -Math.cos(yaw)]`) and whether they are in a headset, under an
+id of the page's own (`m1`, `m2`, ...), never their key or name. Empty out of a
+room. For NPCs and bodies that keep room from live players, and out of a
+headset visitor's view: ask it each frame.
+
+Values of your world's own, said to the room: `ctx.say("<world>:<word>",
+value)` tells everyone in the room, and anyone who joins later, the latest
+value (JSON, 4096 bytes at most; `null` to stop), and `ctx.heard(name, (who,
+value) => …)` hears each member's, `null` when they stop or leave. At most one
+a second per name, over the room's own connections, never a relay. A value is
+someone's say, not a fact: check it before your world acts on it.
 A click while they are walking adds to the path from where the last click
 ended, so a path is clicked out as it is walked, and the view turns to face
 the way they are going. Two clicks close together are a run straight there.

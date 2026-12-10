@@ -190,11 +190,26 @@ export interface SceneContext {
   jukeboxChannel(): JukeboxChannel | null;
   /**
    * Where the room's other members are now, for your NPCs and bodies to keep room from live players: `ctx.presence.heads()`
-   * gives each as `{ id, at }`, `at` their head in the world's space (x, height, z) and `id` this page's own name for them
-   * (`m1`, `m2`, ...), the same while the page is open. Never their key or their name. Only those drawn here, never the
-   * visitor themselves; empty out of a room. Read only: ask it each frame.
+   * gives each as `{ id, at, yaw, headset }`: `at` their head in the world's space (x, height, z); `yaw` where it faces,
+   * in radians (0 along -z, π/2 along -x; forward on the floor is `[-Math.sin(yaw), -Math.cos(yaw)]`); `headset` whether
+   * they are in one; and `id` this page's own name for them (`m1`, `m2`, ...), the same while the page is open. Never
+   * their key or their name. Only those drawn here, never the visitor themselves; empty out of a room. Read only: ask it
+   * each frame.
    */
   presence: { heads(): RoomHead[] };
+  /**
+   * Say a value of your world's own to everyone in the room, and to anyone who joins later: `name` is `<world>:<word>`
+   * (a to z, 0 to 9 and -, 32 at most, never `juke:` or `room:`), `value` JSON of 4096 bytes at most, and `null` holds
+   * it no more. The latest of each, at most one a second, over the room's own connections, never a relay. Kept for the
+   * next room and said there by itself. False, and nothing said, outside the limits or with no room joined.
+   */
+  say(name: string, value: unknown): boolean;
+  /**
+   * Be told each member's value of `name` (their session key and the value): at once for each held now, then each new
+   * one, and `null` when they let it go, leave or drop, or when this visitor leaves the room. Stays through leaving and
+   * joining again. Returns how to stop. A value is someone's say, not a fact: check it before your world acts on it.
+   */
+  heard(name: string, fn: (sessionPubkey: string, value: unknown) => void): () => void;
   /** How the visitor arrived, or null if they came by an ordinary link. */
   arrival: Arrival | null;
   /**
