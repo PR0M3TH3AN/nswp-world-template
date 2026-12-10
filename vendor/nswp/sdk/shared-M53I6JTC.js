@@ -13,7 +13,7 @@ import {
   room,
   setOwnHostsOnly,
   sha256
-} from "./shared-4AL37Q4C.js";
+} from "./shared-YQ4RZJOC.js";
 import {
   OFFER_ICONS,
   addDoorControls,
@@ -62,7 +62,7 @@ import {
   SHEET_LOOK,
   paintMark,
   skinOf
-} from "./shared-LILOH4LO.js";
+} from "./shared-7ZYLX56U.js";
 import {
   fullscreenAction,
   holdFullscreen
@@ -82,10 +82,11 @@ import {
   showsModels,
   unseenSwitch,
   watchFov
-} from "./shared-BHIJL6IV.js";
+} from "./shared-7OUFJP4O.js";
 import {
   FEED_LIMITS,
   addViewCover,
+  chatParts,
   createHeldButton,
   keepAboveBars,
   loadPicture,
@@ -99,7 +100,7 @@ import {
   showsPictures,
   viewCovers,
   wrapWords
-} from "./shared-AA4O55PP.js";
+} from "./shared-GJRU6Y4I.js";
 import {
   arrivedSettings,
   askClientForMic,
@@ -128,7 +129,7 @@ import {
   placeKeys,
   placeLiveKeys,
   wasRefreshed
-} from "./shared-UBZ34GUM.js";
+} from "./shared-3VO5KTE2.js";
 import {
   CHEST_DOTS,
   DOCENT_STANDING_EYES,
@@ -985,14 +986,16 @@ function layBar(view, o) {
   const height = B.pad[0] + Math.max(0, ...keys.map((k) => k.h)) + B.pad[2];
   return { width: Math.max(width, 2 * B.pad[1]), height, keys, theirs };
 }
+var TAB_CLEAR_OF_ARROW = 12;
 function boxAt(L, id, rowsScroll) {
   const tab = L.tabs.find((t) => t.id === id);
   if (tab) {
     const x = tab.x - L.tabsScroll;
     const M = SHEET_LOOK.tabs.more;
-    const from = L.more.left ? 1 + M.width : 1;
-    const to = L.width - (L.more.right ? 1 + M.width : 1);
-    if (x + tab.w / 2 < from || x + tab.w / 2 > to) return null;
+    const from = L.more.left ? 1 + M.width + TAB_CLEAR_OF_ARROW : 1;
+    const to = L.width - (L.more.right ? 1 + M.width + TAB_CLEAR_OF_ARROW : 1);
+    const mid = x + tab.w / 2;
+    if (mid < from || mid > to) return null;
     return { ...tab, x };
   }
   if (id === "tabs-left" || id === "tabs-right") {
@@ -1647,6 +1650,41 @@ var ago = (at2) => {
   if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
   return `${Math.floor(s / 86400)} d ago`;
 };
+function wrapRuns(m, text, f, first, width, urls) {
+  const words = [[]];
+  for (const p of chatParts(text)) {
+    const link = p.link !== void 0 ? urls.push(p.link) - 1 : void 0;
+    p.text.split(/( +)/).forEach((bit, i) => {
+      if (i % 2) words.push([]);
+      else if (bit) words.at(-1).push(link !== void 0 ? { text: bit, link } : { text: bit });
+    });
+  }
+  const rows = [];
+  let row = [];
+  const said = (runs) => runs.map((r) => r.text).join("");
+  const room2 = () => rows.length ? width : first;
+  for (const word of words.filter((w) => w.length)) {
+    const tried = row.length ? [...row, { text: " " }, ...word] : word;
+    if (m(said(tried), f) <= room2() + 0.01) row = tried;
+    else {
+      if (row.length) rows.push(row);
+      row = [];
+      if (m(said(word), f) <= room2() + 0.01) row = [...word];
+      else
+        for (const run of word)
+          for (const ch of [...run.text]) {
+            const last = row.at(-1);
+            const next = last && last.link === run.link ? [...row.slice(0, -1), { ...last, text: last.text + ch }] : [...row, { ...run, text: ch }];
+            if (row.length && m(said(next), f) > room2() + 0.01) {
+              rows.push(row);
+              row = [{ ...run, text: ch }];
+            } else row = next;
+          }
+    }
+  }
+  if (row.length || !rows.length) rows.push(row);
+  return rows;
+}
 function chatSides(view) {
   return ["room", "letters", "feed"].filter((s) => s === "room" ? view.chat.ready : s === "feed" ? view.feed.ready : view.letters.ready);
 }
@@ -1690,9 +1728,16 @@ function layChat(view, side, o) {
   const listBottom = feed ? o.height - 1 : formY - saidH;
   const LHpx = S * scale * LH;
   const raw = side === "room" ? view.chat.lines.map((l) => ({ who: l.note ? "" : l.who, text: l.text, small: "", mine: l.mine, note: l.note, color: l.color, faint: false })) : side === "feed" ? [...view.feed.posts].map((p) => ({ who: "", text: p.text, small: p.state === "sending" ? "Sending\u2026" : p.state === "failed" ? "Not sent" : p.state === "removing" ? "Taking it back\u2026" : ago(p.at), mine: true, note: false, color: "", faint: p.state !== "out" })) : view.letters.lines.map((l) => ({ who: l.mine ? "" : l.who, text: l.text, small: l.state === "sending" ? "Sending\u2026" : l.state === "failed" ? "Not sent" : ago(l.at), mine: l.mine, note: false, color: "", faint: l.state === "sending" }));
+  const urls = [];
   const laid = raw.map((r) => {
     const f = r.note ? font(scale, 0.93) : font(scale);
     const nameW = r.who ? m(r.who, bold) + 0.45 * S * scale : 0;
+    if (side === "room" && !r.note && chatParts(r.text).some((p) => p.link)) {
+      const parts = wrapRuns(m, r.text, f, inner - nameW, inner, urls);
+      const text2 = parts.map((row) => row.map((run) => run.text).join(""));
+      const h2 = text2.length * LHpx + (r.small ? 3 + 0.86 * S * scale * LH : 0);
+      return { ...r, text: text2, parts, h: h2 };
+    }
     const words = wrapWords2(m, `${"\u2007".repeat(0)}${r.text}`, f, inner - nameW);
     const rest = words.length > 1 ? wrapWords2(m, words.slice(1).join(" "), f, inner) : [];
     const text = words.length ? [words[0], ...rest] : [""];
@@ -1717,9 +1762,23 @@ function layChat(view, side, o) {
       y -= gap;
     }
   }
+  const links = [];
+  if (view.chat.follows)
+    for (const l of lines) {
+      if (!l.parts) continue;
+      const f = font(scale);
+      l.parts.forEach((row, i) => {
+        let x = 1 + C.list.pad[1] + (i === 0 && l.who ? m(l.who, bold) + 0.45 * S * scale : 0);
+        for (const run of row) {
+          const w = m(run.text, f);
+          if (run.link !== void 0) links.push({ box: { id: `chat-link:${links.length}`, kind: "row", x, y: l.y + i * LHpx, w, h: LHpx }, url: urls[run.link] });
+          x += w;
+        }
+      });
+    }
   const emptyWords = side === "room" ? "Nobody has written anything yet. What is written here goes to the people in this room, and is kept nowhere." : side === "feed" ? view.feed.loading ? "Finding your posts." : "You haven't sent out a post yet." : "Nothing written yet.";
   const empty = raw.length ? [] : wrapWords2(m, emptyWords, font(scale), width - 2 - 28);
-  return { width, height: o.height, side, tabs, title, close, write, send, lead, said, lines, empty };
+  return { width, height: o.height, side, tabs, title, close, write, send, lead, said, lines, links, empty };
 }
 function drawChat(g, view, L, o) {
   const C0 = useSkin(view, "panels");
@@ -1825,7 +1884,25 @@ function drawChat(g, view, L, o) {
         g.fillText(l.who, x, y);
         x += g.measureText(l.who).width + 0.45 * S * scale;
       }
-      text(line, x, y, l.note ? font(scale, 0.93) : font(scale), l.note ? ink(0.6) : ink(1));
+      const runs = l.parts?.[i];
+      if (runs) {
+        g.font = font(scale);
+        for (const run of runs) {
+          const w = g.measureText(run.text).width;
+          if (run.link !== void 0) {
+            const hot2 = L.links.some((k2) => k2.box.id === o.hot && Math.abs(k2.box.x - x) < 0.5 && Math.abs(k2.box.y - y) < 0.5);
+            if (hot2) {
+              box(x - 2, y - 1, w + 4, LHpx, 4);
+              g.fillStyle = acc(0.18);
+              g.fill();
+            }
+            text(run.text, x, y, font(scale), acc(1));
+            g.fillStyle = acc(0.8);
+            g.fillRect(x, y + S * scale * 1.12, w, 1);
+          } else text(run.text, x, y, font(scale), ink(1));
+          x += w;
+        }
+      } else text(line, x, y, l.note ? font(scale, 0.93) : font(scale), l.note ? ink(0.6) : ink(1));
       y += (l.note ? 0.93 : 1) * LHpx;
     });
     if (l.small) text(l.small, x0, y + 3, font(scale, 0.86), ink(0.55));
@@ -1846,7 +1923,7 @@ function sliderTrack(b, words, measure, scale) {
   return { left: b.x + 1 + D.pad[1], wide: b.w - 2 - 2 * D.pad[1] - tw - D.gap[1] };
 }
 function chatAt(L, x, y) {
-  for (const b of [...L.tabs, L.close, L.write, L.send]) if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return b.id;
+  for (const b of [...L.tabs, L.close, L.write, L.send, ...L.links.map((k) => k.box)]) if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) return b.id;
   return null;
 }
 
@@ -4889,6 +4966,10 @@ function createSheetMenu(controls, opts) {
         if (id.startsWith("chat-tab:")) chatSide = id.slice(9);
         else if (id === "chat-close") chatSide = null;
         else if (id === "chat-write") writeInChat();
+        else if (id.startsWith("chat-link:")) {
+          const url = chatLayout?.links.find((k) => k.box.id === id)?.url;
+          if (url) controls.chat.follow(url);
+        }
         if (chatSide === "feed") controls.feed.opened();
         s.paint(mount);
         return;
@@ -4962,7 +5043,7 @@ function createSheetMenu(controls, opts) {
       if (label.startsWith("chat:")) {
         if (!chat.visible || !chatLayout) return null;
         const id = `chat-${label.slice(5)}`;
-        const b = [...chatLayout.tabs, chatLayout.close, chatLayout.write].find((x) => x.id === id) ?? null;
+        const b = [...chatLayout.tabs, chatLayout.close, chatLayout.write, ...chatLayout.links.map((k) => k.box)].find((x) => x.id === id) ?? null;
         if (!b) return null;
         root.updateMatrixWorld(true);
         return chat.localToWorld(new THREE3.Vector3((b.x + b.w / 2) / chatLayout.width - 0.5, 0.5 - (b.y + b.h / 2) / chatLayout.height, 0)).toArray();
@@ -15659,6 +15740,13 @@ function libraryPage(items, page, perPage) {
 }
 
 // packages/sdk/src/keyboard.ts
+var PASTE_SAID = {
+  empty: "Nothing to paste: the clipboard is empty.",
+  /** The browser refused, and the headset has its own keyboard: handed over to it. */
+  toSystem: "This browser keeps its clipboard from the page. Paste with the headset's keyboard, open now.",
+  /** The browser refused, and there is no keyboard of the headset's own: `copiedRefused`'s words, for "the words". */
+  refused: (inFrame2) => copiedRefused("Copy the words", inFrame2)
+};
 var W = 1024;
 var SHOW = 300;
 var KEYS = 520;
@@ -15695,10 +15783,11 @@ function createKeyboard(o) {
     notice = message;
     stale = true;
   };
+  const canPaste = () => typeof navigator !== "undefined" && typeof navigator.clipboard?.readText === "function";
   const systemOffered = () => !!o.session?.()?.isSystemKeyboardSupported;
   const lay = () => {
     const mic = !!voice.source;
-    keys = live ? placeLiveKeys(live.keys.layer, { mic }) : placeKeys(entry.layer, { multiline: entry.multiline, system: systemOffered(), mic });
+    keys = live ? placeLiveKeys(live.keys.layer, { mic }) : placeKeys(entry.layer, { multiline: entry.multiline, system: systemOffered(), mic, paste: canPaste() });
     stale = true;
   };
   const paint = () => {
@@ -15780,6 +15869,26 @@ function createKeyboard(o) {
     e.stopImmediatePropagation();
     entry.type(text);
     stale = true;
+  };
+  const pasteInto = async (into) => {
+    let text;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      text = null;
+    }
+    if (into !== entry || !done) return;
+    if (text) {
+      into.type(text);
+      notice = "";
+      lay();
+      return;
+    }
+    if (text === "") return say(PASTE_SAID.empty);
+    if (systemOffered()) {
+      say(PASTE_SAID.toSystem);
+      useSystem();
+    } else say(PASTE_SAID.refused());
   };
   const useSystem = () => {
     if (field) return;
@@ -15895,6 +16004,7 @@ function createKeyboard(o) {
       if (what === "done") return finish(entry.value);
       if (what === "cancel") return finish(null);
       if (what === "system") useSystem();
+      if (what === "paste") void pasteInto(entry);
       lay();
     },
     pointOf(hit) {
@@ -22168,6 +22278,7 @@ export {
   PANEL_LOOKS,
   PANEL_LIMITS,
   LIBRARY_LIMITS,
+  PASTE_SAID,
   createKeyboard,
   createLibrary,
   createPanels,

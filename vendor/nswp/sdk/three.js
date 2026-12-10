@@ -37,6 +37,7 @@ import {
   PAD_SIZES,
   PANEL_LIMITS,
   PANEL_LOOKS,
+  PASTE_SAID,
   PORTAL_PICTURE_FADE_S,
   PORTAL_SOFT_WATER,
   PORTAL_WATER,
@@ -183,8 +184,8 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-KXL2J24H.js";
-import "./shared-4AL37Q4C.js";
+} from "./shared-M53I6JTC.js";
+import "./shared-YQ4RZJOC.js";
 import {
   addDoorControls,
   vouchedWords
@@ -206,7 +207,7 @@ import {
   createSounds,
   saveFile
 } from "./shared-ZOLFVTBF.js";
-import "./shared-LILOH4LO.js";
+import "./shared-7ZYLX56U.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
@@ -251,7 +252,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-BHIJL6IV.js";
+} from "./shared-7OUFJP4O.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -267,7 +268,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-AA4O55PP.js";
+} from "./shared-GJRU6Y4I.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -291,7 +292,7 @@ import {
   recordVoice,
   toPcm16,
   wasRefreshed
-} from "./shared-UBZ34GUM.js";
+} from "./shared-3VO5KTE2.js";
 import {
   DOCENT_LIMITS,
   DOOR_REACH,
@@ -369,6 +370,7 @@ export {
   PAD_SIZES,
   PANEL_LIMITS,
   PANEL_LOOKS,
+  PASTE_SAID,
   PATH_MOST,
   PERSON_FACES,
   PICTURE_LIMITS,
