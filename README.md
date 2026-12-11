@@ -755,12 +755,16 @@ feed": their own Nostr posts, and the place to write another, which anyone
 can read. What is said to the room is never posted. Never ask a visitor for a password or a key: there is
 nothing you could do with one, and asking is how people are robbed.
 
-In a headset no window of the sign-in address can be seen, so signing in is
-from the visitor's phone: "Sign In using Phone" under You leaves VR for a
-moment and opens BitLogin's page for it, and "Back into VR" is one press. A
-visitor who is a guest gets it too, for their own account, and beside it
-"Create an account using Phone", which makes the guest an account with the
-same key.
+In a headset the kit's rows depend on the browser. In a browser that shows
+windows over VR (BitBrowser), signing in is as at a desk: "Sign In" under You
+opens BitLogin's own sign-in window over your world, VR going on, and closes
+itself once they're in. A guest gets "Sign In" too, for their own account,
+and beside it "Create an account", which opens BitLogin's window to make the
+guest an account with the same key, still in VR. In a browser that can't show
+a window over VR (the Quest's own), signing in is from the visitor's phone:
+"Sign In using Phone" leaves VR for a moment and opens BitLogin's page for it,
+and "Back into VR" is one press; a guest's second row is "Create an account
+using Phone". Every one of these rows is the kit's, so you draw none of them.
 
 You can stand in your world while you change it.
 
