@@ -9,16 +9,17 @@ import {
   drawnAtOwnSize,
   keptSize,
   setDrawnAtOwnSize,
-  sizeSwitch
-} from "./shared-3Y62EDRZ.js";
+  sizeSwitch,
+  soundNoteAbove
+} from "./shared-5BQAZUIJ.js";
 import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-SULKAIRT.js";
+} from "./shared-AJI6BJFS.js";
 import {
   ICONS
-} from "./shared-BKG7EKYV.js";
+} from "./shared-C4UGPIEU.js";
 import {
   fullscreenAction,
   watchEscape
@@ -37,7 +38,7 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-FR64HYUZ.js";
+} from "./shared-GHFQXDEA.js";
 import {
   BAR_FIRST,
   STANDARD_TABS,
@@ -45,7 +46,7 @@ import {
   coloursFromLook,
   mixHex,
   standardTab
-} from "./shared-B7XZCSS2.js";
+} from "./shared-Y45ASJIZ.js";
 import {
   arriveWith,
   changeSettings,
@@ -57,6 +58,7 @@ import "./shared-QLSLERQ3.js";
 // packages/sdk/src/ui/port-below.ts
 import { cleanMenuSettings, cleanUi, UI_SKIN, LEAVE_MS, MENU_CARD_PICTURE, menuFileKind, menuFileName, MENU_LIMITS, MENU_MAKING_MS, MENU_SAVE_MS, menuVersionOf, readMenuWordUp } from "@nswp/core";
 var WORLDS = "world:";
+var KEPT_ABOVE = ["sound-delay"];
 var HOLD_MS = 4e3;
 var BAR_MOST = 6;
 var iconOf = (name) => name && Object.prototype.hasOwnProperty.call(ICONS, name) ? name : null;
@@ -109,15 +111,20 @@ function mergeView(base, world, from) {
   for (const said of world.sections) {
     const standard = standardTab(said.id);
     const whose = world.title || from.address;
-    const items = said.rows.map((row) => itemOf(row, from.pictures?.get(row.id), standard ? whose : void 0, from.micLent !== false, whose));
-    for (const [i, row] of said.rows.entries()) if (row.bar) onBar.push(items[i]);
+    const there = sections.find((s) => s.id === said.id);
+    const rows = there ? said.rows.filter((row) => !(KEPT_ABOVE.includes(row.id) && there.items.some((i) => i.id === row.id))) : said.rows;
+    const items = rows.map((row) => itemOf(row, from.pictures?.get(row.id), standard ? whose : void 0, from.micLent !== false, whose));
+    for (const [i, row] of rows.entries()) if (row.bar) onBar.push(items[i]);
     const cardKey = `${MENU_CARD_PICTURE}${said.id}`;
     const card = said.card ? { ...cardOf(said.card, from.pictures?.get(cardKey), () => from.pictures?.get(cardKey)), world: whose } : null;
-    const there = sections.find((s) => s.id === said.id);
     if (there) {
       there.items.push(...items);
       there.card ??= card;
-      if (said.note) there.said = { from: whose, note: said.note };
+      if (said.note && there.id === "sound") {
+        const split = soundNoteAbove(there.note, said.note);
+        there.note = split.clients;
+        if (split.worlds) there.said = { from: whose, note: split.worlds };
+      } else if (said.note) there.said = { from: whose, note: said.note };
       continue;
     }
     const section = {
