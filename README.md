@@ -927,7 +927,12 @@ someone's lobby.
   names none: then nobody who opened your address themselves is offered a
   sign-in, and nothing is loaded for it. Under `npm run dev`, on plain http,
   none is offered either, since the sign-in page can't be shown inside an http
-  page: the console says so once.
+  page: the console says so once. If your world is served under
+  `bitportal.network` (`<world>.bitportal.network`), the kit takes BitLogin's
+  sign-in at its second address, `login.bitportal.network`, the same build on
+  your page's own site: no browser keeps it apart, and nobody is asked for a
+  press to be signed in. Leave `"signer"` as it is; it happens by itself, and
+  only for BitLogin's.
 - The shared room connects visitors directly to each other, which shows them
   each other's IP addresses. The page says so before anyone joins.
 - Nothing here has been tried on a real headset yet, only in an emulated one.
