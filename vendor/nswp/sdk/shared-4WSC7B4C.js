@@ -128,6 +128,32 @@ function leavingOnPurpose() {
   onPurposeUntil = Date.now() + 5e3;
 }
 
+// packages/sdk/src/signer-site.ts
+var BITLOGIN = "https://bitlogin.network";
+var BITLOGIN_ON_BITPORTAL = "https://login.bitportal.network";
+function underBitPortal(host) {
+  const h = host.toLowerCase().replace(/\.$/, "");
+  return h === "bitportal.network" || h.endsWith(".bitportal.network");
+}
+function signerForPage(base, host) {
+  const at = host ?? pageHost();
+  if (!at || !underBitPortal(at)) return base;
+  try {
+    const u = new URL(base);
+    if (u.origin !== BITLOGIN) return base;
+    return BITLOGIN_ON_BITPORTAL + u.pathname + u.search + u.hash;
+  } catch {
+    return base;
+  }
+}
+function pageHost() {
+  try {
+    return globalThis.location?.hostname ?? "";
+  } catch {
+    return "";
+  }
+}
+
 // packages/sdk/src/file-hosts.ts
 import { DEFAULT_RELAYS as DEFAULT_RELAYS2, FILE_HOST_LIST_KIND, FILE_HOSTS, fileAt, onceEachHost, hintProblem, isTryingHost, onFileHost, parseFileHostList } from "@nswp/core";
 
@@ -4062,7 +4088,7 @@ function configure(opts) {
     if (!opts.defaultSigner) defaultSigner = void 0;
     else {
       if (!signerAt(opts.defaultSigner)) throw new Error("nswp-sdk: defaultSigner must be an https address");
-      defaultSigner = opts.defaultSigner;
+      defaultSigner = signerForPage(opts.defaultSigner);
     }
   }
   if (opts.trustedClients !== void 0) {
@@ -4542,6 +4568,10 @@ export {
   createDevicesOut,
   devicesOut,
   leavingOnPurpose,
+  BITLOGIN,
+  BITLOGIN_ON_BITPORTAL,
+  underBitPortal,
+  signerForPage,
   bytesToHex,
   sha256,
   ownHostsOnly,
