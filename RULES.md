@@ -55,9 +55,12 @@ disagree, the documents are right and this file has a bug.
    from `nswp-sdk/three` gives `{ pubkey, name }` while their own signer says
    so, or `undefined` for a guest: the same one gate the room asks. Show it; gate nothing on it; never store the pass or send it
    anywhere. It is proof that this person came here, and it isn't the world's
-   to keep. In a headset the kit offers a guest "Sign In using Phone" (their
-   own account takes the guest's place) and "Create an account using Phone"
-   (the guest becomes an account, the same key). Draw neither yourself.
+   to keep. In a headset the kit offers a guest "Sign In" (their own account
+   takes the guest's place) and "Create an account" (the guest becomes an
+   account, the same key), each in BitLogin's window over VR where the browser
+   shows one (BitBrowser), and as "Sign In using Phone" and "Create an account
+   using Phone" where it can't (the Quest's own browser). Draw none of them
+   yourself.
 3. **No code from other sites.** No `<script src="https://…">`, no importing
    from a URL. Add a dependency with `npm install` so it is bundled. The
    arrival context must never be readable by foreign code.
