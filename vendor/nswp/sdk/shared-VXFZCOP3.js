@@ -5,7 +5,7 @@ import {
   setShowsPictures,
   showsChat,
   showsPictures
-} from "./shared-GJRU6Y4I.js";
+} from "./shared-U3FQWAX4.js";
 import {
   arrivedSettings,
   clientPanelOpen,
@@ -712,6 +712,10 @@ var VISITOR_SWITCHES = [
   "sound-voices",
   "sound-hum",
   "sound-words",
+  // "Sound comes late? Nudge" travels as the volumes do, so it is the client's too; its line goes with it. How long
+  // sound takes to reach them stays the world's: it is what this world's page hears.
+  "sound-nudge",
+  "sound-nudge-hint",
   "juke-add",
   "juke-play",
   "juke-next",

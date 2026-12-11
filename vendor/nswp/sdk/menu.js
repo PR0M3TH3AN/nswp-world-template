@@ -1,21 +1,24 @@
 import {
   OWN_SIZE_TOLD,
+  WAVLAKE,
   addSoundControls,
+  addWavlakeControls,
   createSounds,
+  createWavlake,
   download,
   drawnAtOwnSize,
   keptSize,
   setDrawnAtOwnSize,
   sizeSwitch
-} from "./shared-ZOLFVTBF.js";
+} from "./shared-3Y62EDRZ.js";
 import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-WHEFENH4.js";
+} from "./shared-GNAB3QWB.js";
 import {
   ICONS
-} from "./shared-7ZYLX56U.js";
+} from "./shared-NCR7WNOT.js";
 import {
   fullscreenAction,
   watchEscape
@@ -34,7 +37,7 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-7OUFJP4O.js";
+} from "./shared-VXFZCOP3.js";
 import {
   BAR_FIRST,
   STANDARD_TABS,
@@ -42,12 +45,13 @@ import {
   coloursFromLook,
   mixHex,
   standardTab
-} from "./shared-GJRU6Y4I.js";
+} from "./shared-U3FQWAX4.js";
 import {
   arriveWith,
   changeSettings,
   currentSettings
 } from "./shared-TST5UJSK.js";
+import "./shared-FS7S2K2X.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/ui/port-below.ts
@@ -153,8 +157,12 @@ function mergeView(base, world, from) {
   const bar = [...clientLead, ...placeKeys.filter((i) => !clientLead.includes(i)), ...worldLead, ...hand, ...worldRest.slice(0, room), ...base.hotbar.filter((i) => i.kept)];
   const keyOf = new Map(bar.map((item, i) => [item.id, String(i + 1)]));
   for (const s of shown) s.items = s.items.map((item) => ({ ...item, key: keyOf.get(item.id) ?? "" }));
+  const tile = world.tile;
+  const tileTabs = tile && !tile.press ? (tile.tabs ?? []).filter((id) => own.some((s) => s.id === id)) : [];
+  for (const s of shown) if (tileTabs.includes(s.id)) s.world = true;
   return {
     ...base,
+    world: tile && (tile.press || tileTabs.length) ? { name: tile.name, icon: iconOf(tile.icon), accent: from.accent ?? base.theme.accent, tabs: tileTabs, press: !!tile.press } : null,
     title: world.title || base.title,
     address: from.address,
     target: world.target[0] ?? "",
@@ -441,6 +449,7 @@ function portBelow(frame, opts) {
       if (opts.worldColours === false || !speaks || e.origin !== origin) return;
       const colours = coloursFromLook(data);
       if (colours) {
+        worldAccent = colours.accent;
         showColours(colours);
         showSkin(data.ui);
       }
@@ -448,6 +457,8 @@ function portBelow(frame, opts) {
     }
     if (data.nswp === "here") {
       coloursMayGo();
+      menuOf = "kit";
+      worldAccent = void 0;
       if (awaiting) awaiting = false;
       else early = true;
       world = null;
@@ -583,10 +594,28 @@ function portBelow(frame, opts) {
       return "";
     }
   };
+  let menuOf = "kit";
+  let worldAccent;
   const port = {
     // Whether the frame has the microphone, as this client lent it: only a client that lends it can say it hasn't. One
     // that has no way to lend it never lends on a press, so it takes the world's word for its row.
-    view: () => mergeView(controls.view(), speaks ? world : null, { address: host(), pins: controls.pins, pictures, micLent: micLentNow() }),
+    view: () => mergeView(controls.view(), speaks ? world : null, { address: host(), pins: controls.pins, pictures, micLent: micLentNow(), ...worldAccent ? { accent: worldAccent } : {} }),
+    get menuOf() {
+      return menuOf === "world" && speaks && world?.tile ? "world" : "kit";
+    },
+    set menuOf(next) {
+      const to = next === "world" && speaks && world?.tile ? "world" : "kit";
+      if (to === menuOf) return;
+      menuOf = to;
+      for (const fn of [...viewers]) fn();
+    },
+    // The world's tile, where it is a press of the world's own: said down to the one world that described it.
+    pressWorld() {
+      if (!speaks || !world?.tile?.press) return;
+      if (!open) setTimeout(() => !open && frame.focus(), 0);
+      controls.signal("press");
+      say({ tile: true });
+    },
     subscribe(fn) {
       viewers.add(fn);
       return () => void viewers.delete(fn);
@@ -773,14 +802,17 @@ export {
   LOOK_WAIT_MS,
   OWN_SIZE_TOLD,
   VISITOR_SWITCHES,
+  WAVLAKE,
   addDeskControls,
   addSoundControls,
+  addWavlakeControls,
   arriveWith,
   arrivesUnseen,
   askDeskMoving,
   changeSettings,
   chatSwitch,
   createSounds,
+  createWavlake,
   currentSettings,
   deskMovingSwitch,
   drawnAtOwnSize,

@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.148.0";
+var KIT_VERSION = "0.151.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -6601,7 +6601,7 @@ var str = (v) => typeof v === "string";
 var KNOWN = {
   performance: ["format", "work", "seconds", "timeline", "parts"],
   part: ["id", "label", "kind", "sound", "performers", "dynamics"],
-  performer: ["id", "notes", "syllables", "seed", "stem"],
+  performer: ["id", "notes", "syllables", "seed", "stem", "rests"],
   syllable: ["text", "vowel", "start", "end", "wordEnd", "phraseEnd", "stress"]
 };
 function parsePerformance(input) {
@@ -6687,7 +6687,12 @@ function parsePerformance(input) {
       }
       const seed = num2(fo.seed) ? fo.seed : void 0;
       const stem = isPlainObject(fo.stem) && str(fo.stem.file) && str(fo.stem.sha256) ? { file: fo.stem.file, sha256: fo.stem.sha256 } : void 0;
-      return { id, notes, syllables, ...seed !== void 0 ? { seed } : {}, ...stem ? { stem } : {} };
+      if (fo.rests !== void 0 && fo.rests !== true)
+        c.warn("rests_invalid", `${fp}.rests`, 'A performer that rests the whole work says "rests": true: read as not resting.');
+      const rests = fo.rests === true;
+      if (rests && Array.isArray(fo.notes) && fo.notes.length)
+        c.error("rests_with_notes", `${fp}.rests`, "A performer that rests the whole work has no notes.");
+      return { id, notes, syllables, ...seed !== void 0 ? { seed } : {}, ...stem ? { stem } : {}, ...rests ? { rests: true } : {} };
     });
     let dynamics;
     if (o.dynamics !== void 0) {
@@ -6705,6 +6710,20 @@ function parsePerformance(input) {
     return { id: str(o.id) ? o.id : "", label: str(o.label) ? o.label : "", kind: kind ?? "singer", sound: str(o.sound) ? o.sound : "", performers, ...dynamics ? { dynamics } : {} };
   });
   return c.result({ format: PERFORMANCE_FORMAT, work, seconds: num2(seconds) ? seconds : 0, timeline, parts: parts2 });
+}
+function unheardPerformers(perf) {
+  const out = [];
+  for (const part of perf.parts) {
+    for (const f of part.performers) {
+      if (f.rests)
+        continue;
+      if (!f.notes.length)
+        out.push({ part: part.id, performer: f.id, why: "no_notes" });
+      else if (part.kind === "singer" && !f.syllables.length)
+        out.push({ part: part.id, performer: f.id, why: "no_syllables" });
+    }
+  }
+  return out;
 }
 
 // packages/core/dist/cast.js
@@ -7311,6 +7330,22 @@ ${MIT}`);
   if (!wasm) said2.push(`To make its parts on the visitor's device, this world's world.json needs "webassembly": true beside "world" (it adds 'wasm-unsafe-eval' to the page's script-src, and nothing else); without it the browser refuses the engine.`);
   return { ok: true, said: said2, performance: back.value };
 }
+function musicPerformersHeard(id, world) {
+  const at = join2(world, "music", id, "performance.json");
+  if (!existsSync2(at)) return { ok: false, said: [`music/${id}: no performance.json.`] };
+  const back = parsePerformance(JSON.parse(readFileSync2(at, "utf8")));
+  if (!back.ok) return { ok: false, said: [`music/${id}: its performance.json doesn't read as a performance: ${back.errors.map((e) => `${e.code} at ${e.path}`).join("; ")}.`] };
+  const unheard = unheardPerformers(back.value);
+  if (!unheard.length) return { ok: true, said: [`music/${id}: every performer has its notes${back.value.parts.some((p) => p.kind === "singer") ? ", and every singer its words" : ""}.`] };
+  const words = { no_notes: "no notes", no_syllables: "notes and no words (syllables)" };
+  return {
+    ok: false,
+    said: [
+      `music/${id}: ${unheard.map((u) => `${u.part}/${u.performer} has ${words[u.why]}`).join("; ")}. Nobody would see them perform, and a singer's face wouldn't move.`,
+      `Bring the work in again from its source (nswp music add ${id} --world <its folder>). A performer meant to rest the whole work says so in performance.json: "rests": true, with no notes.`
+    ]
+  };
+}
 function musicCheck(id, world) {
   const dir = join2(world, "music", id);
   const pinsFile = join2(dir, "fetched.json");
@@ -7458,8 +7493,11 @@ function musicRepin(id, where, kitDir) {
   return { ok: true, said: [`music/${id}: ${made.parts.length} made parts, each as pinned, now pinned to what makes them: ${files}. Nothing was made again.`] };
 }
 function musicCheckAll(id, world) {
-  const pins = musicCheck(id, world);
-  if (!pins.ok) return pins;
+  const checked = musicCheck(id, world);
+  if (!checked.ok) return checked;
+  const heard = musicPerformersHeard(id, world);
+  if (!heard.ok) return { ok: false, said: [...checked.said, ...heard.said] };
+  const pins = { ok: true, said: [...checked.said, ...heard.said] };
   const cast = musicCastFit(id, world);
   if (cast && !cast.ok) return { ok: false, said: [...pins.said, ...cast.said] };
   const r = cast ? { ok: true, said: [...pins.said, ...cast.said] } : pins;
@@ -8479,8 +8517,10 @@ async function main() {
   nswp music make <work> --repin [--world dir] [--kit dir]
                                                           its made parts, as they are, pinned to the engine files that make
                                                           them (only where those files made them, byte for byte)
-  nswp music check <work> [--world dir]                  whether its files, and any made parts, still match their pins, and a
-                                                         served work fits the first one's cast (world.json "musicCast": "every" to skip, "singers" for the choir alone)`);
+  nswp music check <work> [--world dir]                  whether its files, and any made parts, still match their pins, every
+                                                         performer has its notes and every singer its words ("rests": true for
+                                                         one that rests the whole work), and a served work fits the first one's
+                                                         cast (world.json "musicCast": "every" to skip, "singers" for the choir alone)`);
   return cmd ? 1 : 0;
 }
 main().then(

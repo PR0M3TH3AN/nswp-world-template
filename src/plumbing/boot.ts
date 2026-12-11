@@ -18,7 +18,7 @@ import * as THREE from "three";
 import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace } from "nswp-sdk/home";
-import { floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
+import { floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -288,6 +288,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // The menu's own cues are its client's to play where it draws the menu: played here too, they'd be heard twice.
   const MENU_CUES: readonly string[] = ["press", "menuOpen", "menuClose", "notice"];
   addSoundControls(controls, sounds, { quiet: (cue) => above.has && MENU_CUES.includes(cue) });
+  // Music from Wavlake, searched and played through the visitor's own player: a tab of its own (the kit's wavlake.ts),
+  // played from https://stream.wavlake.com (in media-src, scripts/lib.mjs). Not where a client draws the menu above:
+  // its page plays the visitor's music there (BitPortal's shell), and Wavlake belongs beside it.
+  addWavlakeControls(controls, sounds, { hidden: () => above.has });
   facts.hum = () => sounds.hasHum;
   hooks.sounds = sounds;
 
@@ -305,6 +309,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const toHold: [THREE.Object3D, GrabOptions | undefined][] = [];
   /** A scene's `ctx.hold` asked for before the room's presence was made: held once it is. */
   let holdLater: (() => void) | null = null;
+  // ctx.heard asked for before the room's presence is made: taken up once it is (below).
+  const heardLater: { name: string; fn: (k: string, v: unknown) => void; stop?: () => void; gone?: boolean }[] = [];
   const toHang: [PanelContent, Partial<PanelPlace> | undefined][] = [];
   /** The panels, once made further down: a scene asks for a panel while it is built, before they are. */
   let hangIn: Panels | null = null;
@@ -519,6 +525,18 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     jukeboxChannel: () => jukeboxNow(),
     // Where the room's others are (`ctx.presence.heads()`): none before the room's presence is made.
     presence: { heads: () => presenceNow?.roomHeads() ?? [] },
+    // A value of the world's own, said to the room (the kit's `presence.say`): nothing said before its presence is made.
+    say: (name, value) => presenceNow?.say(name, value) ?? false,
+    heard: (name, fn) => {
+      if (presenceNow) return presenceNow.heard(name, fn);
+      // Asked while the scene builds, before the room's presence is made: taken up as it is.
+      const later: { name: string; fn: typeof fn; stop?: () => void; gone?: boolean } = { name, fn };
+      heardLater.push(later);
+      return () => {
+        later.gone = true;
+        later.stop?.();
+      };
+    },
     grabbable(object, options) {
       if (input) input.grabbable(object, options);
       else toHold.push([object, options]);
@@ -1486,6 +1504,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     let selling: Selling | undefined;
     const presence = createPresence({ ...(paidShown ? { paid: paidShown, ownPaid: (item: string) => selling?.own(item) ?? null, showsBought } : {}), scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), seatAt: (x: number, z: number) => placesOf(seats.list).find((p) => Math.hypot(p.at[0] - x, p.at[2] - z) <= SEAT_TAKEN_M + 0.1)?.at[1] ?? null, sounds, ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemLists: () => itemLists, itemScripts: true, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), onLookChange: (fn) => arrival.onLook(fn), identity: () => hereAs(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()), onLanded: (l) => { for (const fn of [...landedFns]) fn(l); } });
     presenceNow = presence;
+    // A ctx.heard the scene asked for before presence was: taken up now.
+    for (const h of heardLater.splice(0)) if (!h.gone) h.stop = presence.heard(h.name, h.fn);
     // A ctx.hold the scene made before presence was: held now. (Set in a closure, so the compiler can't see it here.)
     const heldLater = holdLater as (() => void) | null;
     holdLater = null;

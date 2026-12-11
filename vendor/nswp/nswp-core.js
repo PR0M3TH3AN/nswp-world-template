@@ -9,7 +9,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.148.0";
+var KIT_VERSION = "0.151.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -5950,6 +5950,12 @@ var FOV_RANGE = [50, 110];
 var SETTINGS_LINK_LIMIT = 900;
 var TINT_SLOT = /^[a-z][a-z0-9-]{0,15}$/;
 var TINT_COLOR = /^#[0-9a-f]{6}$/;
+var SOUND_NUDGE = { least: -100, most: 400, step: 50 };
+function cleanSoundNudge(v) {
+  if (typeof v !== "number" || !Number.isFinite(v)) return void 0;
+  const { least, most, step } = SOUND_NUDGE;
+  return Math.min(most, Math.max(least, Math.round(v / step) * step)) || 0;
+}
 var level = (v) => typeof v === "number" && Number.isFinite(v) ? Math.round(Math.min(1, Math.max(0, v)) * 100) / 100 : void 0;
 function thingThrough(said2) {
   if (!said2 || typeof said2 !== "object" || Array.isArray(said2)) return null;
@@ -5980,6 +5986,8 @@ function cleanSettings(input) {
     if (typeof from.hum === "boolean") sound.hum = from.hum;
     if (typeof from.echo === "boolean") sound.echo = from.echo;
     if (typeof from.words === "boolean") sound.words = from.words;
+    const nudge = cleanSoundNudge(from.nudge);
+    if (nudge !== void 0) sound.nudge = nudge;
     if (Object.keys(sound).length) out.sound = sound;
   }
   if (typeof s.text === "number" && Number.isFinite(s.text)) out.text = Math.round(Math.min(1.5, Math.max(0.85, s.text)) * 100) / 100;
@@ -8951,6 +8959,7 @@ function tellDropped(rest) {
   toldDropped.add(key);
   globalThis.console?.warn?.(`nswp: this place's menu has more than ${MENU_LIMITS.sections} tabs; these are left out: ${ids.join(", ")}`);
 }
+var MENU_TILE_REFUSED = { names: ["bitportal", "menu", "bitportal's menu", "bitportal menu"], icons: ["menu", "door"], nameMost: 24 };
 var TAB_NAME = /^[a-z][a-z0-9-]{0,11}$/;
 var ICON_NAME = /^[a-z][a-z0-9-]{0,23}$/;
 var COLOR = /^#[0-9a-f]{6}$/;
@@ -9154,6 +9163,15 @@ function cleanMenuWorld(input, opts = {}) {
     (b) => isObject(b) && pixels(b.x) && pixels(b.y) && pixels(b.width) && pixels(b.height) && b.width > 0 && b.height > 0 ? [{ x: b.x, y: b.y, width: b.width, height: b.height }] : []
   );
   if (buttons.length) world.buttons = buttons;
+  if (isObject(input.tile)) {
+    const t = input.tile;
+    const name = line2(t.name, MENU_TILE_REFUSED.nameMost);
+    const refused = !name || MENU_TILE_REFUSED.names.includes(name.toLowerCase().replace(/\s+/g, " "));
+    const icon = typeof t.icon === "string" && ICON_NAME.test(t.icon) && !MENU_TILE_REFUSED.icons.includes(t.icon) ? t.icon : void 0;
+    const ownTabs = new Set(world.sections.filter((x) => x.label !== void 0).map((x) => x.id));
+    const tabs2 = Array.isArray(t.tabs) ? [...new Set(t.tabs.slice(0, MENU_LIMITS.sections).filter((id2) => typeof id2 === "string" && ownTabs.has(id2)))] : [];
+    if (!refused && name && (t.press === true || tabs2.length)) world.tile = { name, ...icon ? { icon } : {}, ...t.press === true ? { press: true } : { tabs: tabs2 } };
+  }
   return menuBytes(world) > MENU_LIMITS.bytes ? null : world;
 }
 function menuBytes(world) {
@@ -9209,6 +9227,7 @@ function readMenuWordDown(data) {
   }
   if (data.has === false) return { what: "has", has: false };
   if (data.settings !== void 0) return isObject(data.settings) ? { what: "settings", settings: cleanMenuSettings(data.settings) } : null;
+  if (data.tile === true) return { what: "tile" };
   if (data.press !== void 0) {
     const press = id(data.press);
     if (!press) return null;
@@ -12089,7 +12108,7 @@ var str = (v) => typeof v === "string";
 var KNOWN = {
   performance: ["format", "work", "seconds", "timeline", "parts"],
   part: ["id", "label", "kind", "sound", "performers", "dynamics"],
-  performer: ["id", "notes", "syllables", "seed", "stem"],
+  performer: ["id", "notes", "syllables", "seed", "stem", "rests"],
   syllable: ["text", "vowel", "start", "end", "wordEnd", "phraseEnd", "stress"]
 };
 function parsePerformance(input) {
@@ -12165,7 +12184,10 @@ function parsePerformance(input) {
       }
       const seed = num4(fo.seed) ? fo.seed : void 0;
       const stem = isPlainObject(fo.stem) && str(fo.stem.file) && str(fo.stem.sha256) ? { file: fo.stem.file, sha256: fo.stem.sha256 } : void 0;
-      return { id: id2, notes, syllables, ...seed !== void 0 ? { seed } : {}, ...stem ? { stem } : {} };
+      if (fo.rests !== void 0 && fo.rests !== true) c.warn("rests_invalid", `${fp}.rests`, 'A performer that rests the whole work says "rests": true: read as not resting.');
+      const rests = fo.rests === true;
+      if (rests && Array.isArray(fo.notes) && fo.notes.length) c.error("rests_with_notes", `${fp}.rests`, "A performer that rests the whole work has no notes.");
+      return { id: id2, notes, syllables, ...seed !== void 0 ? { seed } : {}, ...stem ? { stem } : {}, ...rests ? { rests: true } : {} };
     });
     let dynamics;
     if (o.dynamics !== void 0) {
@@ -12183,6 +12205,17 @@ function parsePerformance(input) {
     return { id: str(o.id) ? o.id : "", label: str(o.label) ? o.label : "", kind: kind ?? "singer", sound: str(o.sound) ? o.sound : "", performers, ...dynamics ? { dynamics } : {} };
   });
   return c.result({ format: PERFORMANCE_FORMAT, work, seconds: num4(seconds) ? seconds : 0, timeline, parts: parts2 });
+}
+function unheardPerformers(perf) {
+  const out = [];
+  for (const part of perf.parts) {
+    for (const f of part.performers) {
+      if (f.rests) continue;
+      if (!f.notes.length) out.push({ part: part.id, performer: f.id, why: "no_notes" });
+      else if (part.kind === "singer" && !f.syllables.length) out.push({ part: part.id, performer: f.id, why: "no_syllables" });
+    }
+  }
+  return out;
 }
 
 // packages/core/src/cast.ts
@@ -12761,6 +12794,7 @@ export {
   MENU_SAVE_TYPES,
   MENU_SHOW_KEEP_MS,
   MENU_SIGN_IN,
+  MENU_TILE_REFUSED,
   MENU_TURNING_HZ,
   MENU_VERSION,
   MENU_VISITOR_TABS,
@@ -12844,6 +12878,7 @@ export {
   SIGN_LIMITS,
   SITE_MARKS,
   SIZE_LIMITS,
+  SOUND_NUDGE,
   STATUSES,
   STOCK_TAG,
   TINT_PALETTE,
@@ -12967,6 +13002,7 @@ export {
   cleanShareLabel,
   cleanSize,
   cleanSlot,
+  cleanSoundNudge,
   cleanSpeechText,
   cleanStars,
   cleanStock,
@@ -13239,6 +13275,7 @@ export {
   uiHudNow,
   uiLookOf,
   uiProblems,
+  unheardPerformers,
   unpackPose,
   verifyBridgeGrant,
   verifyCounts,

@@ -281,7 +281,11 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   `"items": "play"` in `world.json` and rooms, `ctx.play` tells you where a
   shot came to rest (`onLanded`), lets you say how many a visitor carries
   (`supply`) and gives your own bodies an item (`bodyHolds`, `sendFor`).
-  Nothing of it is said to the room. A round is yours: `ctx.controls.setPlaying(true)`
+  Nothing of it is said to the room. A value of your world's own that the
+  room should share (a hall's state, who is in it) is `ctx.say(name, value)`
+  and `ctx.heard(name, fn)`: the name `<world>:<word>`, the value JSON of 4096
+  bytes at most, the latest at most once a second, and a value someone sends
+  checked before your world acts on it. A round is yours: `ctx.controls.setPlaying(true)`
   while it runs. Name `boards` (NSWP-15) or `achievements` (NSWP-16) in
   `world.json`, with `scores` or `achievements` in its capabilities, and
   `ctx.scores.record(board, n)` and `ctx.achievements.earn(id)` keep them;
@@ -380,7 +384,11 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   `hideFromPreview`: the camera leaves those out too.
 - **Sound.** Every world has sounds without doing anything: recorded steps,
   presses and doors, a room's hum, a piece of music, and a Sound menu where a
-  visitor sets their own volumes and plays their own songs. The recordings
+  visitor sets their own volumes and plays their own songs, and a Wavlake tab
+  where they search Wavlake's catalog and play it through their own player
+  (played from `https://stream.wavlake.com`, the one host your page's
+  `media-src` lets in besides its own; the catalog comes from Wavlake's relay,
+  under the `wss:` the page already reaches). The recordings
   are in `vendor/nswp/sounds/` and are not yours to edit: they are replaced
   per world, in `sounds/`. To give the world
   its own, put files in `sounds/` and name them under `"sounds"` in

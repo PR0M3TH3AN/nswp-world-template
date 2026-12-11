@@ -1,4 +1,6 @@
 import {
+  BITLOGIN,
+  BITLOGIN_ON_BITPORTAL,
   DEVICES_OUT_EVERY_MS,
   GO_UNANSWERED_S,
   RoomSession,
@@ -25,10 +27,12 @@ import {
   room,
   setFilesAnywhere,
   setOwnHostsOnly,
+  signerForPage,
   somethingBrought,
   takeBrought,
+  underBitPortal,
   watchBrought
-} from "./shared-YQ4RZJOC.js";
+} from "./shared-4WSC7B4C.js";
 import "./shared-BLLATBJB.js";
 import "./shared-U4ZMG626.js";
 import {
@@ -42,6 +46,8 @@ import {
 } from "./shared-TST5UJSK.js";
 import "./shared-QLSLERQ3.js";
 export {
+  BITLOGIN,
+  BITLOGIN_ON_BITPORTAL,
   DEVICES_OUT_EVERY_MS,
   GO_UNANSWERED_S,
   RoomSession,
@@ -74,8 +80,10 @@ export {
   room,
   setFilesAnywhere,
   setOwnHostsOnly,
+  signerForPage,
   somethingBrought,
   startingForm,
   takeBrought,
+  underBitPortal,
   watchBrought
 };

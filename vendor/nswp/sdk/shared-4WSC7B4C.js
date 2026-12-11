@@ -128,6 +128,32 @@ function leavingOnPurpose() {
   onPurposeUntil = Date.now() + 5e3;
 }
 
+// packages/sdk/src/signer-site.ts
+var BITLOGIN = "https://bitlogin.network";
+var BITLOGIN_ON_BITPORTAL = "https://login.bitportal.network";
+function underBitPortal(host) {
+  const h = host.toLowerCase().replace(/\.$/, "");
+  return h === "bitportal.network" || h.endsWith(".bitportal.network");
+}
+function signerForPage(base, host) {
+  const at = host ?? pageHost();
+  if (!at || !underBitPortal(at)) return base;
+  try {
+    const u = new URL(base);
+    if (u.origin !== BITLOGIN) return base;
+    return BITLOGIN_ON_BITPORTAL + u.pathname + u.search + u.hash;
+  } catch {
+    return base;
+  }
+}
+function pageHost() {
+  try {
+    return globalThis.location?.hostname ?? "";
+  } catch {
+    return "";
+  }
+}
+
 // packages/sdk/src/file-hosts.ts
 import { DEFAULT_RELAYS as DEFAULT_RELAYS2, FILE_HOST_LIST_KIND, FILE_HOSTS, fileAt, onceEachHost, hintProblem, isTryingHost, onFileHost, parseFileHostList } from "@nswp/core";
 
@@ -2410,10 +2436,57 @@ import {
   readLookModel,
   verifyEvent
 } from "@nswp/core";
+
+// packages/sdk/src/room-values.ts
+var VALUE_NAME = /^([a-z0-9-]+):[a-z0-9-]+$/;
+var VALUE_NAME_LONGEST = 32;
+var VALUE_NAMES_KEPT = ["juke", "room"];
+var VALUE_BYTES = 4096;
+var VALUE_EVERY_MS = 1e3;
+var VALUE_MEMBERS = 64;
+var VALUE_NAMES_PER_MEMBER = 16;
+var VALUE_SAID = { burst: 4, perSecond: 1 };
+var encoder = new TextEncoder();
+function valueName(name) {
+  if (typeof name !== "string" || name.length > VALUE_NAME_LONGEST) return false;
+  const m = VALUE_NAME.exec(name);
+  return !!m && !VALUE_NAMES_KEPT.includes(m[1]);
+}
+function valueJson(value) {
+  let json;
+  try {
+    json = JSON.stringify(value);
+  } catch {
+    return null;
+  }
+  if (typeof json !== "string") return null;
+  if (json.length * 3 > VALUE_BYTES && encoder.encode(json).length > VALUE_BYTES) return null;
+  return json;
+}
+function valueWord(seq, name, json) {
+  return `val:${seq}:${name}=${json}`;
+}
+var WORD = /^val:(\d{1,12}):([a-z0-9:-]{3,32})=/;
+function readValueWord(word) {
+  if (word.length > VALUE_BYTES + 64) return null;
+  const m = WORD.exec(word);
+  if (!m || !valueName(m[2])) return null;
+  const json = word.slice(m[0].length);
+  if (json.length * 3 > VALUE_BYTES && encoder.encode(json).length > VALUE_BYTES) return null;
+  try {
+    return { seq: Number(m[1]), name: m[2], value: JSON.parse(json) };
+  } catch {
+    return null;
+  }
+}
+
+// packages/sdk/src/room.ts
 var PLAY_WORD = /^(shot|hit|did|st|tint):/;
 var PLAY_SAID = { burst: 40, perSecond: 30 };
-var JUKE_WORD = /^juke:(here|now):/;
+var JUKE_WORD = /^juke:(here|now|ping|pong):/;
 var JUKE_SAID = { burst: 8, perSecond: 1, longest: 200 };
+var JUKE_TIME_WORD = /^juke:(ping|pong):/;
+var JUKE_TIME_SAID = { burst: 4, perSecond: 1 };
 var DEFAULT_ICE = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google.com:19302"] }];
 var ICE_FROM = "https://bitblocks-ice.bitunlock.workers.dev/";
 var ICE_FROM_WAIT_MS = 3e3;
@@ -2522,6 +2595,7 @@ var RoomSession = class {
     proofs: /* @__PURE__ */ new Set(),
     play: /* @__PURE__ */ new Set(),
     juke: /* @__PURE__ */ new Set(),
+    value: /* @__PURE__ */ new Set(),
     screen: /* @__PURE__ */ new Set(),
     video: /* @__PURE__ */ new Set(),
     tune: /* @__PURE__ */ new Set(),
@@ -2854,6 +2928,7 @@ var RoomSession = class {
       words: createChatGate(),
       plays: createRate(PLAY_SAID.burst, PLAY_SAID.perSecond),
       jukes: createRate(JUKE_SAID.burst, JUKE_SAID.perSecond),
+      jukeTimes: createRate(JUKE_TIME_SAID.burst, JUKE_TIME_SAID.perSecond),
       open: false,
       lastSeen: Date.now(),
       startedAt: Date.now(),
@@ -3009,7 +3084,19 @@ var RoomSession = class {
         } else if (PLAY_WORD.test(e.data)) {
           if (peer.plays.take(Date.now())) this.emit("play", peer.member, e.data);
         } else if (JUKE_WORD.test(e.data)) {
-          if (e.data.length <= JUKE_SAID.longest && peer.jukes.take(Date.now())) this.emit("juke", peer.member, e.data);
+          if (e.data.length <= JUKE_SAID.longest && (JUKE_TIME_WORD.test(e.data) ? peer.jukeTimes : peer.jukes).take(Date.now())) this.emit("juke", peer.member, e.data);
+        } else if (e.data.startsWith("val:")) {
+          const got = readValueWord(e.data);
+          if (got) {
+            const values = peer.values ??= /* @__PURE__ */ new Map();
+            let had = values.get(got.name);
+            if (!had && values.size < VALUE_NAMES_PER_MEMBER) values.set(got.name, had = { seq: -1, gate: createRate(VALUE_SAID.burst, VALUE_SAID.perSecond) });
+            if (had && got.seq > had.seq && had.gate.take(Date.now())) {
+              had.seq = got.seq;
+              if (this.namedOnly && !this.announced.has(peer.member.pubkey)) (peer.valuesWaiting ??= /* @__PURE__ */ new Map()).set(got.name, got.value);
+              else this.emit("value", peer.member, got.name, got.value);
+            }
+          }
         } else if (e.data.startsWith("say:")) {
           const line = parseSay(e.data);
           const now = Date.now();
@@ -3086,6 +3173,10 @@ var RoomSession = class {
       if (peer.open) this.emit("member", peer.member);
       for (const w of this.waiting.get(peer.member.pubkey) ?? []) this.emit(w.kind, peer.member, w.stream);
       this.waiting.delete(peer.member.pubkey);
+      if (peer.open) {
+        for (const [name, value] of peer.valuesWaiting ?? []) if (value !== null) this.emit("value", peer.member, name, value);
+      }
+      delete peer.valuesWaiting;
     }
     if (checked.value.picture) peer.member.picture = checked.value.picture;
     else delete peer.member.picture;
@@ -3607,13 +3698,25 @@ var RoomSession = class {
   }
   /**
    * Say something of the room's jukebox (NSWP-18, "A jukebox"): to everyone, or to one member by their key (a newcomer
-   * told what plays). Anything that isn't a jukebox's word is not sent. Said twice, as the channel doesn't try again.
+   * told what plays). Anything that isn't a jukebox's word is not sent. Said twice, as the channel doesn't try again;
+   * `once`, said once (the host's time: a copy 90 ms later would only read its round trip wrong).
    */
-  tellJuke(said, to) {
+  tellJuke(said, to, o = {}) {
     if (this.closed || typeof said !== "string" || said.length > JUKE_SAID.longest || !JUKE_WORD.test(said)) return;
     const who = to ? (peer) => peer.member.pubkey === to : void 0;
     this.tellAll(said, who);
-    setTimeout(() => !this.closed && this.tellAll(said, who), 90);
+    if (!o.once) setTimeout(() => !this.closed && this.tellAll(said, who), 90);
+  }
+  /**
+   * Say a value of the world's own (`val:`, room-values.ts): a word made by `valueWord`, to everyone, or to one member
+   * by their key (a newcomer told what this visitor holds). Said twice to everyone, as the channel doesn't try again;
+   * once to a newcomer, whose channel has just opened. Anything that isn't such a word is not sent.
+   */
+  tellValue(word, to) {
+    if (this.closed || typeof word !== "string" || !readValueWord(word)) return;
+    const who = to ? (peer) => peer.member.pubkey === to : void 0;
+    this.tellAll(word, who);
+    if (!to) setTimeout(() => !this.closed && this.tellAll(word), 90);
   }
   /** When this visitor joined this room (its lobby), in unix seconds, as its joining hello says. */
   get joinedSince() {
@@ -3985,7 +4088,7 @@ function configure(opts) {
     if (!opts.defaultSigner) defaultSigner = void 0;
     else {
       if (!signerAt(opts.defaultSigner)) throw new Error("nswp-sdk: defaultSigner must be an https address");
-      defaultSigner = opts.defaultSigner;
+      defaultSigner = signerForPage(opts.defaultSigner);
     }
   }
   if (opts.trustedClients !== void 0) {
@@ -4465,6 +4568,10 @@ export {
   createDevicesOut,
   devicesOut,
   leavingOnPurpose,
+  BITLOGIN,
+  BITLOGIN_ON_BITPORTAL,
+  underBitPortal,
+  signerForPage,
   bytesToHex,
   sha256,
   ownHostsOnly,
@@ -4482,6 +4589,11 @@ export {
   fetchByHashSaying,
   fetchAtByHash,
   fetchByHash,
+  VALUE_EVERY_MS,
+  VALUE_MEMBERS,
+  valueName,
+  valueJson,
+  valueWord,
   RoomSession,
   room,
   somethingBrought,
