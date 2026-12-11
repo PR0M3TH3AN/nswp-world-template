@@ -10,7 +10,7 @@ import {
   keptSize,
   setDrawnAtOwnSize,
   sizeSwitch
-} from "./shared-2DRKGWTC.js";
+} from "./shared-3Y62EDRZ.js";
 import {
   mountMenu,
   portHere,
@@ -37,7 +37,7 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-W7OBIJ3Y.js";
+} from "./shared-VXFZCOP3.js";
 import {
   BAR_FIRST,
   STANDARD_TABS,
@@ -51,7 +51,7 @@ import {
   changeSettings,
   currentSettings
 } from "./shared-TST5UJSK.js";
-import "./shared-PEFTM6FP.js";
+import "./shared-FS7S2K2X.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/ui/port-below.ts
