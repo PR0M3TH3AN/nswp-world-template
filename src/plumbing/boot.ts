@@ -119,6 +119,8 @@ declare global {
 
 const EMPTY_LAYOUT: Layout = { d: "home", room: { template: "hall", color: "#101217", accent: "#3fc584" }, items: [], createdAt: 0 };
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
+/** Said when a link from the room's chat didn't open: the same words as the kit's own worlds. */
+const LINK_STAYED = "That link didn't open. Press it again to try.";
 
 export async function startWorld(buildScene: BuildScene): Promise<void> {
   // Before anything else: read the arrival context and scrub it from the
@@ -718,6 +720,36 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     const gate = gates[i];
     if (gate) await go(gate);
   };
+  /**
+   * Through a link someone wrote in the room's chat (the kit's `controls.chat.onFollow`; NSWP
+   * docs/backlog/vr-chat-paste-and-links.md): a door chosen for the visitor by someone else, so never gone through
+   * straight. The room shuts round them naming the address's host, and their Airlock shows the whole card (`ask`),
+   * whatever "Ask at each door" says: where it really leads, and whether it is a world at all. A link that didn't open
+   * lets them go on, with nothing to step out of. Without this, a link in the chat is only words.
+   */
+  const goLink = async (url: string) => {
+    if (state.leaving) return;
+    state.leaving = true;
+    state.left = "chosen";
+    stopWalking();
+    sounds.play("cross");
+    await crossing.leave({ title: "a link from the chat", address: hostOf(url) });
+    document.body.classList.add("leaving");
+    await portal.go({ url }, {
+      xrSession: renderer.xr.getSession(),
+      ...travelling(),
+      moving: movingNow(),
+      ask: true,
+      stayed: () => {
+        if (!state.leaving) return;
+        state.leaving = false;
+        document.body.classList.remove("leaving");
+        if (crossing.state === "leaving" || crossing.state === "shut") crossing.dismiss();
+        controls.say(LINK_STAYED);
+      },
+    });
+  };
+  controls.chat.onFollow((url) => void goLink(url));
 
   // The way home, offered when the visitor came from a client that said where home is. Home is wherever their
   // own client starts them: its own room, or a world of theirs they chose. When that world is this one, the way

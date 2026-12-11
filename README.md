@@ -734,7 +734,9 @@ of your own, see [`sounds/README.md`](sounds/README.md).
 write to the others in it: Enter or T on a keyboard, the Chat button
 anywhere. What is written shows over the writer's head for a few seconds and
 in a chat panel, goes straight to the people in the room, and is kept
-nowhere. A visitor who wants none of it turns "Written chat" off, and it
+nowhere. An address someone writes is shown as a link: pressed, the room
+shuts round the visitor and their Airlock shows where it really leads before
+they go, as it does for a door someone else chose. A visitor who wants none of it turns "Written chat" off, and it
 stays off in every world. A soft sound says when someone has written,
 quieter the further off they stand. Choosing someone, from People or by the
 picture over their head, shows a card about them: who they are here, their
