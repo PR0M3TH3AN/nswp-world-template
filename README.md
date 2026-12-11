@@ -383,7 +383,8 @@ world's style: `{ "hud": "restyled", "skin": { "accent": "#ff9f1c",
 `"hud": "own"` leaves only the mark, for a scene that draws its own HUD; it
 must say what a player can do (`ctx.controls.means`), or the bar stays. The
 mark, the M key and the summons always bring the console back, and a button
-of yours can too: `ctx.controls.openMenu()`. Colours too faint to read are
+of yours can too: `ctx.controls.openMenu()`. A menu of your own goes
+behind your world's tile beside BitPortal's arch (below). Colours too faint to read are
 lifted, and `npm run check` says which. A visitor can choose to see every
 world in BitPortal's own look instead.
 
@@ -704,10 +705,24 @@ control or a headset's A button jumps.
 as much of them as you like, or none: `controls.setPresence("quiet")` leaves
 one small mark, and `"hidden"` nothing at all, for a world with an interface
 of its own. Whatever you choose, a visitor can bring them up with the one
-gesture that is theirs in every world: the key left of 1, two fingers held
-still on a touch screen, or B or Y held in a headset. Don't use those for
-anything else. And a visitor arrives laid out the way they left the last
-world, for touch or for a mouse and keys.
+gesture that is theirs in every world: the key left of 1 at a desk, a tap on
+the mark or two fingers held still on a touch screen, or a hand turned palm
+up in a headset (the arch stands on that forearm). Don't use those for
+anything else. Shift with the key left of 1 is yours, for a console of your
+own. Every controller button is yours too: no button opens the menu. And a
+visitor arrives laid out the way they left the last world, for touch or for
+a mouse and keys.
+
+**Your world's own menu, beside the arch.** One call puts your world's tile
+top right, just left of BitPortal's arch, in your world's colour. It is the
+same at a desk, on a phone and on a headset's forearm:
+`ctx.controls.worldMenu({ name: "The Range", icon: "trophy", tabs: ["loadout"] })`
+for tabs of your own (added with `ctx.controls.addSection` and `add`), drawn
+by the kit, or `{ name, icon, press: () => yourMenu.open() }` for a menu you
+draw. The visitor's summons then opens your menu first, with BitPortal's one
+press away. A name like "BitPortal" or "Menu", or the arch's icon, is refused.
+Nothing else is needed: the arm, the step in and the phone's mark come with
+the kit.
 
 **It has sound.** Recorded steps, presses and doors, a room's hum, and a
 piece of music. Visitors set their own volumes and can play their own songs,
