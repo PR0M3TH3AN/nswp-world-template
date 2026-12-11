@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.151.0";
+var KIT_VERSION = "0.152.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -5203,6 +5203,41 @@ var decoder3 = new TextDecoder("utf-8", { fatal: true });
 var POSE_FLOATS = 22;
 var POSE_BYTES = POSE_FLOATS * 4;
 
+// packages/core/dist/hypot.js
+function hypot3(a, b, c) {
+  const x = Math.abs(a), y = Math.abs(b), z = Math.abs(c);
+  const xNaN = x !== x, yNaN = y !== y, zNaN = z !== z;
+  let max = 0;
+  if (!xNaN && x > max)
+    max = x;
+  if (!yNaN && y > max)
+    max = y;
+  if (!zNaN && z > max)
+    max = z;
+  if (max === Infinity)
+    return Infinity;
+  if (xNaN || yNaN || zNaN)
+    return NaN;
+  if (max === 0)
+    return 0;
+  let sum = 0, compensation = 0;
+  let n = x / max;
+  let summand = n * n - compensation;
+  let preliminary = sum + summand;
+  compensation = preliminary - sum - summand;
+  sum = preliminary;
+  n = y / max;
+  summand = n * n - compensation;
+  preliminary = sum + summand;
+  compensation = preliminary - sum - summand;
+  sum = preliminary;
+  n = z / max;
+  summand = n * n - compensation;
+  preliminary = sum + summand;
+  sum = preliminary;
+  return Math.sqrt(sum) * max;
+}
+
 // packages/core/dist/files.js
 var FILE_LIMITS = {
   /** The most a file passed this way may hold: 25 MB. */
@@ -5579,7 +5614,7 @@ function itemBox(item) {
 }
 var itemPoint = (point) => Array.isArray(point) && point.length === 3 && point.every((x) => typeof x === "number" && Number.isFinite(x) && Math.abs(x) <= ITEM_LIMITS.metres);
 var nearItemBox = (p, box) => p.every((x, i) => x >= box.min[i] - ITEM_LIMITS.gripReach - 1e-9 && x <= box.max[i] + ITEM_LIMITS.gripReach + 1e-9);
-var gripLength = (way) => Math.hypot(way[0], way[1], way[2]);
+var gripLength = (way) => hypot3(way[0], way[1], way[2]);
 var gripsApart = (a, b) => {
   const la = gripLength(a);
   const lb = gripLength(b);

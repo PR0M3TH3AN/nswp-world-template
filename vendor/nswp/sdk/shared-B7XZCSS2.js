@@ -1516,6 +1516,7 @@ function viewCovers(kinds) {
 }
 
 // packages/sdk/src/ui/summon.ts
+import { hypot } from "@nswp/core";
 var SUMMON_KEY = "Backquote";
 var isSummons = (e, plain) => e.code === SUMMON_KEY && !e.shiftKey && plain(e);
 var SUMMON_HOLD = 600;
@@ -1541,7 +1542,7 @@ function createHoldWatch(o) {
         }, hold);
         return;
       }
-      if (points.some((p, i) => Math.hypot(p.x - from[i].x, p.y - from[i].y) > slop)) cancel();
+      if (points.some((p, i) => hypot(p.x - from[i].x, p.y - from[i].y) > slop)) cancel();
     },
     cancel
   };
