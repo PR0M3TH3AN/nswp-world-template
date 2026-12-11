@@ -697,7 +697,9 @@ WebAssembly is off (then only the stand-in voices sing).
 where you want to stand and drag to look round. Or intense, chosen in the
 menu, for people who play games: the mouse looks, W A S D walk, Shift runs,
 F uses, Escape is the menu. A headset has the same two, as stepping and
-walking smoothly. Fullscreen is in the menu too. Running and jumping work
+walking smoothly, and there walking smoothly is what a visitor gets: the
+first time, the menu says so, with one press for steps instead. Fullscreen
+is in the menu too. Running and jumping work
 whichever way a visitor moves: Shift or two taps run, and Space, the Jump
 control or a headset's A button jumps.
 
