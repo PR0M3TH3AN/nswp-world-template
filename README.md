@@ -393,7 +393,10 @@ behind your world's tile beside BitPortal's arch (below). **Games:** a game
 with a menu of its own follows the kit's
 [game interface standard](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/docs/world-owned-interface.md):
 a button of the game's may point the player to the arch, but only the arch
-opens BitPortal's controls. Colours too faint to read are
+opens BitPortal's controls, and the arch is a toggle: while those are open,
+the game's own mark is in the arch's spot and goes back to the game. A
+game's save screen may carry a Sign in press that opens the kit's sign-in.
+Colours too faint to read are
 lifted, and `npm run check` says which. A visitor can choose to see every
 world in BitPortal's own look instead.
 
@@ -726,7 +729,13 @@ a mouse and keys.
 [game interface standard](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/docs/world-owned-interface.md).
 There the key left of 1 and two fingers held still open the game's menu or
 pause first (`worldMenu`, below), and only the arch opens the visitor's
-controls.
+controls. The arch is a toggle: while the game's interface is up, the arch
+shows and opens BitPortal's; while BitPortal's is up, that same spot shows
+the game's own mark, which goes back to the game, on a desk, a phone and the
+arm alike (the kit is to give this as one call; until then the game draws
+its mark there itself). A game that keeps progress may put a Sign in press
+on its own save screen: it opens the kit's own sign-in, the same as the You
+row's, never a form of the game's, and goes once they are signed in.
 
 **Your world's own menu, beside the arch.** One call puts your world's tile
 top right, just left of BitPortal's arch, in your world's colour. It is the
