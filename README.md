@@ -334,6 +334,11 @@ Each door's light is the colour of its own picture, once the picture has
 come, so a door to a green world glows green. To light every door in your
 home's own colour instead, put `"doorGlow": "accent"` in `world.json`.
 
+The door to the visitor's main place (Cyberspace, for someone BitPortal
+brought) is drawn as no other door: taller, a warm neon frame, and
+hyperspace inside, so walking round it turns the tunnel. The kit knows it by
+its address, so there is nothing to set, and it keeps its own colours.
+
 A door is gone through by a press only from within ten feet; a press on one
 further off walks them towards it. With something in hand that does
 something, a quick click (or that hand's trigger) is the thing's, and never
@@ -384,7 +389,11 @@ world's style: `{ "hud": "restyled", "skin": { "accent": "#ff9f1c",
 must say what a player can do (`ctx.controls.means`), or the bar stays. The
 mark, the M key and the summons always bring the console back, and a button
 of yours can too: `ctx.controls.openMenu()`. A menu of your own goes
-behind your world's tile beside BitPortal's arch (below). Colours too faint to read are
+behind your world's tile beside BitPortal's arch (below). **Games:** a game
+with a menu of its own follows the kit's
+[game interface standard](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/docs/world-owned-interface.md):
+a button of the game's may point the player to the arch, but only the arch
+opens BitPortal's controls. Colours too faint to read are
 lifted, and `npm run check` says which. A visitor can choose to see every
 world in BitPortal's own look instead.
 
@@ -713,6 +722,12 @@ own. Every controller button is yours too: no button opens the menu. And a
 visitor arrives laid out the way they left the last world, for touch or for
 a mouse and keys.
 
+**Games:** a game with a menu of its own follows the kit's
+[game interface standard](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/docs/world-owned-interface.md).
+There the key left of 1 and two fingers held still open the game's menu or
+pause first (`worldMenu`, below), and only the arch opens the visitor's
+controls.
+
 **Your world's own menu, beside the arch.** One call puts your world's tile
 top right, just left of BitPortal's arch, in your world's colour. It is the
 same at a desk, on a phone and on a headset's forearm:
@@ -749,7 +764,10 @@ Under You in the menu is "Sign in", with the address it leads to. It opens a
 window at the visitor's own sign-in address (for someone who came through
 BitPortal, BitLogin's own site), where they say yes; nothing is typed in
 your world, and they aren't asked again on their next visit. Until they have
-signed in, people in a room see a guest. Signed in, the menu shows their
+signed in, people in a room see a guest. Signing in while in a room, they
+stay in it: the kit leaves and joins it again as them, lets go of any screen
+they were watching, turns their microphone back on if it was on, and says
+"The room sees you as …". Signed in, the menu shows their
 picture, name and key, and "Send out a post" under Room opens "My public
 feed": their own Nostr posts, and the place to write another, which anyone
 can read. What is said to the room is never posted. Never ask a visitor for a password or a key: there is
@@ -768,7 +786,14 @@ using Phone". Every one of these rows is the kit's, so you draw none of them.
 
 You can stand in your world while you change it.
 
-- **A refresh puts you back where you stood,** facing the way you faced. If
+- **Each new build reaches the page by itself,** on the kit's local server
+  (`npm run serve:local -- --site ../my-world/dist`, above): run
+  `npm run build` and a page nobody is busy in loads it at once, putting
+  them back where they stood. In a headset, while signing in, in a room or
+  while writing, it says the world has been updated and puts Reload on the
+  bar. `npm run dev` rebuilds as you save; refresh to see it.
+- **A refresh puts you back where you stood,** on the floor you stood on and
+  facing the way you faced. If
   you were in a headset, the way back in is offered first. If you were in the
   room with others, you still are.
 - **Panels of your own.** Notes, pictures and video you hang for yourself,
