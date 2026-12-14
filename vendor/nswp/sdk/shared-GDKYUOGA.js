@@ -1,6 +1,6 @@
 import {
   controlsOf
-} from "./shared-Y45ASJIZ.js";
+} from "./shared-4LNWWS3Y.js";
 
 // packages/sdk/src/ui/sign-in-here.ts
 var offers = /* @__PURE__ */ new WeakMap();

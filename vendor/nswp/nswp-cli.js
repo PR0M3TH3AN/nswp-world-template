@@ -2215,11 +2215,11 @@ var ScalarMultiplier = class {
       table[i] = table[i - 1].add(point);
     const windows = Math.ceil(bits / W);
     let acc = this.ZERO;
-    for (let window = windows - 1; window >= 0; window--) {
-      if (window !== windows - 1)
+    for (let window2 = windows - 1; window2 >= 0; window2--) {
+      if (window2 !== windows - 1)
         for (let d = 0; d < W; d++)
           acc = acc.double();
-      const digit = Number(n >> BigInt(window * W) & mask);
+      const digit = Number(n >> BigInt(window2 * W) & mask);
       let sel = table[0];
       for (let i = 1; i < size; i++)
         sel = i === digit ? table[i] : sel;
@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.153.0";
+var KIT_VERSION = "0.154.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -7314,8 +7314,8 @@ async function musicAdd(id, o) {
     files.push({ file, from: o.from ? `${o.from}/${file}` : url, bytes: body.length, sha256: hash, body });
   }
   const read = (f) => JSON.parse(new TextDecoder().decode(files.find((x) => x.file === f).body));
-  const performance = fromThesaurus(read("work.json"), read("timeline.json"), read("render.json"), read("data.json"));
-  const back = parsePerformance(performance);
+  const performance2 = fromThesaurus(read("work.json"), read("timeline.json"), read("render.json"), read("data.json"));
+  const back = parsePerformance(performance2);
   if (!back.ok) return { ok: false, said: [`The work doesn't read as a performance: ${back.errors.map((e) => `${e.code} at ${e.path}`).join("; ")}.`] };
   mkdirSync(dir, { recursive: true });
   for (const f of files) writeFileSync(join2(dir, f.file), f.body);

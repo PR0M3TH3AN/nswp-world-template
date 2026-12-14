@@ -9,7 +9,7 @@ import {
   scrollMore,
   skinCss,
   skinnable
-} from "./shared-C4UGPIEU.js";
+} from "./shared-MGEGM7FI.js";
 import {
   escapeDoes,
   escapeHeld,
@@ -28,7 +28,7 @@ import {
   rgb,
   sayStays,
   viewCovers
-} from "./shared-Y45ASJIZ.js";
+} from "./shared-4LNWWS3Y.js";
 import {
   onClientSignIn,
   setMenuPlace,
