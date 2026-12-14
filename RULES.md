@@ -418,7 +418,11 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   standard (NSWP `docs/world-owned-interface.md`): the key left of 1 and two
   fingers held still open the game's menu or pause first, and only the arch
   opens the visitor's controls; a button of the game's may point to the arch,
-  never open those controls itself.
+  never open those controls itself. The arch is a toggle: while BitPortal's
+  controls are up, the game's own mark is in the arch's spot, only to go
+  back to the game, never over the arch or in its look. A game's save screen
+  may carry a Sign in press that opens the kit's own sign-in, never a form of
+  the game's.
   Fix every `ui` warning `npm run check` gives.
 - **The room's echo.** `"acoustics": { "reverb": { "decay": 4.5 } }` in
   `world.json` makes the place sound like a room of that size (see
