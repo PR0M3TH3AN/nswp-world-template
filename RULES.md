@@ -414,6 +414,11 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   `ctx.controls.openMenu()`. Never hide the mark or take a way back (the M key,
   the summons: the key left of 1 alone, a tap on the mark, a palm turned up).
   Shift with the key left of 1 is the world's, for a console of its own.
+  Games: a game with a menu of its own follows the kit's game interface
+  standard (NSWP `docs/world-owned-interface.md`): the key left of 1 and two
+  fingers held still open the game's menu or pause first, and only the arch
+  opens the visitor's controls; a button of the game's may point to the arch,
+  never open those controls itself.
   Fix every `ui` warning `npm run check` gives.
 - **The room's echo.** `"acoustics": { "reverb": { "decay": 4.5 } }` in
   `world.json` makes the place sound like a room of that size (see
