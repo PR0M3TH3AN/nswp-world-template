@@ -1,9 +1,10 @@
 // Shared by the scripts: reading the world's files, and building the site.
 import { build as esbuild, context } from "esbuild";
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, unwatchFile, watchFile, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { homedir } from "node:os";
 import { createHash } from "node:crypto";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { acousticsProblems, uiProblems, buildLayoutEvent, buildWorldEvent, CARRY_CSP, CARRY_HTML, carryScript, cleanItemLists, cleanItemsRule, cleanLightningAddress, cleanMove, itemListsIssue, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, withCarryTag, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, stockIssue, verifyEvent } from "../vendor/nswp/nswp-core.js";
 
@@ -761,10 +762,103 @@ export function itemsMadeElsewhere(worldUrl, descriptions, dir = ITEMS) {
   return out;
 }
 
+/** What each kind of file in dist/ is, as `npm run dev` says it. */
+const TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json; charset=utf-8",
+  ".map": "application/json; charset=utf-8",
+  ".txt": "text/plain; charset=utf-8",
+  ".md": "text/markdown; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".webp": "image/webp",
+  ".gif": "image/gif",
+  ".ico": "image/x-icon",
+  ".glb": "model/gltf-binary",
+  ".gltf": "model/gltf+json",
+  ".wasm": "application/wasm",
+  ".mp3": "audio/mpeg",
+  ".ogg": "audio/ogg",
+  ".opus": "audio/ogg",
+  ".wav": "audio/wav",
+  ".flac": "audio/flac",
+  ".m4a": "audio/mp4",
+  ".mp4": "video/mp4",
+  ".webm": "video/webm",
+  ".woff2": "font/woff2",
+};
+
+/** The file in dist/ a request names (a folder's index.html for a folder), or null: never anything outside dist/. */
+export function distFile(url) {
+  let path;
+  try {
+    path = normalize(decodeURIComponent(new URL(url ?? "/", "http://x").pathname));
+  } catch {
+    return null;
+  }
+  let at = join(dist, path);
+  if (at !== dist && !at.startsWith(dist + sep)) return null;
+  try {
+    let s = statSync(at);
+    if (s.isDirectory()) (at = join(at, "index.html")), (s = statSync(at));
+    return s.isFile() ? { path: at, size: s.size } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Where the kit's page asks a development server for word of each new build (the kit's `LOCAL_BUILD_PATH`). */
+export const BUILD_NEWS_PATH = "/.well-known/nswp-build";
+
+/**
+ * Word of each new build, for pages on this machine: server-sent events at `BUILD_NEWS_PATH`, one `built` each time,
+ * as the kit's own local server sends them (NSWP `scripts/serve-local.mjs`). A page of the world that nobody is busy in
+ * loads the new build at once and puts them back where they stood; one in use says it has been updated. `answer`
+ * takes the request if it is for that path; `tell` says a build is done; `stop` lets every page go.
+ */
+export function buildNews() {
+  const listening = new Set();
+  const beat = setInterval(() => {
+    // Now and then a line of nothing, so nothing between closes a quiet connection.
+    for (const res of listening) res.write(": still here\n\n");
+  }, 25_000);
+  beat.unref();
+  return {
+    answer(req, res) {
+      if ((req.url ?? "").split("?")[0] !== BUILD_NEWS_PATH) return false;
+      res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store", connection: "keep-alive" });
+      res.write(": watching this world's build\n\n");
+      listening.add(res);
+      req.on("close", () => listening.delete(res));
+      return true;
+    },
+    tell() {
+      for (const res of listening) res.write("event: built\ndata: {}\n\n");
+    },
+    get listening() {
+      return listening.size;
+    },
+    stop() {
+      clearInterval(beat);
+      for (const res of listening) res.end();
+      listening.clear();
+    },
+  };
+}
+
 export async function serveSite(port) {
   const state = readState();
   rmSync(dist, { recursive: true, force: true });
   mkdirSync(dist, { recursive: true });
+  const news = buildNews();
+  let built = false;
+  let firstDone;
+  const first = new Promise((ok) => (firstDone = ok));
   const ctx = await context({
     ...options(true),
     plugins: [
@@ -773,13 +867,20 @@ export async function serveSite(port) {
         name: "static",
         setup(b) {
           b.onEnd((result) => {
-            if (result.errors.length === 0) writeStatic(readState()), writeNoLocalMap();
+            if (result.errors.length !== 0) return firstDone();
+            writeStatic(readState()), writeNoLocalMap();
+            firstDone();
+            // Every build after the first is news to a page already open: only a change to what it is built from starts one.
+            if (built) news.tell();
+            built = true;
           });
         },
       },
     ],
   });
   await ctx.watch();
+  // The world is said to be there once it is: its first build done (or failed, and said so above).
+  await first;
   // Items being tried (`npm run try-item`): try/ served at /try/ by this server alone, and copied again whenever its
   // list changes. `npm run build` never takes it.
   const tried = join(root, "try");
@@ -791,6 +892,22 @@ export async function serveSite(port) {
   };
   copyTried();
   watchFile(join(tried, "items.json"), { interval: 1000 }, copyTried);
-  const server = await ctx.serve({ servedir: dist, port, host: "127.0.0.1" });
-  return { ...state, port: server.port ?? port, stop: () => (unwatchFile(join(tried, "items.json")), ctx.dispose()) };
+  // dist/ as it stands, and word of each build. Not esbuild's own server: it builds again for every file asked of it,
+  // a dozen builds for one page, each one new (the layout is stamped with the time it was made), so every page open
+  // would have been told of builds that nobody made.
+  const server = createServer((req, res) => {
+    if (news.answer(req, res)) return;
+    if (req.method !== "GET" && req.method !== "HEAD") return res.writeHead(405, { allow: "GET, HEAD" }).end();
+    const file = distFile(req.url);
+    if (!file) return res.writeHead(404, { "content-type": "text/plain; charset=utf-8" }).end("Not here.\n");
+    res.writeHead(200, { "content-type": TYPES[extname(file.path).toLowerCase()] ?? "application/octet-stream", "content-length": file.size, "cache-control": "no-store" });
+    if (req.method === "HEAD") return res.end();
+    res.end(readFileSync(file.path));
+  });
+  await new Promise((ok, no) => server.once("error", no).listen(port, "127.0.0.1", ok));
+  return {
+    ...state,
+    port: server.address().port,
+    stop: () => (unwatchFile(join(tried, "items.json")), news.stop(), server.close(), ctx.dispose()),
+  };
 }

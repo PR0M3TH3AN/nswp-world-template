@@ -786,12 +786,13 @@ using Phone". Every one of these rows is the kit's, so you draw none of them.
 
 You can stand in your world while you change it.
 
-- **Each new build reaches the page by itself,** on the kit's local server
-  (`npm run serve:local -- --site ../my-world/dist`, above): run
-  `npm run build` and a page nobody is busy in loads it at once, putting
-  them back where they stood. In a headset, while signing in, in a room or
-  while writing, it says the world has been updated and puts Reload on the
-  bar. `npm run dev` rebuilds as you save; refresh to see it.
+- **Each new build reaches the page by itself.** `npm run dev` rebuilds as
+  you save, and a page nobody is busy in loads the new build at once,
+  putting them back where they stood. In a headset, while signing in, in a
+  room or while writing, it says the world has been updated and puts Reload
+  on the bar. The kit's local server
+  (`npm run serve:local -- --site ../my-world/dist`, above) does the same
+  for each `npm run build`.
 - **A refresh puts you back where you stood,** on the floor you stood on and
   facing the way you faced. If
   you were in a headset, the way back in is offered first. If you were in the
