@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.154.0";
+var KIT_VERSION = "0.155.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -7180,7 +7180,7 @@ function fromThesaurus(workIn, timelineIn, renderIn, dataIn) {
         t += len;
       }
       const seed = field(s.id, "seed");
-      return { id: s.id, notes, syllables: syllablesOver(notes, field(s.id, "syllables") ?? []), ...seed !== void 0 ? { seed } : {} };
+      return { id: s.id, notes, syllables: wordEndsFromText(syllablesOver(notes, field(s.id, "syllables") ?? []), work.text ?? ""), ...seed !== void 0 ? { seed } : {} };
     });
     const dynamics = curveFor(p.label);
     parts2.push({ id: p.id, label: p.label, kind: "singer", sound: p.label.toLowerCase(), performers, ...dynamics ? { dynamics } : {} });
@@ -7221,6 +7221,32 @@ function syllablesOver(notes, syl) {
     while (s.melisma && n < notes.length && notes.length - n > syl.length - i - 1) n++;
     const last = notes[n - 1];
     out.push({ text: s.text, vowel: s.nucleus.ipa, start: first[0], end: round(last[0] + last[1]), wordEnd: s.wordEnd, phraseEnd: s.phraseEnd, stress: s.nucleus.stress ?? 0 });
+  }
+  return out;
+}
+var lettersOf = (t) => t.normalize("NFC").toLowerCase().replace(/[^\p{L}]/gu, "");
+function wordEndsFromText(syllables, text2) {
+  const words = new Set(text2.split(/\s+/).map(lettersOf).filter(Boolean));
+  const begins = /* @__PURE__ */ new Set();
+  for (const w of words) for (let i = 1; i <= w.length; i++) begins.add(w.slice(0, i));
+  const out = syllables.map((x) => ({ ...x }));
+  let read = "";
+  for (let i = 0; i < out.length; i++) {
+    const s = out[i];
+    if (s.text.trim() === "~") continue;
+    read += lettersOf(s.text);
+    if (s.wordEnd || !words.size) {
+      if (s.wordEnd) read = "";
+      continue;
+    }
+    if (out[i + 1]?.text.trim() !== "~") continue;
+    const next = out.slice(i + 1).find((x) => x.text.trim() !== "~");
+    if (!next || !begins.has(read + lettersOf(next.text))) {
+      if (words.has(read) || !next) {
+        s.wordEnd = true;
+        read = "";
+      }
+    }
   }
   return out;
 }

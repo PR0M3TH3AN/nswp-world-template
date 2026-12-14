@@ -188,12 +188,12 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-NLJ5KVBI.js";
+} from "./shared-3FTBCJSM.js";
 import "./shared-TYZC7KHA.js";
 import {
   addDoorControls,
   vouchedWords
-} from "./shared-GDKYUOGA.js";
+} from "./shared-E3MOECNY.js";
 import {
   askOwn,
   askWell,
@@ -221,7 +221,7 @@ import {
   wavlakeMatch,
   wavlakeSong
 } from "./shared-5BQAZUIJ.js";
-import "./shared-MGEGM7FI.js";
+import "./shared-W4SKHVZW.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
@@ -266,7 +266,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-MUGMEMDO.js";
+} from "./shared-GI67MD3G.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -282,7 +282,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-4LNWWS3Y.js";
+} from "./shared-EDGTAXCU.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -309,6 +309,7 @@ import {
 } from "./shared-GE2YBMGN.js";
 import {
   DOCENT_LIMITS,
+  DOCENT_MESH,
   DOOR_REACH,
   DOOR_SPACING,
   HELD_CLOSED,
@@ -321,6 +322,7 @@ import {
   MAIN_DOOR_SPRING,
   PERSON_FACES,
   createDocent,
+  docentMeshBySize,
   heldInPalm,
   heldTurn,
   holdInHand,
@@ -328,7 +330,7 @@ import {
   mirroredGrip,
   palmOnGrip,
   shareSkeletons
-} from "./shared-C3V2RPUZ.js";
+} from "./shared-QOGPIDCA.js";
 import "./shared-FS7S2K2X.js";
 import "./shared-QLSLERQ3.js";
 export {
@@ -346,6 +348,7 @@ export {
   CUES,
   DEFAULT_COMFORT,
   DOCENT_LIMITS,
+  DOCENT_MESH,
   DOOR_REACH,
   DOOR_SPACING,
   DOOR_STAYED,
@@ -507,6 +510,7 @@ export {
   currentSettings,
   decodePanorama,
   deviceForms,
+  docentMeshBySize,
   doorArcStep,
   doorRow,
   doorsOnArc,

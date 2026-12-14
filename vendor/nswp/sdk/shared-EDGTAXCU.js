@@ -63,6 +63,7 @@ function chatParts(text) {
 }
 function createUiChat(changed) {
   let send = null;
+  let company = () => true;
   let follow = null;
   let title = "Room chat";
   let lines = [];
@@ -84,6 +85,7 @@ function createUiChat(changed) {
     attach(fn, opts = {}) {
       send = fn;
       title = opts.title ?? "Room chat";
+      company = opts.company ?? (() => true);
       lines = [];
       unread = 0;
       bump();
@@ -123,7 +125,7 @@ function createUiChat(changed) {
       bump();
     },
     view() {
-      return { ready: !!send && showsChat(), title, lines, unread, limit: CHAT_LIMITS.chars, follows: !!follow, version };
+      return { ready: !!send && showsChat(), company: !!send && company(), title, lines, unread, limit: CHAT_LIMITS.chars, follows: !!follow, version };
     }
   };
 }
