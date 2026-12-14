@@ -16,10 +16,10 @@ import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-AJI6BJFS.js";
+} from "./shared-HIQ5F7VV.js";
 import {
   ICONS
-} from "./shared-C4UGPIEU.js";
+} from "./shared-MGEGM7FI.js";
 import {
   fullscreenAction,
   watchEscape
@@ -38,7 +38,7 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-GHFQXDEA.js";
+} from "./shared-MUGMEMDO.js";
 import {
   BAR_FIRST,
   STANDARD_TABS,
@@ -46,7 +46,7 @@ import {
   coloursFromLook,
   mixHex,
   standardTab
-} from "./shared-Y45ASJIZ.js";
+} from "./shared-4LNWWS3Y.js";
 import {
   arriveWith,
   changeSettings,
