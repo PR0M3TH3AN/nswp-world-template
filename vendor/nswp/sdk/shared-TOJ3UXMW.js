@@ -23248,7 +23248,8 @@ async function addViewControls(controls, d) {
       d.onState?.("ended");
       setTimeout(propose, 0);
     });
-    answered();
+    if (offer) answered();
+    else d.onOffer?.(false);
   };
   const launch = () => {
     if (offer || presenting() || !supported) return;
