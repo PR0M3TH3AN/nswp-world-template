@@ -26,7 +26,7 @@ import {
   offerSignIn,
   signInFirst,
   signInHere
-} from "./shared-E3MOECNY.js";
+} from "./shared-WEG6FA2F.js";
 import {
   NO_ANSWER_HOLD,
   askOwn,
@@ -62,13 +62,12 @@ import {
 } from "./shared-5BQAZUIJ.js";
 import {
   FAINT_KEY,
-  ICONS,
   MARK,
   SHEET_LOOK,
   paintMark,
   scrollMore,
   skinOf
-} from "./shared-W4SKHVZW.js";
+} from "./shared-YEF5FGGH.js";
 import {
   fullscreenAction,
   holdFullscreen
@@ -88,9 +87,10 @@ import {
   showsModels,
   unseenSwitch,
   watchFov
-} from "./shared-GI67MD3G.js";
+} from "./shared-ZUDTWRKY.js";
 import {
   FEED_LIMITS,
+  ICONS,
   addViewCover,
   ago,
   chatParts,
@@ -109,7 +109,7 @@ import {
   showsPictures,
   viewCovers,
   wrapWords
-} from "./shared-EDGTAXCU.js";
+} from "./shared-LB6PZJQZ.js";
 import {
   arrivedSettings,
   askClientForMic,
@@ -5849,8 +5849,10 @@ function createConsole(controls, opts) {
   let arm = "";
   const armKeeper = createArmKeeper();
   let aimedTile = null;
+  const backToGame = () => !!controls.view().world?.toggle && open && controls.menuOf === "kit";
   const paintArch = (hot) => {
-    paintArchTile(archCanvas.getContext("2d"), archCanvas.width, archCanvas.height, controls.theme, hot);
+    if (backToGame()) paintWorldTile(archCanvas.getContext("2d"), archCanvas.width, archCanvas.height, controls.view(), hot);
+    else paintArchTile(archCanvas.getContext("2d"), archCanvas.width, archCanvas.height, controls.theme, hot);
     arch.texture.needsUpdate = true;
   };
   let worldPainted = "";
@@ -5959,6 +5961,7 @@ function createConsole(controls, opts) {
   };
   const openMenu = (which) => {
     const w = controls.view().world;
+    if (which === "kit" && backToGame()) return setOpen(false, mount);
     if (which === "world" && w?.press) {
       controls.worldTile?.press?.();
       return;
@@ -6076,7 +6079,7 @@ function createConsole(controls, opts) {
       const floats = tracked.length === 0 && presence !== "hidden" && !own;
       const showTiles = !!armGrip || floats && !open;
       arch.mesh.visible = showTiles;
-      worldTile.mesh.visible = showTiles && !!armGrip && !!view.world;
+      worldTile.mesh.visible = showTiles && !!armGrip && !!view.world && !view.world.toggle;
       const flat = hypot2(facing2.x, facing2.z) || 1;
       const onForearm = armGrip ? placeOnArm(armGrip, arm) : null;
       if (open && mount === "wrist" && onForearm) {
@@ -6159,12 +6162,12 @@ function createConsole(controls, opts) {
     describe() {
       const said2 = sm.describe();
       const w = controls.view().world;
-      const tiles2 = [...arch.mesh.visible ? ["Menu"] : [], ...worldTile.mesh.visible && w ? [w.name] : []];
+      const tiles2 = [...arch.mesh.visible ? [backToGame() && w ? `Back to ${w.name}` : "Menu"] : [], ...worldTile.mesh.visible && w ? [w.name] : []];
       return { showing: group.visible, open, mount, section: open ? said2.section : "", sections: open ? said2.sections : [], buttons: open ? [...said2.buttons, ...tiles2] : tiles2, lines: open ? said2.lines : [], linesPage: { page: open ? 1 : 0, pages: open ? 1 : 0 }, note: open ? said2.note : "", card: open ? said2.card : "", arm, menu: controls.menuOf };
     },
     pressLabelled(label) {
       const w = controls.view().world;
-      if (label === "Menu" && arch.mesh.visible) {
+      if ((label === "Menu" || w && backToGame() && label === `Back to ${w.name}`) && arch.mesh.visible) {
         con.press("open");
         return true;
       }
