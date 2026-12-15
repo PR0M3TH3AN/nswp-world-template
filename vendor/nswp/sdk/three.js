@@ -188,12 +188,12 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-3FTBCJSM.js";
+} from "./shared-6ZVVCUUE.js";
 import "./shared-TYZC7KHA.js";
 import {
   addDoorControls,
   vouchedWords
-} from "./shared-E3MOECNY.js";
+} from "./shared-WEG6FA2F.js";
 import {
   askOwn,
   askWell,
@@ -221,7 +221,7 @@ import {
   wavlakeMatch,
   wavlakeSong
 } from "./shared-5BQAZUIJ.js";
-import "./shared-W4SKHVZW.js";
+import "./shared-YEF5FGGH.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
@@ -266,7 +266,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-GI67MD3G.js";
+} from "./shared-ZUDTWRKY.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -282,7 +282,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-EDGTAXCU.js";
+} from "./shared-LB6PZJQZ.js";
 import {
   arriveWith,
   arrivedSettings,
