@@ -187,15 +187,16 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-RNSFCUH6.js";
+} from "./shared-6CHG2VEM.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
   arrivalTimes,
   arriveImmersive,
+  sayInputSources,
   takeArrival,
   whenSessionGranted
-} from "./shared-LJPQDJAF.js";
+} from "./shared-EFT74SQG.js";
 import "./shared-KWCOS7AH.js";
 import {
   addDoorControls,
@@ -609,6 +610,7 @@ export {
   runInBox,
   salePrice,
   saveFile,
+  sayInputSources,
   scriptAllowed,
   searchWavlake,
   seekPass,
