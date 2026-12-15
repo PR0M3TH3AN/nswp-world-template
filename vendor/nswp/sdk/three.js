@@ -195,7 +195,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-MX26YW2A.js";
+} from "./shared-KTIJURQD.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
