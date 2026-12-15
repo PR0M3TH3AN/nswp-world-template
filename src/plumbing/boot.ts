@@ -523,6 +523,20 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     return made;
   };
   const ctx: SceneContext = {
+    // For a world with an editor of its own: the same five as the kit's own worlds hand theirs (NSWP sites/shared/world.ts).
+    editorCovered: () => renderer.xr.isPresenting || hud.open || !!panels?.keyboard.open || crossing.holding,
+    editMenu: (tab) => hud.setOpen(true, tab),
+    editorRayBlocked: (slot) => {
+      aimFrom(controllers[slot]!);
+      return !!(xrConsole.pick(raycaster) || panels?.pick(raycaster) || crossing.pick(raycaster));
+    },
+    editingBlocked: () => xrConsole.open || !!panels?.keyboard.open || !!panels?.library.showing || crossing.holding,
+    editView: (change, landing) =>
+      faded(() => {
+        stroll.stop();
+        change();
+        if (landing && canStand(...landing)) putHead(...landing);
+      }),
     offerItem: (thing, item) => offerItem(thing, item),
     solid: (footprint) => solids.add(footprint),
     seat: (seat, options) => addSeat(seat, options),
@@ -1048,7 +1062,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     if (press.does === "panel") return void panels!.press(onPanel!);
     if (press.does === "person") roomPresence?.pressAt(raycaster);
   };
-  fps = createFps({ mayAsk: () => !above.has, dom: renderer.domElement, camera, rig, controls, hud, canStand, presenting: () => renderer.xr.isPresenting, onUse: use, onBlocked: () => sounds.bump(), arrived: context?.moving === "intense" && !context.immersive });
+  fps = createFps({ freeCursor: handle.freeCursor, mayAsk: () => !above.has, dom: renderer.domElement, camera, rig, controls, hud, canStand, presenting: () => renderer.xr.isPresenting, onUse: use, onBlocked: () => sounds.bump(), arrived: context?.moving === "intense" && !context.immersive });
   hooks.fps = fps;
   renderer.domElement.addEventListener("pointerdown", (e) => {
     if (gameControls()) return;
