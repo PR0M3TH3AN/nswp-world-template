@@ -242,9 +242,14 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   //   A hall fed from a search, a feed, a ranking, a starter set, a shop or another key's list passes `through` to
   //   createDoorHall (`through: "feed"`, say): it then stands no door to a world found only through doors.
   // ctx.glowWalls({ segments, runs, color, height, density, motes }): glowing walls where the place ends, light only.
+  // A world with an editor of its own (building in it): ctx.editingBlocked() and ctx.editorRayBlocked(slot) say the
+  //   kit has the input (its menu, the keyboard, a panel, a crossing), ctx.editorCovered() that the view is covered,
+  //   ctx.editMenu(tab) opens the menu at a tab, and ctx.editView(change, [x, z]) changes the model or the view under
+  //   the kit's comfort fade, putting the visitor at [x, z] if they may stand there.
   return {
     update(t, dt) { /* every frame; t and dt are in seconds */ },
     canStand(x, z) { return true; }, // false inside walls and past edges
+    freeCursor: undefined, // () => true while a desktop editor of yours wants the cursor left free (the mouse not held)
     hideFromPreview: [], // objects about one visitor, left out of the world's preview picture
     figureStyle: undefined, // other people's colours fitted to yours: { palette: ["#4b5320", "#c2b280"] }; left out, as they chose to look
   };

@@ -104,6 +104,24 @@ export interface PortalOptions {
 }
 
 export interface SceneContext {
+  /**
+   * For a world with an editor of its own (building in the world, as the Forge does). Whatever the kit has open over
+   * the world (its menu in a headset, the keyboard, the panels' library, a crossing's walls) has the editor's input,
+   * so the editor waits while `editingBlocked()` is true.
+   */
+  editingBlocked?(): boolean;
+  /** Is the ray of controller `slot` (0 or 1) on something of the kit's (its menu, a panel, a crossing)? Then it isn't the editor's. */
+  editorRayBlocked?(slot: number): boolean;
+  /** Is the view covered (in a headset, the menu or the keyboard open, a crossing's walls up)? An editor's on-screen tools hide then. */
+  editorCovered?(): boolean;
+  /** Open the kit's menu at a tab (its `id`), for an editor's own button that leads there. */
+  editMenu?(tab: string): void;
+  /**
+   * Change the world's model or the visitor's view under the kit's comfort fade, as a seat or a door does: `change` runs
+   * while the view is faded (in a headset, the visitor's jump), and the visitor is put at `landing` ([x, z]) if they may
+   * stand there.
+   */
+  editView?(change: () => void, landing?: [number, number]): void;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   /** Move this, not the camera, to move the visitor. In VR the headset moves the camera inside it. */
@@ -287,6 +305,8 @@ export interface SceneContext {
 
 export interface SceneHandle {
   update?(t: number, dt: number): void;
+  /** Leave the cursor with a desktop editor for now (true), without changing the visitor's own settings. Asked by the kit's desk controls. */
+  freeCursor?(): boolean;
   /**
    * May a visitor stand with their head above this spot on the floor? Return
    * false inside walls and past edges. Walking with the keyboard and stepping
