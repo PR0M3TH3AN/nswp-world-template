@@ -535,12 +535,13 @@ const ALIASES = {
   "nswp-sdk/menu": vendor("sdk/menu.js"),
   "nswp-sdk/music": vendor("sdk/music.js"),
   "nswp-sdk/arrive": vendor("sdk/arrive.js"),
+  "nswp-sdk/dialogue": vendor("sdk/dialogue.js"),
 };
 const nswpPlugin = {
   name: "nswp",
   setup(b) {
     // The protocol library and SDK come from vendor/.
-    b.onResolve({ filter: /^(@nswp\/core|nswp-sdk(\/(three|home|ui|terminal|menu-above|menu|music))?)$/ }, (args) => ({ path: ALIASES[args.path] }));
+    b.onResolve({ filter: /^(@nswp\/core|nswp-sdk(\/(three|home|ui|terminal|menu-above|menu|music|dialogue))?)$/ }, (args) => ({ path: ALIASES[args.path] }));
     // "virtual:site" is what the page reads at start: the layout to draw, and
     // who publishes this world. It is made from home.json and signed/ at build
     // time, so editing either one rebuilds the page.

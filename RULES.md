@@ -616,6 +616,24 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   own words with `ctx.seat(seat, { says: "Sit in the front row" })`, and hear
   `onSit` and `onStand` if something should happen then. Don't seat or stand
   anyone yourself. Each returns how to take it away again.
+- **A character that talks.** `ctx.talk({ who, name, conversation })` (the
+  kit's docs/controls-kit.md, "Talking with a character"). `who` is the thing
+  a press meets, standing where its origin is. A click, a tap or the trigger
+  on it opens its conversation in a panel beside it, clear of its face (under
+  it on a phone held upright); a line is said by the same presses, or ↑ ↓ and
+  F, never a number key. Walking about 4.5 m away ends it. Write the
+  conversation as data (`Conversation` from `nswp-sdk/dialogue`: nodes that
+  say a line, offer options and set flags) and check it with
+  `checkConversation` as you write it. Its story is kept in the visitor's
+  saves for this world (`world.json`'s `d`), so a line can greet someone it
+  has met (`when` a flag you set). Give `host` what it may ask of your world:
+  what the visitor has, and what to do on `{ do: "…" }`. Give a Docent
+  (`createDocent` from `nswp-sdk/three`) as `face` and its eye speaks each
+  line. A Docent is posed from its `head`: put the head where it stands, at
+  `DOCENT_STANDING_EYES`, leave its group at the origin, and give `who` an
+  unseen body standing there (`new THREE.MeshBasicMaterial({ visible: false
+  })`: a ray still meets it). Don't open or close it yourself except through
+  the talk it returns (`open()`, `close()`, `isOpen`).
 - **The visitor's position** is `ctx.camera.getWorldPosition(v)`. It works the
   same in VR and on a flat screen.
 - **Your own interactions.** A click on something solid never steps: the

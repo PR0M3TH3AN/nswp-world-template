@@ -18,12 +18,13 @@ import * as THREE from "three";
 import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace } from "nswp-sdk/home";
-import { arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
+import { addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
 import { helpWords, keepMenu, portAbove } from "nswp-sdk/menu-above";
 import { Captions, roomJukeboxChannel, type JukeboxChannel } from "nswp-sdk/music";
+import { savedStories, type StoryStore } from "nswp-sdk/dialogue";
 import site from "virtual:site";
 import configJson from "../../world.json";
 import clientNamesJson from "./client-names.json";
@@ -37,12 +38,20 @@ interface TestHooks {
   seating?: () => { place: { seat: number; place: number } | null; going: boolean; drop: number };
   /** A trial's: a kit bench at (x, z) facing `facing`, `length` long (`ctx.bench`), with its own words if given. Its seat's index. */
   addSeat?: (x: number, z: number, facing: number, says?: string, length?: number) => number;
+  /** A trial's: a plain figure at (x, z) that talks this conversation (`ctx.talk`), as a scene would make one; its talk. */
+  addTalk?: (x: number, z: number, conversation: import("nswp-sdk/dialogue").Conversation, name?: string) => Talk;
+  /** Each character that talks here (`ctx.talk`), in the order made: its panel, and whether its face is speaking (null: no face, or one that doesn't say). */
+  talks?: () => (TalkView & { speaking: boolean | null })[];
+  /** Where a line of the i-th talk's panel is in the room (its index, or its words), or null. */
+  talkLine?: (i: number, line: number | string) => [number, number, number] | null;
   /** Where what the visitor holds shows on the page, in pixels (the kit's `Presence.heldOnView`). */
   heldOnView?: () => { x: number; y: number; w: number; h: number } | null;
   /** A trial's: the world's own `update` throws every frame from now on (true), or is its own again (false). */
   breakWorldUpdate?: (on: boolean) => void;
   /** A trial's: how many frames have been drawn since the world opened. */
   framesDrawn?: () => number;
+  /** How the visitor plays now, as the controls were told (`controls.moving()`): for a trial. */
+  moving?: () => string;
   /** Whether a client above has the menu, so this page draws none. */
   menuAbove?: () => boolean;
   /** Whether this page draws the chat's pane by itself, its client having the rest of the menu. */
@@ -526,6 +535,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     };
     return made;
   };
+  // Characters that talk (`ctx.talk`), moved each frame; and the visitor's stories, in their saves, once asked for.
+  const talks = new Set<Talk>();
+  const talkFaces = new Map<Talk, { speaking(seconds: number): void; isSpeaking?: boolean }>();
+  let stories: Promise<StoryStore> | null = null;
   const ctx: SceneContext = {
     // For a world with an editor of its own: the same five as the kit's own worlds hand theirs (NSWP sites/shared/world.ts).
     editorCovered: () => renderer.xr.isPresenting || hud.open || !!panels?.keyboard.open || crossing.holding,
@@ -544,6 +557,24 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     offerItem: (thing, item) => offerItem(thing, item),
     solid: (footprint) => solids.add(footprint),
     seat: (seat, options) => addSeat(seat, options),
+    talk(t) {
+      const talk = addTalk(controls, {
+        who: t.who,
+        name: t.name,
+        conversation: t.conversation,
+        ...(t.says ? { says: t.says } : {}),
+        ...(t.show ? { show: t.show } : {}),
+        ...(t.face ? { face: t.face } : {}),
+        // One story for each world, in the visitor's own saves: the save is theirs, so `visitor` isn't part of it.
+        host: { ...t.host, world: config.world.d, visitor: "visitor", store: (stories ??= savedStories(worldSaves())) },
+        camera,
+        parent: scene,
+        presenting: () => renderer.xr.isPresenting,
+      });
+      talks.add(talk);
+      if (t.face) talkFaces.set(talk, t.face);
+      return talk;
+    },
     bench,
     glowWalls: glowWallsOf,
     jukeboxChannel: () => jukeboxNow(),
@@ -1105,16 +1136,30 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     camera.getWorldPosition(headAt);
     return floorFar(headAt, meantThingAt);
   };
-  /** A click or a tap on a thing: its meaning, at once where it reaches (fire reaches anywhere), else walked to first. */
-  const meanThere = (m: { meaning: Meaning; thing: THREE.Object3D }) => {
+  /**
+   * A click, a tap or a headset's trigger on a thing: its meaning, at once where it reaches (fire reaches anywhere),
+   * else walked to first. In a headset the walk is a jump, as a step is there, and it is meant on landing if they got
+   * within reach. Says whether it was meant or set going. As the kit's worlds.
+   */
+  const meanThere = (m: { meaning: Meaning; thing: THREE.Object3D }): boolean => {
     meaningAfterWalk = null;
     const far = farFromThing(m.thing);
-    if (m.meaning === "fire" || far <= MEAN_REACH) return controls.meanOn(m.meaning, m.thing);
+    if (m.meaning === "fire" || far <= MEAN_REACH) return controls.meanOn(m.meaning, m.thing), true;
     // Stopped just inside the reach, facing it: the same walk a press on the floor makes. Not nearer: a thing low
     // down, close by, is under the foot of the view, where the bar is.
     const back = (MEAN_REACH * 0.9) / far;
-    stroll.to(meantThingAt.x + (headAt.x - meantThingAt.x) * back, meantThingAt.z + (headAt.z - meantThingAt.z) * back);
+    const x = meantThingAt.x + (headAt.x - meantThingAt.x) * back;
+    const z = meantThingAt.z + (headAt.z - meantThingAt.z) * back;
+    if (renderer.xr.isPresenting) {
+      if (!pace.take(far - MEAN_REACH * 0.9)) return false;
+      moveTowards(x, z);
+      if (farFromThing(m.thing) <= MEAN_REACH + 0.25) controls.meanOn(m.meaning, m.thing);
+      state.steps = ((state.steps as number | undefined) ?? 0) + 1;
+      return true;
+    }
+    stroll.to(x, z);
     meaningAfterWalk = m;
+    return true;
   };
   addEventListener("pointerup", (e) => {
     dragging = false;
@@ -1230,10 +1275,15 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       const key = panels?.keyboard.pick(raycaster) ?? null;
       const button = key ? null : xrConsole.pick(raycaster);
       const onPanel = key ?? (button ? null : (panels?.pick(raycaster) ?? null));
+      // A thing the scene said a meaning of, where this hand points ("Press the bell to start", a character that
+      // talks): the trigger means it, as a click does. As the kit's worlds; before, a template world's things meant
+      // nothing to a headset's trigger.
+      const meant = button || key || onPanel ? null : meantAt();
       // The same rule as a click (`pressOf`): the console and the keyboard are a panel, and the hand that holds
       // something that does something has its trigger taken by it, on anything but a panel.
       const hit: PressHit = {
         ...(button || key || onPanel ? { panel: true } : {}),
+        ...(meant ? { meant: { meaning: meant.meaning, far: farFromThing(meant.thing) } } : {}),
         ...(roomPresence?.play?.does?.use ? { item: { hand: i === roomPresence.holdingHand } } : {}),
         ...(roomPresence?.personAt(raycaster) ? { person: true } : {}),
         ...(door ? { door } : {}),
@@ -1246,7 +1296,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
         press = pressOf("trigger", rest);
       }
       if (press.does === "panel" || press.does === "person" || press.does === "door") input?.pulse(i, 0.5, 30);
-      if (press.does === "panel") {
+      if (press.does === "mean") {
+        if (meanThere(meant!)) input?.pulse(i, 0.5, 30);
+      } else if (press.does === "panel") {
         if (button) xrConsole.press(button);
         else panels!.press((key ?? onPanel)!);
       } else if (press.does === "person") roomPresence?.pressAt(raycaster);
@@ -1508,6 +1560,20 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     ctx.bench([x, 0, z], { facing, ...(says ? { says } : {}), ...(length !== undefined ? { length } : {}) });
     return seats.list.length - 1;
   };
+  hooks.addTalk = (x, z, conversation, name = "Guide") => {
+    // A plain figure: a body a ray can meet, standing on the floor and facing where the visitor came in.
+    const who = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.22, 1.2, 4, 12), new THREE.MeshStandardMaterial({ color: controls.theme.accent, roughness: 0.6 }));
+    body.position.y = 0.82;
+    who.add(body);
+    who.name = "nswp-trial-talker";
+    who.position.set(x, 0, z);
+    scene.add(who);
+    return ctx.talk({ who, name, conversation });
+  };
+  hooks.talks = () => [...talks].map((t) => ({ ...t.describe(), speaking: typeof talkFaces.get(t)?.isSpeaking === "boolean" ? talkFaces.get(t)!.isSpeaking! : null }));
+  hooks.talkLine = (i, line) => [...talks][i]?.whereIs(line) ?? null;
+  hooks.moving = () => controls.moving();
   hooks.seating = () => ({ place: sitting.place && { seat: sitting.place.seat, place: sitting.place.place }, going: !!sitting.going, drop: Math.round(seatDrop * 1000) / 1000 });
   hooks.teleport = (x, z) => {
     rig.position.x = x - camera.position.x;
@@ -1829,6 +1895,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       const seatedLow = !!sitting.place && !renderer.xr.isPresenting;
       seatDrop = seatedLow ? Math.min(SEATED_DROP, seatDrop + (SEATED_DROP * dt) / CROUCH_EASE_S) : Math.max(0, seatDrop - (SEATED_DROP * dt) / CROUCH_EASE_S);
       rig.position.y = floorY + jump.update(dt) - seatDrop;
+    });
+    guard("talks", () => {
+      for (const talk of talks) talk.update(dt);
     });
     guard("seats", () => {
       // Walking to a seat: each leg of the way in turn, then seated. Given up where a leg was stopped short of its end
