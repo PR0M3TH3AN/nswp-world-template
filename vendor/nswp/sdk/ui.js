@@ -2,7 +2,7 @@ import {
   addDoorControls,
   signInHere,
   vouchedWords
-} from "./shared-TCRRUYZF.js";
+} from "./shared-AYV5NVSC.js";
 import {
   askWell,
   foundRelays,
@@ -17,10 +17,10 @@ import {
   mountHud,
   mountMenu,
   portHere
-} from "./shared-4XVE5VRA.js";
+} from "./shared-DZWKLKQ5.js";
 import {
   markSvg
-} from "./shared-3PBNIHO6.js";
+} from "./shared-4CKJ3DSE.js";
 import "./shared-U4ZMG626.js";
 import "./shared-36B4AUSG.js";
 import {
@@ -53,11 +53,12 @@ import {
   onChatChange,
   onPicturesChange,
   resolveTheme,
+  sayWhole,
   setShowsChat,
   setShowsPictures,
   showsChat,
   showsPictures
-} from "./shared-7CG2T5KX.js";
+} from "./shared-SGCZJWOZ.js";
 import {
   mayFetchUnasked
 } from "./shared-TST5UJSK.js";
@@ -105,6 +106,7 @@ export {
   relayBackup,
   relaysWell,
   resolveTheme,
+  sayWhole,
   sendWell,
   setShowsChat,
   setShowsPictures,
