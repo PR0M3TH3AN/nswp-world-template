@@ -1,7 +1,5 @@
 import {
   ADD_REFUSED,
-  ARRIVE_CARD,
-  ARRIVE_SESSION_INIT,
   BAG_ADD_WAIT_MS,
   CANCELLED_FRESH_SECONDS,
   CANCELLED_RETRY_SEC,
@@ -67,8 +65,6 @@ import {
   addViewControls,
   addVrWayControls,
   allowScript,
-  arrivalTimes,
-  arriveImmersive,
   byName,
   canRecord,
   capturePanorama,
@@ -173,7 +169,6 @@ import {
   someOf,
   speechSprite,
   stepOutOfDoor,
-  takeArrival,
   takePicture,
   takeSelfie,
   textSprite,
@@ -182,7 +177,6 @@ import {
   useWorldSigner,
   viewScale,
   watchFresh,
-  whenSessionGranted,
   whenWindowGone,
   withinBudget,
   worldBagAdd,
@@ -193,12 +187,20 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-D3Y3M2BU.js";
-import "./shared-TYZC7KHA.js";
+} from "./shared-RNSFCUH6.js";
+import {
+  ARRIVE_CARD,
+  ARRIVE_SESSION_INIT,
+  arrivalTimes,
+  arriveImmersive,
+  takeArrival,
+  whenSessionGranted
+} from "./shared-LJPQDJAF.js";
+import "./shared-KWCOS7AH.js";
 import {
   addDoorControls,
   vouchedWords
-} from "./shared-AYV5NVSC.js";
+} from "./shared-LAPQ2HRC.js";
 import {
   askOwn,
   askWell,
@@ -225,13 +227,13 @@ import {
   searchWavlake,
   wavlakeMatch,
   wavlakeSong
-} from "./shared-5BQAZUIJ.js";
-import "./shared-4CKJ3DSE.js";
+} from "./shared-GCHPTBGV.js";
+import "./shared-STECH3Q5.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
   resumeFullscreen
-} from "./shared-U4ZMG626.js";
+} from "./shared-47PVQBUL.js";
 import {
   CROUCH_DROP,
   CROUCH_EASE_S,
@@ -271,7 +273,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-KLD7JFM2.js";
+} from "./shared-RGZVLN2K.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -287,7 +289,9 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-SGCZJWOZ.js";
+} from "./shared-PTD3ED57.js";
+import "./shared-MHG6CCPB.js";
+import "./shared-W7K55XR5.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -302,7 +306,7 @@ import {
   reportSettings,
   startingForm,
   usedForm
-} from "./shared-TST5UJSK.js";
+} from "./shared-GC2AYNBX.js";
 import {
   browserVoice,
   computerVoice,
