@@ -244,8 +244,9 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   // ctx.glowWalls({ segments, runs, color, height, density, motes }): glowing walls where the place ends, light only.
   // A world with an editor of its own (building in it): ctx.editingBlocked() and ctx.editorRayBlocked(slot) say the
   //   kit has the input (its menu, the keyboard, a panel, a crossing), ctx.editorCovered() that the view is covered,
-  //   ctx.editMenu(tab) opens the menu at a tab, and ctx.editView(change, [x, z]) changes the model or the view under
-  //   the kit's comfort fade, putting the visitor at [x, z] if they may stand there.
+  //   ctx.editMenu(tab) opens the menu at a tab and ctx.closeEditor() closes it, and ctx.editView(change, [x, z])
+  //   changes the model or the view under the kit's comfort fade, putting the visitor at [x, z] if they may stand there.
+  //   ctx.visitWorld(url, title, naddr, entryPoint) takes them to a world chosen there, through their Airlock's card.
   return {
     update(t, dt) { /* every frame; t and dt are in seconds */ },
     canStand(x, z) { return true; }, // false inside walls and past edges
@@ -412,7 +413,8 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   plays one of the cues. Sound of the world's own (a choir, an organ, a
   machine) is made in `ctx.audio.context` and connected to `ctx.audio.music`
   or `ctx.audio.effects`, never to the context's destination: so it is at the
-  visitor's own volume and in the room's echo. Don't play sound any other way:
+  visitor's own volume and in the room's echo. `ctx.nextMusic()` goes on to
+  the next piece of the world's music, at the visitor's own mix. Don't play sound any other way:
   no `<audio>` tags or audio contexts of your own, nothing from another site,
   nothing before the visitor's first touch, and nothing that goes round their
   volumes.

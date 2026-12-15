@@ -543,6 +543,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     // For a world with an editor of its own: the same five as the kit's own worlds hand theirs (NSWP sites/shared/world.ts).
     editorCovered: () => renderer.xr.isPresenting || hud.open || !!panels?.keyboard.open || crossing.holding,
     editMenu: (tab) => hud.setOpen(true, tab),
+    closeEditor: () => hud.setOpen(false),
+    visitWorld: (url, title, naddr, entryPoint) => void goLink(url, title, naddr, entryPoint),
     editorRayBlocked: (slot) => {
       aimFrom(controllers[slot]!);
       return !!(xrConsole.pick(raycaster) || panels?.pick(raycaster) || crossing.pick(raycaster));
@@ -628,6 +630,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     sounds,
     acoustics: (acoustics: unknown) => sounds.setAcoustics(acoustics),
     audio: { context: sounds.context, music: sounds.input("music"), effects: sounds.input("effects") },
+    nextMusic: () => sounds.nextPiece(),
     holdMusicBack: (reason: string) => sounds.holdBack(reason),
     captions: (performer, options = {}) => new Captions(performer, document.body, { ...options, sounds }),
     arrival: context,
@@ -778,17 +781,18 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
    * docs/backlog/vr-chat-paste-and-links.md): a door chosen for the visitor by someone else, so never gone through
    * straight. The room shuts round them naming the address's host, and their Airlock shows the whole card (`ask`),
    * whatever "Ask at each door" says: where it really leads, and whether it is a world at all. A link that didn't open
-   * lets them go on, with nothing to step out of. Without this, a link in the chat is only words.
+   * lets them go on, with nothing to step out of. Without this, a link in the chat is only words. A world chosen in an
+   * editor of the scene's own goes the same way (`ctx.visitWorld`), by its address or its Nostr address and entry point.
    */
-  const goLink = async (url: string) => {
+  const goLink = async (url: string | undefined, title = "a link from the chat", naddr?: string, entryPoint?: string) => {
     if (state.leaving) return;
     state.leaving = true;
     state.left = "chosen";
     stopWalking();
     sounds.play("cross");
-    await crossing.leave({ title: "a link from the chat", address: hostOf(url) });
+    await crossing.leave({ title, address: url ? hostOf(url) : "BitPortal" });
     document.body.classList.add("leaving");
-    await portal.go({ url }, {
+    await portal.go({ ...(url ? { url } : {}), ...(naddr ? { naddr } : {}), ...(entryPoint ? { entryPoint } : {}) }, {
       xrSession: renderer.xr.getSession(),
       ...travelling(),
       moving: movingNow(),

@@ -117,6 +117,15 @@ export interface SceneContext {
   editorCovered?(): boolean;
   /** Open the kit's menu at a tab (its `id`), for an editor's own button that leads there. */
   editMenu?(tab: string): void;
+  /** Close the kit's menu again, for an editor's own button that is done with it. */
+  closeEditor?(): void;
+  /**
+   * Take the visitor to another world, chosen in an editor of your own (a list of worlds, a map): through the room's
+   * walls and their Airlock, which shows the whole card, as a link in the chat does. Give its `url`, or its Nostr
+   * address (`naddr`, the world's announcement) and, if you know one, the `entryPoint` to arrive at; `title` is what
+   * the walls say while they rise. A world that doesn't open lets them stay, told so.
+   */
+  visitWorld?(url: string | undefined, title: string, naddr: string, entryPoint?: string): void;
   /**
    * Change the world's model or the visitor's view under the kit's comfort fade, as a seat or a door does: `change` runs
    * while the view is faded (in a headset, the visitor's jump), and the visitor is put at `landing` ([x, z]) if they may
@@ -155,6 +164,8 @@ export interface SceneContext {
    * context's own destination: nothing of the visitor's would rule it.
    */
   audio: { context: BaseAudioContext; music: AudioNode; effects: AudioNode };
+  /** Go on to the next piece of this world's music now, keeping the visitor's mix. False where it has one piece, or none. */
+  nextMusic?(): boolean;
   /**
    * Step the place's music back to a tenth for a moment of this world's own (a performance, a speech), and have it
    * back by calling what this returns. Counted with every other reason: the music comes up only when all let go.
