@@ -175,7 +175,7 @@ function arriveImmersive(o = {}) {
     granted = true;
     if (!asked && !taken) ask("grant");
   });
-  if (!asked && cameImmersive) ask("arrival");
+  if (!asked && (cameImmersive || o.immersive === true)) ask("arrival");
 }
 function takeArrival() {
   if (!asked || taken) return null;
@@ -187,8 +187,9 @@ function takeArrival() {
     return session && !ended.has(session) ? session : null;
   });
 }
-function sayInputSources(session) {
-  const added = [...session.inputSources ?? []];
+function sayInputSources(session, heard = []) {
+  const known = new Set(heard);
+  const added = [...session.inputSources ?? []].filter((s) => !known.has(s));
   if (!added.length) return;
   const Change = globalThis.XRInputSourcesChangeEvent;
   const plain = () => Object.assign(new Event("inputsourceschange"), { session, added, removed: [] });

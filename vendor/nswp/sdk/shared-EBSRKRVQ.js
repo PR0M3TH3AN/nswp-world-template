@@ -4,7 +4,7 @@ import {
   sayInputSources,
   takeArrival,
   whenSessionGranted
-} from "./shared-EFT74SQG.js";
+} from "./shared-X3TMLZXW.js";
 import {
   VALUE_EVERY_MS,
   VALUE_MEMBERS,
@@ -22562,8 +22562,15 @@ async function addViewControls(controls, d) {
   };
   const begin = async (session, carried = false) => {
     meter?.watch(session);
-    await d.renderer.xr.setSession(session);
-    sayInputSources(session);
+    const heard = /* @__PURE__ */ new Set();
+    const hear = (e) => void e.added?.forEach((s) => heard.add(s));
+    session.addEventListener("inputsourceschange", hear);
+    try {
+      await d.renderer.xr.setSession(session);
+    } finally {
+      session.removeEventListener("inputsourceschange", hear);
+    }
+    sayInputSources(session, heard);
     if (carried) faceRoom(session);
     d.onState?.("presenting");
     session.addEventListener("end", () => {

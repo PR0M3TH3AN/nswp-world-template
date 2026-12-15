@@ -187,7 +187,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-6CHG2VEM.js";
+} from "./shared-EBSRKRVQ.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -196,7 +196,7 @@ import {
   sayInputSources,
   takeArrival,
   whenSessionGranted
-} from "./shared-EFT74SQG.js";
+} from "./shared-X3TMLZXW.js";
 import "./shared-KWCOS7AH.js";
 import {
   addDoorControls,
