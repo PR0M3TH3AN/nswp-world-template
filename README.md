@@ -280,7 +280,7 @@ address that isn't in `dist/`, so a file that would answer 404 is found before t
 
 - `src/scenes/home.ts` draws `home.json`.
 - `src/scenes/game.ts` is a small game, as an example of something that isn't
-  a home.
+  a home, with a menu of its own drawn by the kit (see "Games" below).
 
 A scene is one function. It is handed the Three.js scene, camera and
 renderer, adds what it likes, and may return an `update(t, dt)` to run every
@@ -729,13 +729,26 @@ a mouse and keys.
 [game interface standard](https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/docs/world-owned-interface.md).
 There the key left of 1 and two fingers held still open the game's menu or
 pause first (`worldMenu`, below), and only the arch opens the visitor's
-controls. The arch is a toggle: while the game's interface is up, the arch
-shows and opens BitPortal's; while BitPortal's is up, that same spot shows
-the game's own mark, which goes back to the game, on a desk, a phone and the
-arm alike (the kit is to give this as one call; until then the game draws
-its mark there itself). A game that keeps progress may put a Sign in press
-on its own save screen: it opens the kit's own sign-in, the same as the You
-row's, never a form of the game's, and goes once they are signed in.
+controls. There are two ways to give that menu:
+
+- **Drawn by the kit (start here).** A tab of the game's own with its rows
+  (`ctx.controls.addSection`, `add`, then `worldMenu({ name, icon, tabs })`),
+  the same at a desk, on a phone and on a headset's forearm, so it works in
+  a headset from the first second. The example game does this: Pause, Start
+  over and Sign in, and play stops while any menu is open (`onSignal`,
+  `"menuOpen"` and `"menuClose"`).
+- **Drawn by the game.** `worldMenu({ name, icon, press, toggle: true })`:
+  the summons calls `press`, and the arch is a toggle. While BitPortal's
+  menu is up, the arch's own spot shows the game's tile, which puts
+  BitPortal's away and goes back to the game, on a desk, a phone and the arm
+  alike. The game hides its own interface on `"menuOpen"` and brings the
+  same panel back on `"menuClose"`. A page of its own isn't shown in a
+  headset, so the game must still be playable there without it.
+
+A game that keeps progress may put a Sign in press on its own save screen or
+in its tab: `ctx.controls.run("signer")` opens the kit's own sign-in, the
+same as the You row's, never a form of the game's, and goes once they are
+signed in.
 
 **Your world's own menu, beside the arch.** One call puts your world's tile
 top right, just left of BitPortal's arch, in your world's colour. It is the
