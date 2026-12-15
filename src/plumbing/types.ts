@@ -2,9 +2,10 @@
 import type * as THREE from "three";
 import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@nswp/core";
 import type { Footprint, GlowWalls, GlowWallsOptions, MeshBuilder, PortalGate, Seat, V3 } from "nswp-sdk/home";
-import type { Achievements, DoorHall, FigureStyle, GrabOptions, HowHeld, OwnHeldDoes, OwnHold, PanelContent, PanelPlace, RoomHead, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
+import type { Talk, Achievements, DoorHall, FigureStyle, GrabOptions, HowHeld, OwnHeldDoes, OwnHold, PanelContent, PanelPlace, RoomHead, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
 import type { Captions, JukeboxChannel, Performer } from "nswp-sdk/music";
+import type { Conversation, DialogueHost } from "nswp-sdk/dialogue";
 
 /** world.json */
 export interface WorldConfig {
@@ -181,6 +182,17 @@ export interface SceneContext {
    * or any walk, stands them. `onSit` and `onStand` are told as they do. Returns how to take it away again.
    */
   seat(seat: Seat, options?: { says?: string; onSit?: () => void; onStand?: () => void }): () => void;
+  /**
+   * A character that talks (the kit's docs/controls-kit.md, "Talking with a character"; `addTalk`), as the kit's own
+   * worlds' `kit.talk`. A press on `who` (a click, a tap, the trigger) opens its conversation in a panel beside it,
+   * clear of its face, chosen the same ways or by ↑ ↓ and F; walking away ends it. Its story is kept in the visitor's
+   * saves, for this world. Write the conversation as data and check it with `checkConversation` from
+   * `nswp-sdk/dialogue` as you write it. `host` is the rest of what it may ask of your world (`DialogueHost`: what the
+   * visitor has, what to do on `{ do: "…" }`). `face`, a Docent's (`createDocent`), speaks each line as it is said.
+   * `who` is what a press meets, standing where its origin is: for a Docent (posed from its head, its group left at
+   * the origin), an unseen body standing where its head is. Returns the talk (`open()`, `close()`, `isOpen`).
+   */
+  talk(o: { who: THREE.Object3D; name: string; conversation: Conversation; says?: string; show?: (line: string) => string; face?: { speaking(seconds: number): void }; host?: Partial<Omit<DialogueHost, "world" | "visitor" | "store">> }): Talk;
   /**
    * The kit's bench in one line: drawn at `at` facing `facing` (degrees, 0 toward +z, 90 toward +x; whoever sits on
    * it looks that way), `length` metres across (1.4 left out, which seats two; kept to 0.6 to 12), solid, and a seat

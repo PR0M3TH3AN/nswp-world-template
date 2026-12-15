@@ -70,6 +70,9 @@ run(esbuild, [
   // Arriving in a headset at once (`arriveImmersive`), light: no three.js, for a page that wants it before anything
   // else loads. The template's own page takes it from nswp-sdk/three.
   "arrive=packages/sdk/src/arrive.ts",
+  // Characters that talk (the kit's dialogue.ts; `ctx.talk`): a conversation as data, checked by `checkConversation`
+  // as it is written, its story kept in the visitor's saves (`savedStories`).
+  "dialogue=packages/sdk/src/dialogue.ts",
   ...common,
   "--splitting",
   "--chunk-names=shared-[hash]",

@@ -307,6 +307,13 @@ one line, `ctx.bench([x, 0, z], { facing, length, builder })`: drawn, solid,
 and a seat for one person every 0.6 m. The example game's benches are made
 that way, and a home's benches, tables, lamps, plants and plinths are solid
 by themselves.
+A character that talks is one line too: `ctx.talk({ who, name,
+conversation })`. A press on it (a click, a tap, the trigger) opens its
+conversation in a panel beside it, and walking away ends it; what was said is
+kept in the visitor's saves, so it can greet them as someone it has met.
+Write the conversation as data, checked by `checkConversation` from
+`nswp-sdk/dialogue`; give it a Docent as `face` and its eye speaks each line.
+See RULES.md, "A character that talks".
 Where the place ends, `ctx.glowWalls({ segments, runs, color, height })`
 stands a wall of light rising from the floor and fading to nothing, with
 traces running along it: light only, never in the way of a press, and still
