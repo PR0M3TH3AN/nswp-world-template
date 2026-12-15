@@ -584,9 +584,20 @@ is each host's own; what each needs of that folder:
 - **Cloudflare Pages, Netlify:** upload `dist/`. Connected to the repository
   instead, set the build command to `npm run build` and the folder it
   publishes to `dist`.
-- **Vercel:** deploy `dist/` itself. It reads `vercel.json` from the root of
-  the project it is given, so a project built from the world's repository
-  (its root) never sees `dist/vercel.json`, and the headers aren't sent.
+- **Vercel:** send it only the built site, so Vercel builds nothing and bills
+  no build minutes. Build it here, then from `dist/`:
+
+  ```sh
+  cd dist && vercel link && vercel build --prod && vercel deploy --prebuilt --prod
+  ```
+
+  `vercel build` lays `dist/` out as Vercel's Build Output on your machine,
+  turning `dist/vercel.json` into the headers it sends; only that output is
+  uploaded. Set the project's Framework Preset to "Other", with no build or
+  install command, as for any folder of plain files. Link again after each
+  build: `npm run build` empties `dist/`, its link with it. A project built
+  from the world's repository instead (its root) never sees
+  `dist/vercel.json`, and the headers aren't sent.
 - **GitHub Pages:** the folder it publishes is `dist/`, as below.
 
 | Host | Works as it is |
