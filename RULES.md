@@ -262,7 +262,10 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   them. If they left a headset session to get here, they stay in the headset
   where their browser carries it: the plumbing asks for it first thing, before
   the scene is built, and shows the kit's quiet room ("Arriving at …") until
-  the world is drawn. The built page loads the kit's `early.js` before any module
+  the world is drawn. It knows they did from the arrival (`#nswp=`, which the
+  plumbing writes); a world that arrives by a fragment of its own instead says
+  so to `arriveImmersive` in `src/boot.ts` with `immersive: true` (kit 0.159.3
+  or later). The built page loads the kit's `early.js` before any module
   so the browser's word is heard however early it comes: leave it first. Where the
   browser doesn't carry it, one large **Enter VR** is the first and only thing
   they are asked. **Don't add anything to that
