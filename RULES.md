@@ -418,11 +418,18 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   standard (NSWP `docs/world-owned-interface.md`): the key left of 1 and two
   fingers held still open the game's menu or pause first, and only the arch
   opens the visitor's controls; a button of the game's may point to the arch,
-  never open those controls itself. The arch is a toggle: while BitPortal's
-  controls are up, the game's own mark is in the arch's spot, only to go
-  back to the game, never over the arch or in its look. A game's save screen
-  may carry a Sign in press that opens the kit's own sign-in, never a form of
-  the game's.
+  never open those controls itself. Give the game's menu as a tab the kit
+  draws (`worldMenu({ name, icon, tabs })`, as `src/scenes/game.ts` does),
+  which works the same at a desk, on a phone and on a headset's forearm; or,
+  for a menu the game draws itself, `worldMenu({ name, icon, press, toggle:
+  true })`: the arch is then a toggle, and while BitPortal's controls are up
+  the game's tile is in the arch's spot, only to go back to the game. Never
+  draw the game's own mark over the arch yourself. A game drawn by itself
+  must still be playable in a headset, where a page of its own isn't shown.
+  Stop play on `"menuOpen"` and bring the same view back on `"menuClose"`
+  (`ctx.controls.onSignal`). A game's Sign in press is
+  `ctx.controls.run("signer")`: the kit's own sign-in, never a form of the
+  game's, gone once they are signed in.
   Fix every `ui` warning `npm run check` gives.
 - **The room's echo.** `"acoustics": { "reverb": { "decay": 4.5 } }` in
   `world.json` makes the place sound like a room of that size (see

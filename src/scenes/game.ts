@@ -3,7 +3,12 @@
  * field at night, and walking into one collects it.
  *
  * It shows the three things most scenes need: building things with Three.js,
- * doing something every frame, and offering a way out through a portal.
+ * doing something every frame, and offering a way out through a portal. And
+ * what a game needs (the game interface standard, linked from the README):
+ * a menu of its own, drawn by the kit, the same at a desk, on a phone and on
+ * a headset's forearm, opened by the game's tile beside the arch and by the
+ * visitor's summons; play that stops while any menu is open; and a Sign in
+ * press that is the kit's own.
  * To try it, change the one line in src/scene.ts.
  */
 import * as THREE from "three";
@@ -55,6 +60,7 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   addGyro(lantern, 0.5);
   const shape = lantern.geometry();
   const shine = createAlloy(accent, { gloss: 1, sheen: 0.5 });
+  let found = 0;
   const lights = Array.from({ length: COUNT }, (_, i) => {
     const angle = (i / COUNT) * Math.PI * 2;
     const reach = 5 + (i % 4) * 2.2;
@@ -64,11 +70,17 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
     return { mesh, home: new THREE.Vector3(Math.sin(angle) * reach, 1.2, -Math.cos(angle) * reach - 4), phase: i * 1.7, found: false };
   });
 
+  // Paused by the game's own menu (its Pause row), and stopped while any menu is open: the lights hold still and
+  // can't be collected then.
+  let paused = false;
+  let menuOpen = false;
+
   // The score, on a sign near where visitors arrive.
   let sign = textSprite(`Collect the lights\n0 of ${COUNT}`, "#f2f3f6", 2.2);
   const showScore = (n: number) => {
     scene.remove(sign);
-    sign = textSprite(n === COUNT ? "All of them.\nThe portal behind you leads on." : `Collect the lights\n${n} of ${COUNT}`, "#f2f3f6", 2.2);
+    const words = paused ? `Paused\n${n} of ${COUNT}` : n === COUNT ? "All of them.\nThe portal behind you leads on." : `Collect the lights\n${n} of ${COUNT}`;
+    sign = textSprite(words, "#f2f3f6", 2.2);
     sign.position.set(0, 2.6, -1.5);
     scene.add(sign);
   };
@@ -85,6 +97,44 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   ctx.controls.setCorner("top-right");
   ctx.controls.setKeys({ hotbar: false });
 
+  // The game's own menu: a tab of its own, drawn by the kit, so it is the same at a desk, on a phone and on a
+  // headset's forearm, and works from the first second in a headset. Its tile stands beside the arch; the visitor's
+  // summons (the key left of 1, two fingers held still, a palm turned up) opens it, and the arch opens BitPortal's.
+  // A game that draws its own menu instead gives `press` and `toggle: true` (the README says how).
+  let signInOffered = false;
+  const restart = () => {
+    for (const light of lights) {
+      light.found = false;
+      light.mesh.visible = true;
+    }
+    found = 0;
+    paused = false;
+    showScore(0);
+  };
+  ctx.controls.addSection({ id: "game", label: "Lantern Run", icon: "trophy", note: "Walk into the lights to collect them. Play stops while a menu is open." });
+  ctx.controls.add(
+    { id: "game-pause", section: "game", icon: () => (paused ? "play" : "pause"), label: () => (paused ? "Resume" : "Pause"), act: () => {
+      paused = !paused;
+      showScore(found);
+    } },
+    { id: "game-restart", section: "game", icon: "repeat", label: "Start over", act: restart },
+    // A Sign in press of the game's own: it opens the kit's own sign-in, the same as the You row's, never a form of
+    // the game's, and goes once they are signed in (or where no sign-in is offered here).
+    { id: "game-sign-in", section: "game", icon: "key", label: "Sign in", hidden: () => !signInOffered, act: () => void ctx.controls.run("signer") },
+  );
+  ctx.controls.worldMenu({ name: "Lantern Run", icon: "trophy", tabs: ["game"] });
+  // Whether the kit offers a sign-in and they haven't signed in: read from its own row whenever it changes.
+  const readSignIn = () => {
+    const row = ctx.controls.view().sections.flatMap((x) => x.items).find((i) => i.id === "signer");
+    signInOffered = !!row && row.on !== true;
+  };
+  readSignIn();
+  ctx.controls.onSignal((name) => {
+    if (name === "signer") readSignIn();
+    else if (name === "menuOpen") menuOpen = true;
+    else if (name === "menuClose") menuOpen = false;
+  });
+
   // A thing this world offers to take away (world.json's `items_offered`, the dart blaster to start with): a click or
   // a tap on it puts it in the visitor's hand and their bag at once (`ctx.offerItem`). The first one offered, on a
   // crate between the benches.
@@ -98,7 +148,6 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   }
 
   const head = new THREE.Vector3();
-  let found = 0;
   return {
     // Where a visitor may stand: anywhere on the field, and no further.
     canStand: (x, z) => Math.hypot(x, z + 4) < 19,
@@ -107,6 +156,7 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
       metal.tick(t);
       shine.tick(t);
       camera.getWorldPosition(head);
+      if (paused || menuOpen) return;
       for (const light of lights) {
         if (light.found) continue;
         light.mesh.rotation.set(t * 0.4 + light.phase, t * 0.7 + light.phase, 0);
