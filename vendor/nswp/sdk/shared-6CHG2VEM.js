@@ -1,9 +1,10 @@
 import {
   ARRIVE_SESSION_INIT,
   offerHeadset,
+  sayInputSources,
   takeArrival,
   whenSessionGranted
-} from "./shared-LJPQDJAF.js";
+} from "./shared-EFT74SQG.js";
 import {
   VALUE_EVERY_MS,
   VALUE_MEMBERS,
@@ -22562,6 +22563,7 @@ async function addViewControls(controls, d) {
   const begin = async (session, carried = false) => {
     meter?.watch(session);
     await d.renderer.xr.setSession(session);
+    sayInputSources(session);
     if (carried) faceRoom(session);
     d.onState?.("presenting");
     session.addEventListener("end", () => {
