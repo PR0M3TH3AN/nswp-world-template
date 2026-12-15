@@ -67,6 +67,9 @@ run(esbuild, [
   "terminal=packages/sdk/src/terminal.ts",
   // Performances (NSWP-18): the words of what is sung on the visitor's screen and in a headset (`ctx.captions`).
   "music=packages/sdk/src/music.ts",
+  // Arriving in a headset at once (`arriveImmersive`), light: no three.js, for a page that wants it before anything
+  // else loads. The template's own page takes it from nswp-sdk/three.
+  "arrive=packages/sdk/src/arrive.ts",
   ...common,
   "--splitting",
   "--chunk-names=shared-[hash]",
@@ -84,6 +87,10 @@ for (const name of ["LICENSE", "THIRD-PARTY-NOTICES.md"]) cpSync(join(repo, name
 cpSync(join(repo, "packages", "sdk", "sounds"), join(out, "sounds"), { recursive: true });
 // The held hands for a Quest's controllers (the kit's held-hands.ts), with their licence and a note of where they came from.
 cpSync(join(repo, "packages", "sdk", "assets", "hands"), join(out, "hands"), { recursive: true });
+// The kit's early listener, a plain script a world's page loads before any module (the kit's docs/controls-kit.md,
+// "However early the grant"; from kit 0.159.1): scripts/lib.mjs puts it first in the built page.
+const early = join(repo, "packages", "sdk", "assets", "early.js");
+if (existsSync(early)) cpSync(early, join(out, "sdk", "early.js"));
 // The Docent, the figure every other visitor is drawn as (the kit's docent.ts), with a note of where it came from. A
 // world that doesn't serve it draws everyone else as a plain stand-in.
 cpSync(join(repo, "packages", "sdk", "assets", "docent"), join(out, "docent"), { recursive: true });
