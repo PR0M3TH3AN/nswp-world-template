@@ -4,7 +4,7 @@ import {
 } from "./shared-BLLATBJB.js";
 import {
   resumeFullscreen
-} from "./shared-U4ZMG626.js";
+} from "./shared-47PVQBUL.js";
 import {
   CLIENT_WORD_MS,
   arriveAs,
@@ -15,7 +15,7 @@ import {
   framed,
   onClientHas,
   reportSettings
-} from "./shared-TST5UJSK.js";
+} from "./shared-GC2AYNBX.js";
 
 // packages/sdk/src/index.ts
 import {

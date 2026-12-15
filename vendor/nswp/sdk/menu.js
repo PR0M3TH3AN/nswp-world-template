@@ -11,17 +11,17 @@ import {
   setDrawnAtOwnSize,
   sizeSwitch,
   soundNoteAbove
-} from "./shared-5BQAZUIJ.js";
+} from "./shared-GCHPTBGV.js";
 import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-DZWKLKQ5.js";
-import "./shared-4CKJ3DSE.js";
+} from "./shared-GZZZIPSD.js";
+import "./shared-STECH3Q5.js";
 import {
   fullscreenAction,
   watchEscape
-} from "./shared-U4ZMG626.js";
+} from "./shared-47PVQBUL.js";
 import {
   helpWords
 } from "./shared-EGXGKKYY.js";
@@ -36,22 +36,25 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-KLD7JFM2.js";
+} from "./shared-RGZVLN2K.js";
 import "./shared-36B4AUSG.js";
 import {
   BAR_FIRST,
   ICONS,
   STANDARD_TABS,
   addViewCover,
-  coloursFromLook,
-  mixHex,
   standardTab
-} from "./shared-SGCZJWOZ.js";
+} from "./shared-PTD3ED57.js";
+import {
+  coloursFromLook,
+  mixHex
+} from "./shared-MHG6CCPB.js";
+import "./shared-W7K55XR5.js";
 import {
   arriveWith,
   changeSettings,
   currentSettings
-} from "./shared-TST5UJSK.js";
+} from "./shared-GC2AYNBX.js";
 import "./shared-FS7S2K2X.js";
 import "./shared-QLSLERQ3.js";
 

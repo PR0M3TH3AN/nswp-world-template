@@ -3,7 +3,7 @@ import {
 } from "./shared-EGXGKKYY.js";
 import {
   visitorsOwnRow
-} from "./shared-KLD7JFM2.js";
+} from "./shared-RGZVLN2K.js";
 import {
   barWheel,
   overWorld
@@ -16,7 +16,9 @@ import {
   loadPicture,
   plainPress,
   viewCovers
-} from "./shared-SGCZJWOZ.js";
+} from "./shared-PTD3ED57.js";
+import "./shared-MHG6CCPB.js";
+import "./shared-W7K55XR5.js";
 import {
   changeSettings,
   currentSettings,
@@ -29,7 +31,7 @@ import {
   sinceHere,
   speakMenu,
   startingForm
-} from "./shared-TST5UJSK.js";
+} from "./shared-GC2AYNBX.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/menu-above.ts

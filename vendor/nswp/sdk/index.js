@@ -32,18 +32,20 @@ import {
   takeBrought,
   underBitPortal,
   watchBrought
-} from "./shared-TYZC7KHA.js";
+} from "./shared-KWCOS7AH.js";
 import "./shared-BLLATBJB.js";
-import "./shared-U4ZMG626.js";
+import "./shared-47PVQBUL.js";
+import {
+  mayFetchUnasked
+} from "./shared-W7K55XR5.js";
 import {
   arriveWith,
   arrivedSettings,
   currentForm,
   currentSettings,
-  mayFetchUnasked,
   reportSettings,
   startingForm
-} from "./shared-TST5UJSK.js";
+} from "./shared-GC2AYNBX.js";
 import "./shared-QLSLERQ3.js";
 export {
   BITLOGIN,
