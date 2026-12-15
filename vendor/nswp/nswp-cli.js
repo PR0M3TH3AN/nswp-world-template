@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.157.0";
+var KIT_VERSION = "0.158.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -5470,6 +5470,8 @@ var MENU_LIMITS = {
   hand: 2,
   /** Characters in words shown for a moment. */
   say: 200,
+  /** Characters in the rest of them, shown only when the visitor presses More beside them (`more`). */
+  sayMore: 300,
   /** Characters of text a `copy` row carries. */
   copy: 2e3,
   /** Characters typed into a `field` row. */
