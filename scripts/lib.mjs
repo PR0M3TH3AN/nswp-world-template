@@ -534,6 +534,7 @@ const ALIASES = {
   "nswp-sdk/menu-above": vendor("sdk/menu-above.js"),
   "nswp-sdk/menu": vendor("sdk/menu.js"),
   "nswp-sdk/music": vendor("sdk/music.js"),
+  "nswp-sdk/arrive": vendor("sdk/arrive.js"),
 };
 const nswpPlugin = {
   name: "nswp",
@@ -563,7 +564,16 @@ const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "
 /** Everything in dist/ that isn't the script bundle. */
 function writeStatic({ config, signed, pictures }) {
   const w = config.world;
-  const html = readFileSync(join(root, "src", "index.html"), "utf8").replaceAll("%TITLE%", escapeHtml(w.title)).replaceAll("%SUMMARY%", escapeHtml(w.summary ?? ""));
+  let html = readFileSync(join(root, "src", "index.html"), "utf8").replaceAll("%TITLE%", escapeHtml(w.title)).replaceAll("%SUMMARY%", escapeHtml(w.summary ?? ""));
+  // The kit's early listener, before any module: a headset session the browser carries from the site before is heard
+  // however early it says so, even before this world's scripts have loaded (the kit's docs/controls-kit.md, "However
+  // early the grant"). A file of the world's own, as its content rules run no script written in the page. From kit 0.159.1.
+  const kitEarly = join(root, "vendor", "nswp", "sdk", "early.js");
+  if (existsSync(kitEarly) && !html.includes('src="./early.js"')) {
+    cpSync(kitEarly, join(dist, "early.js"));
+    const tag = '<script src="./early.js"></script>\n';
+    html = /<meta charset="utf-8">\n/i.test(html) ? html.replace(/<meta charset="utf-8">\n/i, (m) => m + tag) : html.replace(/<head(\s[^>]*)?>\n?/i, (m) => `${m.trimEnd()}\n${tag}`);
+  }
   writeFileSync(join(dist, "index.html"), html);
   if (existsSync(join(root, "previews"))) {
     mkdirSync(join(dist, "previews"), { recursive: true });
@@ -675,6 +685,7 @@ function writeStatic({ config, signed, pictures }) {
     ["/", "/", fresh],
     ["/index.html", "/index.html", fresh],
     ["/app.js", "/app.js", fresh],
+    ["/early.js", "/early.js", fresh],
     ["/chunks/*", "/chunks/(.*)", fresh],
     ["/sounds/*", "/sounds/(.*)", fresh],
     ["/.well-known/nswp.json", "/.well-known/nswp.json", [...open, ["Content-Type", "application/json; charset=utf-8"], ["Cache-Control", "public, max-age=300"]]],

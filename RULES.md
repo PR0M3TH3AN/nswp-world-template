@@ -259,8 +259,13 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
 - **Leaving and arriving.** The plumbing does both. A visitor who came
   through an Airlock starts inside a small round room, the chamber, whose
   doors open when the scene is ready; as they leave, its walls rise round
-  them. If they left a headset session to get here, one large **Enter VR** is
-  the first and only thing they are asked. **Don't add anything to that
+  them. If they left a headset session to get here, they stay in the headset
+  where their browser carries it: the plumbing asks for it first thing, before
+  the scene is built, and shows the kit's quiet room ("Arriving at …") until
+  the world is drawn. The built page loads the kit's `early.js` before any module
+  so the browser's word is heard however early it comes: leave it first. Where the
+  browser doesn't carry it, one large **Enter VR** is the first and only thing
+  they are asked. **Don't add anything to that
   moment:** no splash screen, no "click to start", no intro to dismiss, no
   confirmation before a portal. Each one is another action in a crossing that
   already costs three. A scene that takes long to build should build after
