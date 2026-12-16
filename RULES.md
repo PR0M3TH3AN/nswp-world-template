@@ -646,6 +646,15 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   headset. Don't read controller buttons or thumbsticks for anything essential.
 - **Saves.** `worldSaves()` from `nswp-sdk/three` keeps a visitor's progress: `load(slot?)`, `save(text, slot?)`, `clear(slot?)`. On their device at once, and with their account when they are signed in here. Use it in place of `localStorage` for anything a visitor would want on their next device. Never put a key, a password or anything about another person in a save, and never try to read where one is kept: the visitor's signer decides that.
 - **Text.** `textSprite(text, color, widthInMetres)` from `nswp-sdk/three`.
+  Labels cost one draw a page, not one each: `textSprite`, `speechSprite`,
+  the kit's door signs, name cards and the glows of `home.json`'s lamps are
+  drawn from one shared atlas (the kit's release after 0.161.0). Use them for any words
+  in the scene rather than a canvas texture of your own on a plane or sprite,
+  which is a draw of its own. Place, hide, fade and dispose one as any sprite.
+  To change its words, call `setLabelText(label, words)` from `nswp-sdk/three`:
+  only that label is sent again. `{ atlas: false }` as the last argument gives
+  a label its own sprite and draw; use it only for one that must sort on its
+  own against something see-through right beside it.
   In a headset the page around the scene is gone, so anything a visitor must
   read belongs in the scene. Put it on a sign where they will look. For
   something that must follow them, such as a score, add a small sprite to
@@ -694,12 +703,14 @@ A standalone headset draws every frame twice, 72 to 90 times a second, on a
 phone's processor. For a world that stays comfortable there:
 
 - Keep the whole scene under about 100,000 triangles and 50 draw calls.
-  Merge or instance repeated objects.
+  Merge or instance repeated objects. Words are cheap when they come from
+  the kit (`textSprite`, `speechSprite`: one draw a page of them); a canvas
+  texture of your own is a draw each.
 - Use at most four real lights. Prefer emissive materials for things that glow.
 - No real-time shadows, no post-processing.
 - Make every material your scene needs while it is built (in your scene's
   build), not later. The plumbing compiles them all before the first frame
-  (the kit's `warmPrograms`, from the release after 0.160.2), so the first
+  (the kit's `warmPrograms`, from the release after 0.161.0), so the first
   frame doesn't stall. A material first shown later compiles inside the frame
   that first draws it, and in a headset that frame is dropped.
 - Keep the first download small. Don't add large libraries for small effects.
