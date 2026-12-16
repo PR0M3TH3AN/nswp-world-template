@@ -46,8 +46,9 @@ import {
   seatPlaces,
   seatWords,
   taken,
+  throughDoorway,
   wireFrameGeometry
-} from "./shared-IAFSLWQG.js";
+} from "./shared-DFRLVUBL.js";
 import "./shared-6L73TK4T.js";
 import "./shared-DJYMCBLA.js";
 import "./shared-4OGPVHXG.js";
@@ -177,5 +178,6 @@ export {
   seatPlaces,
   seatWords,
   taken,
+  throughDoorway,
   wireFrameGeometry
 };
