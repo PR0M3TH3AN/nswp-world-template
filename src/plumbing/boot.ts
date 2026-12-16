@@ -16,9 +16,9 @@
  */
 import * as THREE from "three";
 import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
-import { arrival, configure, createLeadHand, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
+import { arrival, configure, createLeadHand, doorCard, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace, leadsToMainPlace, mainDoorTries } from "nswp-sdk/home";
-import { addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms } from "nswp-sdk/three";
+import { addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms, checkHallDoor } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -351,6 +351,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const doorWindows: THREE.Object3D[] = [];
   /** Each door's window, once its picture is shown: its water ripples where someone goes through. */
   const windowOf = new Map<PortalGate, THREE.Mesh>();
+  /** Each door's picture as `npm run doors` noted it, by its hash: handed on in the door's card. */
+  const pictureOf = new Map<PortalGate, string>();
   const showThrough = (which: PortalGate[]) => {
     for (const gate of which) {
       if (lookedThrough.has(gate) || !gate.destination.naddr) continue;
@@ -382,6 +384,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
         /* not an address this page can read */
       }
       if (!hash) continue;
+      pictureOf.set(gate, hash);
       lookedThrough.add(gate);
       const sha256 = hash;
       void (async () => {
@@ -679,7 +682,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
         }
         const w = windowOf.get(g);
         if (w) doorWindows.splice(doorWindows.indexOf(w), 1);
-        for (const m of [offeredBy, placeOf, titleOf, windowOf]) m.delete(g);
+        for (const m of [offeredBy, placeOf, titleOf, windowOf, pictureOf]) m.delete(g);
         lookedThrough.delete(g);
       }
       doorList?.refresh();
@@ -761,7 +764,18 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     if (how === "chosen") await crossing.leave({ title: hallDoor?.label ?? String(gate.group.userData.label ?? "another place"), address: hostOf(gate.destination.url) || (hallDoor ? "a world on Nostr" : "") });
     document.body.classList.add("leaving");
     waitOn(gate.group);
-    await portal.go(gate.destination, { xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow(), stayed: () => letGo(true) });
+    // What the door shows of where it leads, for a browser that takes doors itself to show on its Airlock's page
+    // (the kit's `doorCard`; NSWP docs/backlog/the-door-card.md): its sign and its picture by hash, and for a hall's
+    // door the summary of its announcement where the kit checked it names this place, and the announcement itself.
+    const hash = pictureOf.get(gate);
+    const card = doorCard({
+      // Its sign as relays named it, or as `npm run doors` noted it before they have.
+      title: hallDoor?.label || String(gate.group.userData.label ?? "") || titleOf.get(gate) || "",
+      ...(hallDoor
+        ? { summary: checkHallDoor(hallDoor).world?.summary, image: hallDoor.picture, announcement: hallDoor.announcement }
+        : hash ? { image: { url: new URL(`doors/${hash}.webp`, document.baseURI).href, sha256: hash } } : {}),
+    });
+    await portal.go(gate.destination, { xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow(), stayed: () => letGo(true), card });
   };
   const goHome = async () => {
     const back = arrival.returnAirlock();

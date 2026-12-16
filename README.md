@@ -115,6 +115,11 @@ example.com". Run it again when a world you link to has a new look.
 A portal your own code adds (`ctx.addPortal`) is named on the command line:
 `npm run doors -- 37300:<key>:<name>`.
 
+In a browser that takes doors itself (BitBrowser), its Airlock can show a page about where a door leads: the door's
+name, its picture, and for a door from a hall the world's own one-line summary. Your world hands it that with nothing
+added: the same picture `npm run doors` kept, by its hash. The browser shows it as what your world says of the place,
+and as the place's own words only where its own site vouches for the key that signed its announcement.
+
 ### Doors say what people thought
 
 A door's sign can say what the people your visitor follows thought of where it leads: "★ 4.5 from 3". You add
