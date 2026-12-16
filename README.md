@@ -307,7 +307,9 @@ See-through things and glow walls are never in the way. A scene says where they 
 stand by returning `canStand(x, z)`, and makes a bench or a model of its own
 solid with `ctx.solid(footprint)`. A seat said with `ctx.seat(seat)` can
 be sat on: a press on it, or "Sit down" on the bar near it, walks them there
-and seats them, and "Stand up" or any walk stands them again. A kit bench is
+and seats them, and "Stand up" or any walk stands them again. That walk goes
+round a seat by the end that crosses no doorway, and never takes them through a
+door on the way. A kit bench is
 one line, `ctx.bench([x, 0, z], { facing, length, builder })`: drawn, solid,
 and a seat for one person every 0.6 m. The example game's benches are made
 that way, and a home's benches, tables, lamps, plants and plinths are solid
