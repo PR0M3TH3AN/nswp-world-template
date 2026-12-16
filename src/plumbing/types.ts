@@ -120,6 +120,25 @@ export interface SceneContext {
   /** Close the kit's menu again, for an editor's own button that is done with it. */
   closeEditor?(): void;
   /**
+   * The headset's controllers, to listen to them (`selectstart`, `squeeze`) from the first frame: before a visitor who
+   * arrives already in VR has a session attached. The same as `renderer.xr`.
+   */
+  editorXR?(): THREE.WebXRManager;
+  /**
+   * A game's HUD on the wrist: the place on the left forearm, beside the menu's arch, where a game hangs its readouts in
+   * a headset. It is shown while that arm is raised and the menu shut (its `visible`); nothing is drawn there by the
+   * kit. Undefined before the menu is made.
+   */
+  gameArm?(): THREE.Group | undefined;
+  /** How the visitor is, by the room's rules of play (`ctx.play`): `{ value, full }`, or undefined out of play. */
+  gameHealth?(): { value: number; full: number } | undefined;
+  /** May items be used here at all (world.json's `items` is not "none")? A game's item tools hide when not. */
+  gameItems?(): boolean;
+  /** Are a crossing's walls up (leaving for or arriving from a world)? A game's HUD stops while they are. */
+  crossingActive?(): boolean;
+  /** Where the visitor stands: the rig's position, their feet on the floor (the camera is the head). */
+  gamePosition?(): Readonly<THREE.Vector3>;
+  /**
    * Take the visitor to another world, chosen in an editor of your own (a list of worlds, a map): through the room's
    * walls and their Airlock, which shows the whole card, as a link in the chat does. Give its `url`, or its Nostr
    * address (`naddr`, the world's announcement) and, if you know one, the `entryPoint` to arrive at; `title` is what

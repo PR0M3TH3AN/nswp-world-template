@@ -1,6 +1,6 @@
 {
-  "boot.ts": "e50ca4b48edbcb40375180b89cffcba42a0dc5dc270aeb9364f3f3b0dcdd0a8a",
+  "boot.ts": "ee0171fc130417d5badb468de327dfd8b53bdb75459686eabd40bbbf5e153391",
   "client-names.json": "87c03feaa75ecffb9bdee6ea96a04e5700a21990ff91ce91d179111d7ac8734a",
   "site.d.ts": "8e285a4c57f3f683ce48b37b9038019529a222a08b2ee7967757ba6c6bacbf0c",
-  "types.ts": "ba36588a1642dc1be69cf6a1e06d95f01496af306200f0b371d70174812f7434"
+  "types.ts": "8c07a01db421b45fdb36d5fbdf170a9558526bffbd6fbabfb0320fad2e445f7f"
 }

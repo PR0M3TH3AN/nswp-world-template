@@ -546,6 +546,13 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     editMenu: (tab) => hud.setOpen(true, tab),
     closeEditor: () => hud.setOpen(false),
     visitWorld: (url, title, naddr, entryPoint) => void goLink(url, title, naddr, entryPoint),
+    editorXR: () => renderer.xr,
+    // A game's HUD: the same five as the kit's own worlds hand theirs.
+    gameArm: () => xrConsole.gameAnchor,
+    gameHealth: () => playNow?.health,
+    gameItems: () => itemsRule !== "none",
+    crossingActive: () => crossing.state !== "none",
+    gamePosition: () => rig.position,
     editorRayBlocked: (slot) => {
       aimFrom(controllers[slot]!);
       return !!(xrConsole.pick(raycaster) || panels?.pick(raycaster) || crossing.pick(raycaster));
