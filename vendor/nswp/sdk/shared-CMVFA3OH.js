@@ -33,7 +33,7 @@ import {
   sayStays,
   sayWhole,
   viewCovers
-} from "./shared-PTD3ED57.js";
+} from "./shared-HJ2YS6H2.js";
 import {
   rgb
 } from "./shared-MHG6CCPB.js";
@@ -1223,7 +1223,7 @@ function mountMenu(port, opts = {}) {
       chatWhose.hidden = false;
       chatWhose.textContent = controls.view().title;
     }
-    const now = JSON.stringify([chatState, showing, c.version, c.ready, f.version, f.ready, l.version, l.ready, showing === "feed" ? [Math.floor(Date.now() / 6e4), f.lead] : showing === "letters" ? [Math.floor(Date.now() / 6e4), l.title] : 0]);
+    const now = JSON.stringify([chatState, showing, c.version, c.ready, f.version, f.ready, l.version, l.ready, l.suggestion, showing === "feed" ? [Math.floor(Date.now() / 6e4), f.lead] : showing === "letters" ? [Math.floor(Date.now() / 6e4), l.title] : 0]);
     if (now === chatDrawn) return;
     chatDrawn = now;
     chat.dataset.state = chatState;
@@ -1245,8 +1245,9 @@ function mountMenu(port, opts = {}) {
     feedSaid.hidden = showing === "room";
     chatField.maxLength = showing === "feed" ? f.limit : showing === "letters" ? l.limit : c.limit;
     const words = showing === "feed" ? "Write a post" : showing === "letters" ? `Write to ${l.with}, privately` : "Write to the room";
-    chatField.placeholder = words;
-    chatField.setAttribute("aria-label", words);
+    const suggestion = showing === "letters" ? l.suggestion : "";
+    chatField.placeholder = suggestion || words;
+    chatField.setAttribute("aria-label", suggestion ? `${words}. Suggested: ${suggestion}. Tab or Send sends it.` : words);
     chatSend.textContent = showing === "feed" ? "Send out a post" : "Send";
     if (showing === "feed") {
       feedLead.textContent = f.lead;
@@ -1353,6 +1354,10 @@ function mountMenu(port, opts = {}) {
   chatForm.addEventListener("submit", (e) => {
     e.preventDefault();
     const text = chatField.value;
+    if (!text.trim() && dockTab === "letters" && controls.letters.view().suggestion) {
+      chatHint.textContent = controls.letters.take() ?? "";
+      return chatField.focus({ preventScroll: true });
+    }
     if (!text.trim()) return setChatOpen(false);
     const trouble = dockTab === "feed" ? controls.feed.send(text) : dockTab === "letters" ? controls.letters.send(text) : controls.chat.send(text);
     chatHint.textContent = trouble ?? "";
@@ -1365,6 +1370,10 @@ function mountMenu(port, opts = {}) {
     if (e.key === "Escape") {
       e.preventDefault();
       setChatOpen(false);
+    }
+    if (e.key === "Tab" && !e.shiftKey && !chatField.value.trim() && dockTab === "letters" && controls.letters.view().suggestion) {
+      e.preventDefault();
+      chatHint.textContent = controls.letters.take() ?? "";
     }
   });
   chatField.addEventListener("keypress", (e) => e.stopPropagation());
@@ -2241,7 +2250,20 @@ function mountMenu(port, opts = {}) {
     keepSaysClear();
     stay(whole);
   });
-  const stop = controls.subscribe(draw);
+  let framed = false;
+  let queued = false;
+  const drawSoon = () => {
+    if (framed) return void (queued = true);
+    framed = true;
+    setTimeout(() => {
+      framed = false;
+      if (!queued) return;
+      queued = false;
+      drawSoon();
+    }, 16);
+    draw();
+  };
+  const stop = controls.subscribe(drawSoon);
   const onPageFocus = () => {
     if (chatState === "open" && !host.hidden && (document.activeElement === document.body || document.activeElement === null)) chatField.focus({ preventScroll: true });
   };

@@ -11,12 +11,12 @@ import {
   setDrawnAtOwnSize,
   sizeSwitch,
   soundNoteAbove
-} from "./shared-GCHPTBGV.js";
+} from "./shared-KDKERL2P.js";
 import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-GZZZIPSD.js";
+} from "./shared-CMVFA3OH.js";
 import "./shared-STECH3Q5.js";
 import {
   fullscreenAction,
@@ -36,7 +36,7 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-RGZVLN2K.js";
+} from "./shared-IXP36IAI.js";
 import "./shared-36B4AUSG.js";
 import {
   BAR_FIRST,
@@ -44,7 +44,7 @@ import {
   STANDARD_TABS,
   addViewCover,
   standardTab
-} from "./shared-PTD3ED57.js";
+} from "./shared-HJ2YS6H2.js";
 import {
   coloursFromLook,
   mixHex
@@ -59,7 +59,119 @@ import "./shared-FS7S2K2X.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/ui/port-below.ts
-import { cleanMenuSettings, cleanUi, UI_SKIN, LEAVE_MS, MENU_CARD_PICTURE, menuFileKind, menuFileName, MENU_LIMITS, MENU_MAKING_MS, MENU_SAVE_MS, menuVersionOf, readMenuWordUp } from "@nswp/core";
+import { cleanMenuSettings, cleanUi, UI_SKIN, LEAVE_MS, MENU_CARD_PICTURE, menuFileKind, menuFileName, MENU_LIMITS as MENU_LIMITS2, MENU_MAKING_MS, MENU_SAVE_MS, menuVersionOf, readMenuWordUp } from "@nswp/core";
+
+// packages/sdk/src/ui/lend-tab.ts
+import { MENU_LIMITS } from "@nswp/core";
+var LEND_EVERY_MS = 125;
+var LENT_KINDS = /* @__PURE__ */ new Set(["button", "line", "field", "copy"]);
+function createLending(say, controls) {
+  let lent = null;
+  let pressable = /* @__PURE__ */ new Map();
+  let lastText = "";
+  let lastAt = -Infinity;
+  let timer = null;
+  let couldnt = "";
+  const describe = () => {
+    if (!lent) return null;
+    const view = lent.from.view();
+    const s = view.sections.find((x) => x.id === lent.section);
+    if (!s) return null;
+    const next = /* @__PURE__ */ new Map();
+    const rows = s.items.filter((i) => LENT_KINDS.has(i.kind)).slice(0, MENU_LIMITS.rows).map((i) => {
+      if (i.kind === "button" || i.kind === "field") next.set(i.id, i.kind);
+      return {
+        id: i.id,
+        label: i.label,
+        kind: i.kind,
+        ...i.short && i.short !== i.label ? { short: i.short } : {},
+        ...i.icon ? { icon: i.icon } : {},
+        ...i.on === null ? {} : { on: i.on },
+        ...i.tone === "normal" ? {} : { tone: i.tone },
+        ...i.kind === "copy" ? { copy: i.copy ?? "" } : {}
+      };
+    });
+    const tab = { id: s.id, label: s.label, ...s.icon ? { icon: s.icon } : {}, ...s.note ? { note: s.note } : {}, rows };
+    const l = view.letters;
+    if (l.ready && lent.letters()) {
+      const id = `${s.id}-letters`;
+      next.set(id, "letters");
+      tab.letters = {
+        id,
+        with: l.with,
+        title: l.title,
+        lead: l.lead,
+        said: couldnt || l.said,
+        suggestion: l.suggestion,
+        limit: Math.min(l.limit, MENU_LIMITS.letter),
+        lines: l.lines.slice(-MENU_LIMITS.letterLines).map((x) => ({ key: x.key, mine: x.mine, who: x.who, text: x.text, at: x.at, ...x.state === "out" ? {} : { state: x.state } }))
+      };
+    }
+    pressable = next;
+    return tab;
+  };
+  const sayNow = () => {
+    timer = null;
+    if (!lent) return;
+    const tab = describe();
+    const text = JSON.stringify(tab);
+    if (text === lastText) return;
+    lastText = text;
+    lastAt = performance.now();
+    say({ clientTab: tab });
+  };
+  const changed = () => {
+    if (!lent || timer) return;
+    const wait = LEND_EVERY_MS - (performance.now() - lastAt);
+    if (wait <= 0) sayNow();
+    else timer = setTimeout(sayNow, wait);
+  };
+  const stopLending = (tell) => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    const had = !!lent;
+    lent?.stop();
+    lent = null;
+    pressable = /* @__PURE__ */ new Map();
+    couldnt = "";
+    if (had && tell && lastText !== "null") say({ clientTab: null });
+    lastText = "";
+    lastAt = -Infinity;
+  };
+  return {
+    lend(section, o = {}) {
+      stopLending(section === null);
+      if (section === null) return;
+      const from = o.from ?? controls;
+      const stop = from.subscribe(changed);
+      lent = { section, from, letters: o.letters ?? (() => false), stop };
+      sayNow();
+    },
+    press(id, typed) {
+      const kind = lent ? pressable.get(id) : void 0;
+      if (!lent || !kind) return false;
+      if (kind === "button") {
+        if (typed !== void 0) return false;
+        lent.from.run(id);
+      } else if (kind === "field") {
+        if (typed === void 0 || [...typed].length > MENU_LIMITS.field) return false;
+        lent.from.run(id, typed);
+      } else {
+        if (typed === void 0 || !lent.letters()) return false;
+        const letters = lent.from.letters;
+        const words = typed === letters.view().suggestion ? letters.take() : letters.send(typed);
+        couldnt = words ?? "";
+      }
+      changed();
+      return true;
+    },
+    drop() {
+      stopLending(false);
+    }
+  };
+}
+
+// packages/sdk/src/ui/port-below.ts
 var WORLDS = "world:";
 var KEPT_ABOVE = ["sound-delay"];
 var HOLD_MS = 4e3;
@@ -133,7 +245,7 @@ function mergeView(base, world, from) {
     const section = {
       id: said.id,
       // A tab of the world's own carries the world's name, so that it is never taken for one of the visitor's.
-      label: standard ? standard.label : `${said.label ?? said.id} \xB7 ${world.title || from.address}`.slice(0, MENU_LIMITS.label),
+      label: standard ? standard.label : `${said.label ?? said.id} \xB7 ${world.title || from.address}`.slice(0, MENU_LIMITS2.label),
       icon: standard ? standard.icon : iconOf(said.icon),
       // In a tab of the world's own the name is on the tab, and its note is plainly its own.
       note: standard ? "" : said.note ?? "",
@@ -198,7 +310,7 @@ function mergeView(base, world, from) {
 var ENDING = { "image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "video/webm": "webm", "video/mp4": "mp4" };
 var savedName = (world, kind, type, at) => `${world.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "world"}-${kind === "clip" ? "clip-" : ""}${at.toISOString().slice(0, 19).replace(/[T:]/g, "-")}.${ENDING[type]}`;
 var MAKING_SAID_MS = 1500;
-var isBitmap = (value) => typeof ImageBitmap !== "undefined" && value instanceof ImageBitmap && value.width <= MENU_LIMITS.picture && value.height <= MENU_LIMITS.picture;
+var isBitmap = (value) => typeof ImageBitmap !== "undefined" && value instanceof ImageBitmap && value.width <= MENU_LIMITS2.picture && value.height <= MENU_LIMITS2.picture;
 var LOOK_WAIT_MS = 1e3;
 var LOOK_FADE_MS = 400;
 var LOOK_STEPS = 8;
@@ -308,7 +420,7 @@ function portBelow(frame, opts) {
     if (!(f.width > 0 && f.height > 0)) return null;
     const win = opts.view?.() ?? { w: innerWidth, h: innerHeight };
     const scale = frame.offsetWidth > 0 ? f.width / frame.offsetWidth : 1;
-    const px = (n, most) => Math.min(MENU_LIMITS.covers, Math.round(Math.max(0, Math.min(n, most)) / scale));
+    const px = (n, most) => Math.min(MENU_LIMITS2.covers, Math.round(Math.max(0, Math.min(n, most)) / scale));
     const c = menu.cover();
     const covers = {
       top: px(c.top - f.top, f.height),
@@ -424,7 +536,9 @@ function portBelow(frame, opts) {
     } catch {
     }
   };
+  const lending = createLending(say, controls);
   const drop = () => {
+    lending.drop();
     coloursMayGo();
     const had = !!world || speaks || !!origin;
     origin = "";
@@ -476,6 +590,7 @@ function portBelow(frame, opts) {
       forget();
       saidPlaying = false;
       pictures.clear();
+      lending.drop();
       origin = typeof e.origin === "string" ? e.origin : "";
       speaks = menuVersionOf(data) > 0 && !!origin && origin !== "null";
       if (speaks) {
@@ -521,6 +636,7 @@ function portBelow(frame, opts) {
       return changed();
     }
     if (word.what === "key") return void menu?.pressKey(word.key);
+    if (word.what === "tabPress") return void lending.press(word.id, word.typed);
     if (word.what === "show") return void shown(word.show);
     if (word.what === "mic") {
       const asked = origin;
@@ -536,12 +652,12 @@ function portBelow(frame, opts) {
     }
     if (word.what === "settings") return void (world?.state.headset.presenting && (opts.onReported ?? changeSettings)(word.settings));
     if (word.what === "making") {
-      if (!saving || saving.id !== word.id || saving.making || saving.left < MENU_LIMITS.saves || now() > saving.until) return;
+      if (!saving || saving.id !== word.id || saving.making || saving.left < MENU_LIMITS2.saves || now() > saving.until) return;
       const held = saving;
       held.making = true;
       held.until = held.at + MENU_MAKING_MS;
       const from = world?.title || host();
-      const waiting = () => saving === held && held.left === MENU_LIMITS.saves;
+      const waiting = () => saving === held && held.left === MENU_LIMITS2.saves;
       slow = setTimeout(() => {
         slow = null;
         if (waiting()) controls.say(`${from} is making it. It will be saved when it is ready.`);
@@ -561,7 +677,7 @@ function portBelow(frame, opts) {
       const from = world?.title || host();
       const name = savedName(from, kind, word.type, /* @__PURE__ */ new Date());
       const own = opts.onSave ? opts.onSave(word.save, { name, world: from, kind, type: word.type }) : download(word.save, name);
-      controls.say(typeof own === "string" && own ? own.slice(0, MENU_LIMITS.say) : `${kind === "clip" ? "A clip" : "A picture"} from ${from} was saved${opts.onSave ? "" : " to this device"}.`);
+      controls.say(typeof own === "string" && own ? own.slice(0, MENU_LIMITS2.say) : `${kind === "clip" ? "A clip" : "A picture"} from ${from} was saved${opts.onSave ? "" : " to this device"}.`);
       return;
     }
     if (word.what === "picture" && world) {
@@ -637,7 +753,7 @@ function portBelow(frame, opts) {
       if (!row || row.kind === "line") return false;
       if (row.kind === "file") {
         const kind = file ? menuFileKind(file.type) : null;
-        if (!file || !kind || !row.accept?.includes(kind) || file.size < 1 || file.size > MENU_LIMITS.file) return false;
+        if (!file || !kind || !row.accept?.includes(kind) || file.size < 1 || file.size > MENU_LIMITS2.file) return false;
         controls.signal("press");
         const name = file.name;
         pressed();
@@ -647,12 +763,12 @@ function portBelow(frame, opts) {
       if (row.kind === "save") {
         forget();
         const at = now();
-        saving = { id: row.id, at, until: at + MENU_SAVE_MS, left: MENU_LIMITS.saves, making: false };
+        saving = { id: row.id, at, until: at + MENU_SAVE_MS, left: MENU_LIMITS2.saves, making: false };
       }
       controls.signal("press");
       pressed();
       if (row.id === MIC_ROW) micPressedAt = now();
-      say({ press: row.id, ...row.kind === "field" && typed !== void 0 ? { field: typed.slice(0, MENU_LIMITS.field) } : {} });
+      say({ press: row.id, ...row.kind === "field" && typed !== void 0 ? { field: typed.slice(0, MENU_LIMITS2.field) } : {} });
       return true;
     },
     say: (text, more) => controls.say(text, more),
@@ -724,6 +840,10 @@ function portBelow(frame, opts) {
     signOut() {
       say({ sign: "out" });
     },
+    lendTab(section, o) {
+      if (!speaks && section !== null) return;
+      lending.lend(section, o);
+    },
     hold(item, how = {}) {
       if (!speaks) return Promise.resolve(false);
       say({ settings: { holding: item ? { item, ...how.tints && Object.keys(how.tints).length ? { tints: how.tints } : {}, ...how.script ? { script: how.script } : {} } : "" } });
@@ -747,6 +867,7 @@ function portBelow(frame, opts) {
       if (coloursAre) controls.setTheme({});
       if (skinAre) controls.setSkin(void 0);
       forget();
+      lending.drop();
       frame.removeEventListener("load", onLoad);
       hear.removeEventListener("message", onMessage);
       stopControls();
