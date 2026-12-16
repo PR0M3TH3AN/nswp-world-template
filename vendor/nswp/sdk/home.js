@@ -40,6 +40,7 @@ import {
   mainDoorSpot,
   mainDoorTries,
   offerTilesInfo,
+  offerTilesOf,
   onFootprint,
   placesOf,
   routeTo,
@@ -48,10 +49,10 @@ import {
   taken,
   throughDoorway,
   wireFrameGeometry
-} from "./shared-ANATJK26.js";
+} from "./shared-FULVOIVX.js";
 import "./shared-6L73TK4T.js";
 import "./shared-DJYMCBLA.js";
-import "./shared-4OGPVHXG.js";
+import "./shared-OSVU64J7.js";
 import {
   OFFER_ICONS
 } from "./shared-FEWYDPKS.js";
@@ -172,6 +173,7 @@ export {
   mouldingPaint,
   mouldingProfile,
   offerTilesInfo,
+  offerTilesOf,
   onFootprint,
   placesOf,
   routeTo,
