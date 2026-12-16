@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.166.0";
+var KIT_VERSION = "0.166.1";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -5904,9 +5904,9 @@ function itemProblems(input) {
     warn("summary", "not-words", "isn't words, and is left out");
   else
     cut("summary", o.summary, ITEM_LIMITS.summary);
-  const modelWhy = fileProblem(o.model);
-  if (modelWhy)
-    bad("model", "file", modelWhy);
+  const modelWhy2 = fileProblem(o.model);
+  if (modelWhy2)
+    bad("model", "file", modelWhy2);
   if (o.thumb !== void 0) {
     const why = fileProblem(o.thumb);
     if (why)
@@ -6309,188 +6309,6 @@ function howHeld(item) {
   };
 }
 
-// packages/core/dist/file-hosts.js
-var NOT_PUBLIC = /(^|\.)(local|localhost|internal|test|home\.arpa)$/;
-function publicAddressProblem(url) {
-  if (typeof url !== "string")
-    return "address";
-  let u;
-  try {
-    u = new URL(url);
-  } catch {
-    return "address";
-  }
-  if (u.protocol !== "https:" || u.username || u.password)
-    return "address";
-  const host = u.hostname.toLowerCase();
-  if (host.endsWith(".") || host.startsWith("[") || /^\d+(\.\d+){3}$/.test(host) || !host.includes(".") || NOT_PUBLIC.test(host))
-    return "name";
-  if (u.port !== "")
-    return "port";
-  return null;
-}
-function hintProblem(hint, sha2562) {
-  if (typeof hint !== "string" || /[?#]/.test(hint))
-    return "address";
-  const problem = publicAddressProblem(hint);
-  if (problem === "address")
-    return "address";
-  const last = new URL(hint).pathname.split("/").pop() ?? "";
-  if (!/^[0-9a-f]{64}$/.test(sha2562) || !new RegExp(`^${sha2562}(\\.[a-z0-9]{1,8})?$`, "i").test(last))
-    return "not-hash";
-  return problem;
-}
-
-// packages/core/dist/play.js
-var PLAY_LIMITS = {
-  /** The fastest anything may be sent out, in metres a second. */
-  speed: 40,
-  /** The longest a thing may stay stuck where it landed, in seconds. */
-  stick: 10,
-  /** The most a thing's aim may be thrown off at random, in radians either way: about six degrees. */
-  spread: 0.1,
-  /** The longest a thing may fly before it is gone, in seconds. */
-  life: 5,
-  /** How far from the middle of a world anything may be said to start, in metres. */
-  far: 1e4,
-  /** How many things one person may send out: a burst, and then so many a second. */
-  burst: 8,
-  perSecond: 6,
-  /**
-   * How many of anyone's things are flown or left lying at once, by default: safe on a headset in a full room. The
-   * oldest go first. A world may raise it by its own code, to `flownTop` at most; and no one sender, a visitor or a
-   * world's own body, has more than `flownEach` of them at once.
-   */
-  flown: 48,
-  flownEach: 12,
-  flownTop: 192,
-  /** How long a hit may wait for the person hit to say so, in seconds, before the thing drops off them. */
-  agree: 0.6,
-  /** The most an item's own words may be: its counter. */
-  words: 24
-};
-var ITEM_ASKS = {
-  /** Play one of its own sounds, by name. */
-  play: { burst: 6, perSecond: 6 },
-  /** Play one of its own animations, by name. */
-  clip: { burst: 8, perSecond: 8 },
-  /** Send out one of the things it has described. */
-  send: { burst: PLAY_LIMITS.burst, perSecond: PLAY_LIMITS.perSecond },
-  /** Show its own words: a counter. */
-  show: { burst: 8, perSecond: 8 },
-  /** Begin a reload, where its note says how many it holds (`rounds`): the kit keeps the count. */
-  reload: { burst: 2, perSecond: 2 }
-};
-var ITEM_EVENTS = ["held", "away", "use", "second", "tick", "sent", "empty", "reloading", "reloaded"];
-var SCRIPT_LIMITS = { bytes: 64e3, silentMs: 3e3 };
-
-// packages/core/dist/item-box.js
-var WORKER_HEAD = `"use strict";
-const __on = Object.create(null);
-let __timers = [];
-let __now = 0;
-const __ask = (name, args) => postMessage({ t: "ask", name, args });
-const item = Object.freeze({
-  on(event, fn) { if (typeof fn === "function") __on[String(event)] = fn; },
-  play(name) { __ask("play", [String(name)]); },
-  clip(name) { __ask("clip", [String(name)]); },
-  send(name, how) { __ask("send", [String(name), { speed: Number(how && how.speed), stick: Number(how && how.stick), lift: Number(how && how.lift), spread: Number(how && how.spread) }]); },
-  show(text) { __ask("show", [String(text)]); },
-  reload() { __ask("reload", []); },
-  after(ms, fn) { if (typeof fn === "function" && __timers.length < 32) __timers.push({ at: __now + Math.max(0, Number(ms) || 0), fn }); },
-});
-const __run = (fn, arg) => { try { fn(arg); } catch (err) { postMessage({ t: "error", text: String(err).slice(0, 200) }); } };
-onmessage = (e) => {
-  const m = e.data;
-  if (!m || m.t !== "event") return;
-  if (m.name === "tick") {
-    __now = Number(m.arg) || 0;
-    const due = __timers.filter((x) => x.at <= __now);
-    __timers = __timers.filter((x) => x.at > __now);
-    for (const x of due) __run(x.fn);
-  }
-  if (__on[m.name]) __run(__on[m.name], m.arg);
-  postMessage({ t: "beat", n: m.n });
-};
-try {
-(function (item, self, globalThis, postMessage, onmessage, navigator, location, fetch, XMLHttpRequest, WebSocket, EventSource, BroadcastChannel, indexedDB, caches, importScripts, Worker, close) {
-`;
-var WORKER_TAIL = `
-})(item);
-postMessage({ t: "started" });
-} catch (err) { postMessage({ t: "error", text: String(err).slice(0, 200) }); }
-`;
-var ITEM_BOX_HTML = `<!doctype html>
-<meta charset="utf-8">
-<title>An item's locked box</title>
-<script>
-"use strict";
-(() => {
-  const EVENTS = ${JSON.stringify(ITEM_EVENTS)};
-  const SILENT = ${SCRIPT_LIMITS.silentMs};
-  const MOST = ${SCRIPT_LIMITS.bytes};
-  const HEAD = ${JSON.stringify(WORKER_HEAD)};
-  const TAIL = ${JSON.stringify(WORKER_TAIL)};
-  let worker = null;
-  let sent = 0;
-  let answered = 0;
-  // When the script last answered anything, or last had nothing to answer. It is ended only if something has been
-  // waiting on it since then for too long: a busy device, with one thing always on its way in, is not a hung script.
-  let lastWord = 0;
-  // Seen silent once already. A page that was itself held up for a moment finds the script's answers waiting for
-  // it when it comes back: so silence has to be seen twice, with a turn between for those answers to be read.
-  let suspect = false;
-  const up = (m) => parent.postMessage(Object.assign({ nswpItemBox: 1 }, m), "*");
-  const stop = (why) => {
-    if (!worker) return;
-    worker.terminate();
-    worker = null;
-    up({ t: "stopped", why });
-  };
-  const start = (script) => {
-    stop("replaced");
-    if (typeof script !== "string" || script.length > MOST) return up({ t: "stopped", why: "too long" });
-    try {
-      worker = new Worker(URL.createObjectURL(new Blob([HEAD, script, TAIL], { type: "text/javascript" })));
-    } catch (err) {
-      return up({ t: "stopped", why: "no worker" });
-    }
-    sent = answered = 0;
-    suspect = false;
-    lastWord = performance.now();
-    worker.onmessage = (e) => {
-      const m = e.data;
-      if (!m) return;
-      if (m.t === "beat") { answered = Math.max(answered, Number(m.n) || 0); lastWord = performance.now(); suspect = false; }
-      else if (m.t === "ask") up({ t: "ask", name: String(m.name), args: m.args });
-      else if (m.t === "started") up({ t: "started" });
-      else if (m.t === "error") up({ t: "error", text: String(m.text).slice(0, 200) });
-    };
-    worker.onerror = (e) => { up({ t: "error", text: String(e && e.message).slice(0, 200) }); stop("failed"); };
-  };
-  addEventListener("message", (e) => {
-    if (e.source !== parent) return;
-    const m = e.data;
-    if (!m || m.nswpItemBox !== 1) return;
-    if (m.t === "run") start(m.script);
-    else if (m.t === "stop") stop("asked");
-    else if (m.t === "event" && worker && EVENTS.includes(m.name)) {
-      if (answered >= sent) lastWord = performance.now();
-      sent += 1;
-      worker.postMessage({ t: "event", name: m.name, arg: m.arg, n: sent });
-    }
-  });
-  // A script that has stopped answering is ended: it can hang nothing but itself.
-  setInterval(() => {
-    if (!worker || sent <= answered || performance.now() - lastWord <= SILENT) return void (suspect = false);
-    if (suspect) stop("silent");
-    else suspect = true;
-  }, 300);
-  up({ t: "ready" });
-})();
-</script>
-`;
-
 // packages/core/dist/glb.js
 function tintSlot(name) {
   return typeof name === "string" ? /^tint[:_]([a-z][a-z0-9-]{0,23})$/.exec(name)?.[1] ?? "" : "";
@@ -6693,6 +6511,336 @@ function readGlb(bytes, budget = MODEL_BUDGET) {
   const within2 = parts2 > 0 && parts2 <= budget.meshes && triangles <= budget.triangles && count.materials <= budget.materials && texture <= budget.texture && count.joints <= (budget.joints ?? Infinity) && morphs <= (budget.morphs ?? Infinity);
   return within2 ? { ok: true, count } : { ok: false, why: "over-budget" };
 }
+
+// packages/core/dist/play.js
+var PLAY_LIMITS = {
+  /** The fastest anything may be sent out, in metres a second. */
+  speed: 40,
+  /** The longest a thing may stay stuck where it landed, in seconds. */
+  stick: 10,
+  /** The most a thing's aim may be thrown off at random, in radians either way: about six degrees. */
+  spread: 0.1,
+  /** The longest a thing may fly before it is gone, in seconds. */
+  life: 5,
+  /** How far from the middle of a world anything may be said to start, in metres. */
+  far: 1e4,
+  /** How many things one person may send out: a burst, and then so many a second. */
+  burst: 8,
+  perSecond: 6,
+  /**
+   * How many of anyone's things are flown or left lying at once, by default: safe on a headset in a full room. The
+   * oldest go first. A world may raise it by its own code, to `flownTop` at most; and no one sender, a visitor or a
+   * world's own body, has more than `flownEach` of them at once.
+   */
+  flown: 48,
+  flownEach: 12,
+  flownTop: 192,
+  /** How long a hit may wait for the person hit to say so, in seconds, before the thing drops off them. */
+  agree: 0.6,
+  /** The most an item's own words may be: its counter. */
+  words: 24
+};
+var ITEM_ASKS = {
+  /** Play one of its own sounds, by name. */
+  play: { burst: 6, perSecond: 6 },
+  /** Play one of its own animations, by name. */
+  clip: { burst: 8, perSecond: 8 },
+  /** Send out one of the things it has described. */
+  send: { burst: PLAY_LIMITS.burst, perSecond: PLAY_LIMITS.perSecond },
+  /** Show its own words: a counter. */
+  show: { burst: 8, perSecond: 8 },
+  /** Begin a reload, where its note says how many it holds (`rounds`): the kit keeps the count. */
+  reload: { burst: 2, perSecond: 2 }
+};
+var ITEM_EVENTS = ["held", "away", "use", "second", "tick", "sent", "empty", "reloading", "reloaded"];
+var SCRIPT_LIMITS = { bytes: 64e3, silentMs: 3e3 };
+
+// packages/core/dist/make-item.js
+var MADE_KINDS = ["held", "placed", "worn"];
+var ITEM_THUMB_MOST = 2e5;
+var LONGEST_SIDE = 4;
+function modelWhy(why, budget = MODEL_BUDGET) {
+  switch (why) {
+    case "not-glb":
+      return "it isn't a binary glTF (.glb). Export it as one: in Godot, Scene \u2192 Export As \u2192 glTF 2.0, with the .glb ending; in Blender, File \u2192 Export \u2192 glTF 2.0, Format: glTF Binary";
+    case "too-big":
+      return `it is over ${budget.bytes / 1e6} MB`;
+    case "outside":
+      return "it names a file outside itself (a buffer or a picture at an address). Export it with everything packed inside";
+    case "needs-more":
+      return "it needs something a plain reader doesn't have (a compression such as Draco or Meshopt, or a picture that isn't PNG, JPEG or WebP). Export it without";
+    case "over-budget":
+      return `it is over the budget every world counts a carried model against: ${budget.triangles} triangles, ${budget.meshes} meshes, ${budget.materials} materials, pictures ${budget.texture} on a side`;
+    case "unreadable":
+      return "its contents couldn't be read";
+  }
+}
+function overHatLimits(bytes, count) {
+  const over = [];
+  if (bytes > HAT_BUDGET.bytes)
+    over.push(`${Math.ceil(bytes / 1e3)} KB of ${HAT_BUDGET.bytes / 1e3} KB at most`);
+  if (count.triangles > HAT_BUDGET.triangles)
+    over.push(`${count.triangles.toLocaleString("en")} triangles of ${HAT_BUDGET.triangles} at most`);
+  if (count.meshes > HAT_BUDGET.meshes)
+    over.push(`${count.meshes} parts of ${HAT_BUDGET.meshes} at most`);
+  if (count.materials > HAT_BUDGET.materials)
+    over.push(`${count.materials} materials of ${HAT_BUDGET.materials} at most`);
+  if (count.texture > HAT_BUDGET.texture)
+    over.push("a picture, which a hat may not have");
+  if (count.joints > HAT_BUDGET.joints)
+    over.push("a skeleton, which a hat may not have");
+  if (count.morphs > HAT_BUDGET.morphs)
+    over.push("shapes that morph, which a hat may not have");
+  return over.join(", ") || "more than a hat may have";
+}
+var CARRIED_AS = {
+  side: "hanging from one hand as by a handle on its top",
+  aimed: "round a handle under its back, the other hand cupped under it, aimed",
+  front: "in two flat hands under it, before the chest",
+  level: "upright before the body",
+  shoulder: "at the shoulder"
+};
+function heldGuessed(item) {
+  if (!(item.behaviors.includes("holdable") || item.fits.includes("hand-left") || item.fits.includes("hand-right")))
+    return null;
+  const how = howHeld(item);
+  if (!how.guessed)
+    return null;
+  const parts2 = [];
+  if (!item.grips.length)
+    parts2.push(`says no grip: held by a guess, ${CARRIED_AS[how.carry]}`);
+  else if (!item.carry)
+    parts2.push(`says no carry: carried by a guess, ${CARRIED_AS[how.carry]}`);
+  if (item.sends.length && !item.muzzle)
+    parts2.push("says no muzzle: what it sends leaves from the middle of its front");
+  return `${item.title} ${parts2.join("; ")}. Add \`grip\` and \`carry\` (protocol/17-items.md, "Where it is held from") where it is held otherwise.`;
+}
+function nameFromTitle(title) {
+  return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/, "");
+}
+function pictureType(b) {
+  if (b.length > 8 && b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71)
+    return "image/png";
+  if (b.length > 3 && b[0] === 255 && b[1] === 216 && b[2] === 255)
+    return "image/jpeg";
+  if (b.length > 12 && String.fromCharCode(...b.subarray(0, 4)) === "RIFF" && String.fromCharCode(...b.subarray(8, 12)) === "WEBP")
+    return "image/webp";
+  return null;
+}
+var EXT = { "model/gltf-binary": "glb", "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "text/javascript": "js" };
+function itemWithFiles(made, files) {
+  const { d, title, summary, ...rest } = made;
+  return { d, title, ...summary !== void 0 ? { summary } : {}, model: files.model, ...files.thumb ? { thumb: files.thumb } : {}, ...rest, ...files.script ? { script: files.script } : {} };
+}
+function filesAt(host, files) {
+  const base = host.endsWith("/") ? host : `${host}/`;
+  const at = (f) => ({ url: `${base}${f.sha256}.${EXT[f.type] ?? "bin"}`, sha256: f.sha256 });
+  return { model: at(files.model), ...files.thumb ? { thumb: at(files.thumb) } : {}, ...files.script ? { script: at(files.script) } : {} };
+}
+function makeItem(glb, o) {
+  const kind = o.kind ?? "held";
+  const no2 = (why, words) => ({ ok: false, why, words });
+  const read = readGlb(glb);
+  if (!read.ok)
+    return no2(read.why, `It can't be an item's model: ${modelWhy(read.why)}.`);
+  const measured = measureGlb(glb);
+  if (!measured)
+    return no2("no-shape", "It can't be an item's model: it has no shape to measure.");
+  if (measured.size.some((side) => side > LONGEST_SIDE))
+    return no2("too-large", `It is ${measured.size.join(" \xD7 ")} metres, and no side of an item may be longer than ${LONGEST_SIDE}. Scale it down where you made it: one unit is one metre.`);
+  if (kind === "worn" && !readGlb(glb, HAT_BUDGET).ok)
+    return no2("over-hat", `It can't be worn: it has ${overHatLimits(glb.length, measured.count)}.`);
+  let thumb;
+  if (o.thumb) {
+    const type = pictureType(o.thumb.bytes);
+    if (!type || o.thumb.type && o.thumb.type !== type)
+      return no2("thumb", "Its picture isn't a PNG, JPEG or WebP.");
+    if (o.thumb.bytes.length > ITEM_THUMB_MOST)
+      return no2("thumb", `Its picture is ${Math.ceil(o.thumb.bytes.length / 1e3)} KB, and a world fetches ${ITEM_THUMB_MOST / 1e3} KB at most of one.`);
+    thumb = { bytes: o.thumb.bytes, sha256: bytesToHex(sha256(o.thumb.bytes)), type };
+  }
+  let script;
+  if (o.script !== void 0) {
+    const bytes = typeof o.script === "string" ? new TextEncoder().encode(o.script) : o.script;
+    let text2 = "";
+    try {
+      text2 = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      return no2("script", "Its script isn't text (UTF-8).");
+    }
+    if (!text2.trim())
+      return no2("script", "Its script is empty.");
+    if (bytes.length > SCRIPT_LIMITS.bytes)
+      return no2("script", `Its script is ${Math.ceil(bytes.length / 1e3)} KB, and a world fetches ${SCRIPT_LIMITS.bytes / 1e3} KB at most of one.`);
+    script = { bytes, sha256: bytesToHex(sha256(bytes)), type: "text/javascript" };
+  }
+  const model = { bytes: glb, sha256: bytesToHex(sha256(glb)), type: "model/gltf-binary" };
+  const [w, h, depth] = measured.size;
+  const summary = o.summary?.trim();
+  const item = {
+    d: o.d ?? (nameFromTitle(o.title) || `item-${model.sha256.slice(0, 8)}`),
+    title: o.title,
+    ...summary ? { summary } : {},
+    size: measured.size,
+    ...kind === "worn" ? {} : { colliders: [{ shape: "box", centre: [0, Math.round(h / 2 * 1e3) / 1e3, 0], size: [w, h, depth] }] },
+    ...o.clips && Object.keys(o.clips).length ? { clips: o.clips } : {},
+    behaviors: kind === "held" ? ["holdable"] : kind === "worn" ? ["wearable"] : [],
+    fits: kind === "held" ? ["place", "hand-left", "hand-right"] : kind === "worn" ? ["head"] : ["place"],
+    ...measured.tints.length ? { tints: measured.tints.map((t) => ({ slot: t.slot, label: t.slot[0].toUpperCase() + t.slot.slice(1), color: t.color })) } : {}
+  };
+  if (!item.behaviors.length)
+    delete item.behaviors;
+  const files = { model, ...thumb ? { thumb } : {}, ...script ? { script } : {} };
+  const whole = itemWithFiles(item, filesAt("https://files.invalid/", files));
+  const problem = itemProblems(whole).errors[0];
+  const built = problem ? null : buildItem({ ...whole, now: 0 });
+  if (!built)
+    return no2("item", problem ? `That doesn't make an item: ${problem.message}.` : "That doesn't make an item.");
+  const notes = [];
+  const guessed = heldGuessed(parseItem({ ...built, pubkey: "0".repeat(64), id: "0".repeat(64), sig: "0".repeat(128) }));
+  if (guessed)
+    notes.push(guessed);
+  return { ok: true, item, files, size: measured.size, count: measured.count, notes };
+}
+
+// packages/core/dist/file-hosts.js
+var NOT_PUBLIC = /(^|\.)(local|localhost|internal|test|home\.arpa)$/;
+function publicAddressProblem(url) {
+  if (typeof url !== "string")
+    return "address";
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return "address";
+  }
+  if (u.protocol !== "https:" || u.username || u.password)
+    return "address";
+  const host = u.hostname.toLowerCase();
+  if (host.endsWith(".") || host.startsWith("[") || /^\d+(\.\d+){3}$/.test(host) || !host.includes(".") || NOT_PUBLIC.test(host))
+    return "name";
+  if (u.port !== "")
+    return "port";
+  return null;
+}
+function hintProblem(hint, sha2562) {
+  if (typeof hint !== "string" || /[?#]/.test(hint))
+    return "address";
+  const problem = publicAddressProblem(hint);
+  if (problem === "address")
+    return "address";
+  const last = new URL(hint).pathname.split("/").pop() ?? "";
+  if (!/^[0-9a-f]{64}$/.test(sha2562) || !new RegExp(`^${sha2562}(\\.[a-z0-9]{1,8})?$`, "i").test(last))
+    return "not-hash";
+  return problem;
+}
+
+// packages/core/dist/item-box.js
+var WORKER_HEAD = `"use strict";
+const __on = Object.create(null);
+let __timers = [];
+let __now = 0;
+const __ask = (name, args) => postMessage({ t: "ask", name, args });
+const item = Object.freeze({
+  on(event, fn) { if (typeof fn === "function") __on[String(event)] = fn; },
+  play(name) { __ask("play", [String(name)]); },
+  clip(name) { __ask("clip", [String(name)]); },
+  send(name, how) { __ask("send", [String(name), { speed: Number(how && how.speed), stick: Number(how && how.stick), lift: Number(how && how.lift), spread: Number(how && how.spread) }]); },
+  show(text) { __ask("show", [String(text)]); },
+  reload() { __ask("reload", []); },
+  after(ms, fn) { if (typeof fn === "function" && __timers.length < 32) __timers.push({ at: __now + Math.max(0, Number(ms) || 0), fn }); },
+});
+const __run = (fn, arg) => { try { fn(arg); } catch (err) { postMessage({ t: "error", text: String(err).slice(0, 200) }); } };
+onmessage = (e) => {
+  const m = e.data;
+  if (!m || m.t !== "event") return;
+  if (m.name === "tick") {
+    __now = Number(m.arg) || 0;
+    const due = __timers.filter((x) => x.at <= __now);
+    __timers = __timers.filter((x) => x.at > __now);
+    for (const x of due) __run(x.fn);
+  }
+  if (__on[m.name]) __run(__on[m.name], m.arg);
+  postMessage({ t: "beat", n: m.n });
+};
+try {
+(function (item, self, globalThis, postMessage, onmessage, navigator, location, fetch, XMLHttpRequest, WebSocket, EventSource, BroadcastChannel, indexedDB, caches, importScripts, Worker, close) {
+`;
+var WORKER_TAIL = `
+})(item);
+postMessage({ t: "started" });
+} catch (err) { postMessage({ t: "error", text: String(err).slice(0, 200) }); }
+`;
+var ITEM_BOX_HTML = `<!doctype html>
+<meta charset="utf-8">
+<title>An item's locked box</title>
+<script>
+"use strict";
+(() => {
+  const EVENTS = ${JSON.stringify(ITEM_EVENTS)};
+  const SILENT = ${SCRIPT_LIMITS.silentMs};
+  const MOST = ${SCRIPT_LIMITS.bytes};
+  const HEAD = ${JSON.stringify(WORKER_HEAD)};
+  const TAIL = ${JSON.stringify(WORKER_TAIL)};
+  let worker = null;
+  let sent = 0;
+  let answered = 0;
+  // When the script last answered anything, or last had nothing to answer. It is ended only if something has been
+  // waiting on it since then for too long: a busy device, with one thing always on its way in, is not a hung script.
+  let lastWord = 0;
+  // Seen silent once already. A page that was itself held up for a moment finds the script's answers waiting for
+  // it when it comes back: so silence has to be seen twice, with a turn between for those answers to be read.
+  let suspect = false;
+  const up = (m) => parent.postMessage(Object.assign({ nswpItemBox: 1 }, m), "*");
+  const stop = (why) => {
+    if (!worker) return;
+    worker.terminate();
+    worker = null;
+    up({ t: "stopped", why });
+  };
+  const start = (script) => {
+    stop("replaced");
+    if (typeof script !== "string" || script.length > MOST) return up({ t: "stopped", why: "too long" });
+    try {
+      worker = new Worker(URL.createObjectURL(new Blob([HEAD, script, TAIL], { type: "text/javascript" })));
+    } catch (err) {
+      return up({ t: "stopped", why: "no worker" });
+    }
+    sent = answered = 0;
+    suspect = false;
+    lastWord = performance.now();
+    worker.onmessage = (e) => {
+      const m = e.data;
+      if (!m) return;
+      if (m.t === "beat") { answered = Math.max(answered, Number(m.n) || 0); lastWord = performance.now(); suspect = false; }
+      else if (m.t === "ask") up({ t: "ask", name: String(m.name), args: m.args });
+      else if (m.t === "started") up({ t: "started" });
+      else if (m.t === "error") up({ t: "error", text: String(m.text).slice(0, 200) });
+    };
+    worker.onerror = (e) => { up({ t: "error", text: String(e && e.message).slice(0, 200) }); stop("failed"); };
+  };
+  addEventListener("message", (e) => {
+    if (e.source !== parent) return;
+    const m = e.data;
+    if (!m || m.nswpItemBox !== 1) return;
+    if (m.t === "run") start(m.script);
+    else if (m.t === "stop") stop("asked");
+    else if (m.t === "event" && worker && EVENTS.includes(m.name)) {
+      if (answered >= sent) lastWord = performance.now();
+      sent += 1;
+      worker.postMessage({ t: "event", name: m.name, arg: m.arg, n: sent });
+    }
+  });
+  // A script that has stopped answering is ended: it can hang nothing but itself.
+  setInterval(() => {
+    if (!worker || sent <= answered || performance.now() - lastWord <= SILENT) return void (suspect = false);
+    if (suspect) stop("silent");
+    else suspect = true;
+  }, 300);
+  up({ t: "ready" });
+})();
+</script>
+`;
 
 // packages/core/dist/list.js
 var LIST_LIMITS = { worlds: 200, titleChars: 200, descriptionChars: 1e3, ahead: 600 };
@@ -8242,14 +8390,6 @@ function validateFile(path) {
 function addressLines(kind, pubkey, d) {
   return [`  coordinate ${kind}:${pubkey}:${d}`, `  address    ${encodeNaddr({ kind, pubkey, identifier: d, relays: relaysArg().slice(0, 2) })}`];
 }
-var MODEL_WHY = {
-  "not-glb": "it isn't a binary glTF (.glb). Export it as one: in Godot, Scene \u2192 Export As \u2192 glTF 2.0, with the .glb ending; in Blender, File \u2192 Export \u2192 glTF 2.0, Format: glTF Binary",
-  "too-big": `it is over ${MODEL_BUDGET.bytes / 1e6} MB`,
-  outside: "it names a file outside itself (a buffer or a picture at an address). Export it with everything packed inside",
-  "needs-more": "it needs something a plain reader doesn't have (a compression such as Draco or Meshopt, or a picture that isn't PNG, JPEG or WebP). Export it without",
-  "over-budget": `it is over the budget every world counts a carried model against: ${MODEL_BUDGET.triangles} triangles, ${MODEL_BUDGET.meshes} meshes, ${MODEL_BUDGET.materials} materials, pictures ${MODEL_BUDGET.texture} on a side`,
-  unreadable: "its contents couldn't be read"
-};
 function validateItemInput(input) {
   const { errors, warnings } = itemProblems(input);
   const modelPath = flag("model");
@@ -8265,7 +8405,7 @@ function validateItemInput(input) {
       if (input.model?.sha256 !== hash) errors.push({ code: "model-hash", path: "model.sha256", message: `model.sha256 isn't ${modelPath}'s: its hash is ${hash}. A world draws nothing for a file whose hash isn't the one named` });
       const read = readGlb(bytes);
       const measured = measureGlb(bytes);
-      if (!read.ok) errors.push({ code: "model-glb", path: "model", message: `model: ${modelPath} can't be an item's model: ${MODEL_WHY[read.why]}` });
+      if (!read.ok) errors.push({ code: "model-glb", path: "model", message: `model: ${modelPath} can't be an item's model: ${modelWhy(read.why)}` });
       else if (measured && Array.isArray(input.size) && input.size.length === 3 && measured.size.some((side, i) => Math.abs(side - Number(input.size[i])) > 2e-3))
         warnings.push({ code: "model-size", path: "size", message: `size says ${input.size.join(" \xD7 ")} m, and ${modelPath} measures ${measured.size.join(" \xD7 ")} m: it is drawn scaled to the size it says` });
     }
@@ -8342,7 +8482,7 @@ function keygen(path) {
   console.log(`  pubkey ${getPublicKey(sk)}`);
   return 0;
 }
-function makeItem(path) {
+function makeItem2(path) {
   const title = flag("title");
   const host = flag("host");
   if (!title || !host) {
@@ -8356,33 +8496,20 @@ function makeItem(path) {
     console.log(`${BAD} ${path} couldn't be read`);
     return 1;
   }
-  const read = readGlb(bytes);
-  const measured = measureGlb(bytes);
-  if (!read.ok || !measured) {
-    console.log(`${BAD} ${path} can't be an item's model: ${read.ok ? "it has no shape to measure" : MODEL_WHY[read.why]}.`);
+  const kind = flag("kind") ?? "held";
+  if (!MADE_KINDS.includes(kind)) {
+    console.log(`${BAD} --kind is held (the default), placed or worn`);
     return 1;
   }
-  if (measured.size.some((side) => side > 4)) {
-    console.log(`${BAD} it is ${measured.size.join(" \xD7 ")} metres, and no side of an item may be longer than 4. Scale it down where you made it: one unit is one metre.`);
+  const made = makeItem(bytes, { title, ...flag("d") ? { d: flag("d") } : {}, ...flag("summary") ? { summary: flag("summary") } : {}, kind });
+  if (!made.ok) {
+    if (made.why === "item") console.log(`${BAD} that doesn't make an item: its name must be lower-case letters, digits and hyphens, and --host an https address.`);
+    else if (made.why === "too-large" || made.why === "over-hat") console.log(`${BAD} ${made.words[0].toLowerCase()}${made.words.slice(1)}`);
+    else console.log(`${BAD} ${path} can't be an item's model: ${made.why === "no-shape" ? "it has no shape to measure" : modelWhy(made.why)}.`);
     return 1;
   }
-  const hash = bytesToHex(sha256(bytes));
-  const base = host.endsWith("/") ? host : `${host}/`;
-  const d = flag("d") ?? title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64);
-  const summary = flag("summary");
-  const [w, h, depth] = measured.size;
-  const input = {
-    d,
-    title,
-    ...summary ? { summary } : {},
-    model: { url: `${base}${hash}.glb`, sha256: hash },
-    size: measured.size,
-    colliders: [{ shape: "box", centre: [0, Math.round(h / 2 * 1e3) / 1e3, 0], size: [w, h, depth] }],
-    behaviors: ["holdable"],
-    fits: ["place", "hand-left", "hand-right"],
-    // A material named tint:<slot> is a colour left to whoever holds it: it starts as the colour the material has.
-    ...measured.tints.length ? { tints: measured.tints.map((t) => ({ slot: t.slot, label: t.slot[0].toUpperCase() + t.slot.slice(1), color: t.color })) } : {}
-  };
+  const hash = made.files.model.sha256;
+  const input = itemWithFiles(made.item, filesAt(host, made.files));
   const selling = sellingFrom();
   if (selling === "refused") return 1;
   if (selling) input.sale = selling;
@@ -8401,7 +8528,7 @@ function makeItem(path) {
   if (outPath) writeFileSync3(outPath, text2);
   else process.stdout.write(text2);
   const say = outPath ? console.log : console.error;
-  say(`${OK} ${title}: ${measured.size.join(" \xD7 ")} m, ${measured.count.triangles} triangles, ${measured.count.meshes} meshes, ${measured.count.materials} materials${measured.count.animations.length ? `, animations: ${measured.count.animations.join(", ")}` : ""}${measured.tints.length ? `, colours a holder may choose: ${measured.tints.map((t) => t.slot).join(", ")}` : ""}`);
+  say(`${OK} ${title}: ${made.size.join(" \xD7 ")} m, ${made.count.triangles} triangles, ${made.count.meshes} meshes, ${made.count.materials} materials${made.count.animations.length ? `, animations: ${made.count.animations.join(", ")}` : ""}${made.item.tints?.length ? `, colours a holder may choose: ${made.item.tints.map((t) => t.slot).join(", ")}` : ""}`);
   say(`  Its file must be served at ${input.model.url}${files ? ` (copied to ${files}/${hash}.glb)` : ""}, with Access-Control-Allow-Origin: *. Every world that allows the item fetches it from there.`);
   say(`  Then: nswp validate ${outPath ?? "<this description>"} --model ${path}, nswp sign-item ${outPath ?? "<this description>"} --key-file <your key>, and nswp publish. Edit the description first if it sits, is worn or does something.`);
   say(`  In a world made from the template, nswp is node vendor/nswp/nswp-cli.js, and its own way is: npm run try-item -- ${outPath ?? "<this description>"}, then npm run sign-item -- ${outPath ?? "<this description>"}.`);
@@ -8459,17 +8586,6 @@ function sellingFrom() {
     return no2(why);
   }
   return made.sale;
-}
-var CARRIED_AS = { side: "hanging from one hand as by a handle on its top", aimed: "round a handle under its back, the other hand cupped under it, aimed", front: "in two flat hands under it, before the chest", level: "upright before the body", shoulder: "at the shoulder" };
-function heldGuessed(item) {
-  if (!(item.behaviors.includes("holdable") || item.fits.includes("hand-left") || item.fits.includes("hand-right"))) return null;
-  const how = howHeld(item);
-  if (!how.guessed) return null;
-  const parts2 = [];
-  if (!item.grips.length) parts2.push(`says no grip: held by a guess, ${CARRIED_AS[how.carry]}`);
-  else if (!item.carry) parts2.push(`says no carry: carried by a guess, ${CARRIED_AS[how.carry]}`);
-  if (item.sends.length && !item.muzzle) parts2.push("says no muzzle: what it sends leaves from the middle of its front");
-  return `${item.title} ${parts2.join("; ")}. Add \`grip\` and \`carry\` (protocol/17-items.md, "Where it is held from") where it is held otherwise.`;
 }
 function signItem(inputPath) {
   const keyFile = flag("key-file");
@@ -8734,7 +8850,7 @@ async function main() {
     case "sign-world-list":
       return signWorldList(arg, positional[2], positional.slice(3));
     case "make-item":
-      if (arg) return makeItem(arg);
+      if (arg) return makeItem2(arg);
       break;
     case "sign-item":
       if (arg) return signItem(arg);
@@ -8774,7 +8890,7 @@ async function main() {
   nswp sign-list <input.json> --key-file <f> [--out f]    sign a list of worlds: { "d", "title", "description", "worlds": [addresses] }
   nswp sign-world-list <block|allow> <world> [people...] --key-file <f> [--out f]
                                                           sign a world owner's whole list of who is kept out or let in (anyone can read it)
-  nswp make-item <model.glb> --title <name> --host <https://\u2026/> [--d name] [--summary words] [--out f] [--files dir]
+  nswp make-item <model.glb> --title <name> --host <https://\u2026/> [--kind held|placed|worn] [--d name] [--summary words] [--out f] [--files dir]
                  [--price sats --terms f [--days n] [--shop percent]]  sell it through a platform (closed until selling is open)
                                                           describe an item from a model made in any tool (NSWP-17)
   nswp sign-item <input.json> --key-file <f> [--out f | --out-dir d] [--relays ...]

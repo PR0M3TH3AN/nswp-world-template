@@ -2492,7 +2492,8 @@ var DEFAULT_ICE = [{ urls: ["stun:stun.cloudflare.com:3478", "stun:stun.l.google
 var ICE_FROM = "https://bitblocks-ice.bitunlock.workers.dev/";
 function trialAsksNoIce() {
   if (typeof window === "undefined" || typeof location === "undefined") return false;
-  return window.__nswpTrial?.iceFrom === null && isLocalHost(String(location.hostname ?? ""));
+  const host = String(location.hostname ?? "").toLowerCase();
+  return window.__nswpTrial?.iceFrom === null && (isLocalHost(host) || host.endsWith(".test"));
 }
 var ICE_FROM_WAIT_MS = 3e3;
 async function askIce(url) {
