@@ -346,6 +346,13 @@ brought) is drawn as no other door: taller, a warm neon frame, and
 hyperspace inside, so walking round it turns the tunnel. The kit knows it by
 its address, so there is nothing to set, and it keeps its own colours.
 
+Where your scene has no door there, the kit stands one for them: near the
+main entrance and in sight of it, on clear floor, clear of your own doors.
+It is also the first row of the Travel tab ("Go to Cyberspace"), in every
+world. Keep a little clear floor in view of the main entrance; if nothing
+near is clear, the door stands on the least blocked spot and the console
+says where. To leave it out, put `"mainDoor": false` in `world.json`.
+
 A door is gone through by a press only from within ten feet; a press on one
 further off walks them towards it. With something in hand that does
 something, a quick click (or that hand's trigger) is the thing's, and never

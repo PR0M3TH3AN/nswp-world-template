@@ -15,11 +15,10 @@
  * and gaze-and-pinch all produce, so nothing here is specific to one headset.
  */
 import * as THREE from "three";
-import * as kitThree from "nswp-sdk/three";
 import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
-import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
-import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace } from "nswp-sdk/home";
-import { addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput } from "nswp-sdk/three";
+import { arrival, configure, createLeadHand, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
+import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace, leadsToMainPlace, mainDoorTries } from "nswp-sdk/home";
+import { addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -747,6 +746,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     controls.say(DOOR_STAYED.words);
   };
   const go = async (gate: PortalGate, how: "chosen" | "walked" = "chosen") => {
+    // The door to the main place goes as the Travel tab's first row does.
+    if (gate === mainDoorGate) return goMain();
     if (state.leaving) return;
     state.leaving = true;
     state.left = how;
@@ -779,6 +780,20 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     await crossing.leave({ title: "your doors", address: hostOf(back) });
     document.body.classList.add("leaving");
     await portal.doors({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() });
+  };
+  // The visitor's main place (Cyberspace, under BitPortal), where their client names one: the Travel tab's first row
+  // (the owner, 2026-12-03: "all travel tab UIs need to have it as the top link"), and a door to it near where they
+  // arrive (below). Going shows where it leads as Home's crossing does: its title and its address's host.
+  const mainPlace = arrival.mainPlace();
+  /** The door to the main place, where the kit placed one: among `gates`, listed in no "Doors here". */
+  let mainDoorGate: PortalGate | null = null;
+  const goMain = async () => {
+    if (!mainPlace || state.leaving) return;
+    state.leaving = true;
+    sounds.play("cross");
+    await crossing.leave({ title: mainPlace.title, address: hostOf(mainPlace.url) });
+    document.body.classList.add("leaving");
+    await portal.main({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() });
   };
   hooks.goThrough = async (i) => {
     const gate = gates[i];
@@ -815,6 +830,23 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     });
   };
   controls.chat.onFollow((url) => void goLink(url));
+
+  if (mainPlace) {
+    // Standing in it already: the same first row, as a plain line, so the order is the same everywhere.
+    const here = (() => {
+      try {
+        const u = new URL(mainPlace.url);
+        return u.origin === location.origin && u.pathname === location.pathname;
+      } catch {
+        return false;
+      }
+    })();
+    controls.add(
+      here
+        ? { id: "main", section: "travel", kind: "line", icon: "door", label: `You are in ${mainPlace.title}`, act: () => {} }
+        : { id: "main", section: "travel", icon: "door", hotbar: true, label: `Go to ${mainPlace.title}`, short: mainPlace.title, act: () => void goMain() },
+    );
+  }
 
   // The way home, offered when the visitor came from a client that said where home is. Home is wherever their
   // own client starts them: its own room, or a world of theirs they chose. When that world is this one, the way
@@ -882,7 +914,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const doorId = (g: PortalGate) => doorIds.get(g) ?? (doorIds.set(g, String(doorsMade++)), doorIds.get(g)!);
   doorList = addDoorControls(controls, {
     doors: () =>
-      gates.filter((g) => shown(g) && !hallOf.has(g)).map((g) => ({
+      gates.filter((g) => shown(g) && !hallOf.has(g) && g !== mainDoorGate).map((g) => ({
         id: doorId(g),
         title: String(g.group.userData.label ?? titleOf.get(g) ?? "A doorway"),
         url: g.destination.url ?? placeOf.get(g) ?? "",
@@ -987,6 +1019,32 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const canStand = (x: number, z: number) => groundAllows(x, z) && !solids.blocks(x, z);
   // A thing thrown goes where the ground lets it, and over a solid thing above its height, never through it.
   const canFlyThrough = (x: number, z: number, y: number) => groundAllows(x, z) && !solids.blocks(x, z, { y, pad: 0 });
+  // The door to the visitor's main place, placed by the kit where the scene placed none (NSWP
+  // docs/backlog/the-cyberspace-door.md), as the kit's own worlds place theirs: near the main entrance and in sight of
+  // it, on clear floor, clear of the scene's own doors (`mainDoorTries`). Where nothing near is clear it stands on the
+  // least blocked spot, with one line in the console. world.json's `"mainDoor": false` leaves it out.
+  if (mainPlace && config.mainDoor !== false && !gates.some((g) => leadsToMainPlace(g.destination.url))) {
+    const from = config.entryPoints["main-entrance"] ?? entry;
+    const canSee = (x: number, z: number) => groundAllows(x, z) && !solids.blocks(x, z, { pad: 0 });
+    const tries = mainDoorTries({ at: [from.position[0], from.position[2]], yaw: from.yaw ?? 0, canStand, canSee, doors: gates.map((g) => g.group.getWorldPosition(new THREE.Vector3())).map((p) => [p.x, p.z] as const) });
+    state.mainDoorTried = tries.filter((s) => s.why !== "not tried");
+    const taken = tries.find((s) => s.why === null);
+    if (taken?.leastBlocked) {
+      const b = taken.leastBlocked;
+      console.warn(`[nswp] The main door: no spot near the main entrance is clear, so it stands at (${taken.x}, ${taken.z}), the least blocked (${b.was}: ${b.blocked} of its ${b.of} points). Leave it clear floor in sight of the main entrance, or set "mainDoor": false in world.json.`);
+    }
+    if (taken) {
+      const gate = createPortalGate({ url: mainPlace.url }, { label: mainPlace.title, color: layout.room.accent, main: true });
+      gate.group.name = "nswp-main-door";
+      gate.group.position.set(taken.x, from.position[1], taken.z);
+      gate.group.rotation.y = Math.atan2(from.position[0] - taken.x, from.position[2] - taken.z);
+      scene.add(gate.group);
+      mainDoorGate = gate;
+      gates.push(gate);
+      ownGates.push(gate);
+    }
+  }
+  state.mainDoor = mainDoorGate ? { x: mainDoorGate.group.position.x, z: mainDoorGate.group.position.z, to: mainPlace?.url ?? null } : null;
   const headAt = new THREE.Vector3();
   /** Move the visitor's head towards (x, z) in a straight line, stopping at the first place they may not stand. */
   const moveTowards = (x: number, z: number) => {
@@ -1271,8 +1329,11 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     return gate && doorLit(gateFar(gate)) ? gate : null;
   };
   const controllers: THREE.Group[] = [];
+  // Which hand pointing follows when both point (`createLeadHand`): the one that last pressed, or moved of itself.
+  const leadHand = createLeadHand();
   for (let i = 0; i < 2; i++) {
     const c = renderer.xr.getController(i);
+    c.addEventListener("selectstart", () => leadHand.pressed(i));
     c.add(
       new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -5)]),
@@ -1895,8 +1956,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // from the release after 0.160.2): where the browser compiles on its own threads the page keeps running meanwhile. On
   // BitPortal's Cyberspace arrival the first frame spent 260 to 420 ms compiling (Performance, 2026-12-15). Read through
   // the kit's namespace, so a kit without it builds and runs as before.
-  const warm = (kitThree as { warmPrograms?: (r: THREE.WebGLRenderer, s: THREE.Object3D, c: THREE.Camera) => Promise<unknown> }).warmPrograms;
-  if (typeof warm === "function") await warm(renderer, scene, camera);
+  await warmPrograms(renderer, scene, camera);
   renderer.setAnimationLoop(() => {
     const t = (performance.now() - startedAt) / 1000;
     const dt = Math.min(t - last, 0.1);
@@ -1974,8 +2034,17 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     if (renderer.xr.isPresenting) {
       guard("looking", () => dragLook.update(dt, { walking: false, active: false }));
       let button = null as string | null;
-      for (const c of controllers) {
-        if (!c.visible) continue;
+      // Both hands may point: the lead hand's target is lit, and the other's only where the lead points at nothing. One
+      // thing lit, never two, and always what a press of the lead would press (NSWP docs/backlog/two-hands-one-aim.md).
+      let lit = null as number | null;
+      const at = new THREE.Vector3();
+      const toward = new THREE.Vector3();
+      const poses = controllers.map((c) =>
+        c.visible ? { at: c.getWorldPosition(at).toArray() as [number, number, number], toward: c.getWorldDirection(toward).toArray() as [number, number, number] } : null,
+      );
+      for (const hand of leadHand.order(poses, t)) {
+        const c = controllers[hand]!;
+        if (lit !== null) continue;
         // The keyboard and the menu first, in a step of their own: pointing at them works whatever the rest does.
         let onMenu = null as string | null;
         let onPanel = null as string | null;
@@ -1987,9 +2056,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
         });
         guard("pointing at doors and the floor", () => {
           const gate = aimFrom(c);
-          tile = offerAt() ?? tile;
+          const offer = offerAt();
+          if (offer) tile = offer;
           if (onMenu || onPanel) return;
-          aimed = gate ?? aimed;
+          if (gate) aimed = gate;
           const spot = gate ? null : floorUnder();
           if (spot) {
             reticle.position.set(spot.x, 0.02, spot.z);
@@ -1997,10 +2067,14 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
             // Dim while the last step is still being paid for: a press now would do nothing.
             (reticle.material as THREE.MeshBasicMaterial).opacity = pace.ready ? 0.8 : 0.22;
           }
+          if (offer || gate || spot) lit = hand;
         });
         if (onMenu) button = onMenu;
         else if (onPanel) panelAimed = onPanel;
+        if (onMenu || onPanel) lit = hand;
       }
+      // For a trial: the hand whose target is lit, and what it is.
+      state.aimLit = { hand: lit, lead: leadHand.lead, menu: button, panel: panelAimed };
       guard("the menu", () => xrConsole.aim(button));
     } else {
       guard("walking and looking", () => {
