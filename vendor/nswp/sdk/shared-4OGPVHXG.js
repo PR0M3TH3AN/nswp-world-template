@@ -4068,6 +4068,43 @@ function createLeadHand(o = {}) {
   };
 }
 
+// packages/sdk/src/door-card.ts
+import { hasEventShape as hasEventShape2 } from "@nswp/core";
+var DOOR_CARD = {
+  /** The title's most characters: a door's sign. */
+  title: 60,
+  /** The summary's most characters. */
+  summary: 280,
+  /** The most the card's JSON may be with its announcement in; past it the announcement is left out. */
+  bytes: 12 * 1024
+};
+var CONTROL = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
+var plain = (text, most) => typeof text === "string" ? [...text.replace(CONTROL, " ").replace(/\s+/g, " ").trim()].slice(0, most).join("").trim() : "";
+var picture = (p) => {
+  if (!p || typeof p !== "object") return null;
+  const { url, sha256: sha2562 } = p;
+  if (typeof url !== "string" || typeof sha2562 !== "string" || !/^[0-9a-f]{64}$/.test(sha2562)) return null;
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" && !u.username && !u.password ? { url: u.href, sha256: sha2562 } : null;
+  } catch {
+    return null;
+  }
+};
+function doorCard(o) {
+  const title = plain(o.title, DOOR_CARD.title);
+  if (!title) return null;
+  const summary = plain(o.summary, DOOR_CARD.summary);
+  const image = picture(o.image);
+  const logo = picture(o.logo);
+  const card = { title, ...summary ? { summary } : {}, ...image ? { image } : {}, ...logo ? { logo } : {} };
+  if (hasEventShape2(o.announcement)) {
+    const withIt = { ...card, announcement: o.announcement };
+    if (new TextEncoder().encode(JSON.stringify(withIt)).length <= DOOR_CARD.bytes) return withIt;
+  }
+  return card;
+}
+
 // packages/sdk/src/index.ts
 var RETURN_KEY = "nswp:return-airlock";
 var SIGNER_KEY = "nswp:signer";
@@ -4288,8 +4325,8 @@ var arrival = {
         session()?.removeItem(PASS_KEY);
         return void 0;
       }
-      const { pubkey, name, picture, about } = checked.value;
-      return { pubkey, name, ...picture ? { picture } : {}, ...about ? { about } : {}, pass: kept.pass, sessionKey: kept.sessionKey, ...kept.device && checked.value.device ? { device: kept.device } : {} };
+      const { pubkey, name, picture: picture2, about } = checked.value;
+      return { pubkey, name, ...picture2 ? { picture: picture2 } : {}, ...about ? { about } : {}, pass: kept.pass, sessionKey: kept.sessionKey, ...kept.device && checked.value.device ? { device: kept.device } : {} };
     } catch {
       return void 0;
     }
@@ -4428,7 +4465,7 @@ var portal = {
       await new Promise((done) => setTimeout(done, 0));
       let answer;
       try {
-        answer = browser.navigate(dest, handed);
+        answer = opts.card ? browser.navigate(dest, handed, opts.card) : browser.navigate(dest, handed);
       } catch {
         answer = false;
       }
@@ -4655,6 +4692,8 @@ export {
   dropBrought,
   LEAD_HAND,
   createLeadHand,
+  DOOR_CARD,
+  doorCard,
   configure,
   namedHere,
   arrival,
