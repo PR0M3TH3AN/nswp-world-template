@@ -9,6 +9,8 @@ import {
   GLOW_WALL_HEIGHT,
   GLOW_WALL_LANE,
   GROUND,
+  MAIN_DOOR_ROOM,
+  MAIN_DOOR_SPOTS,
   OFFER_COLUMN_X,
   OFFER_TILE,
   OFFER_TILES_KEPT,
@@ -33,6 +35,10 @@ import {
   frontOf,
   gateGlowGeometry,
   inFrame,
+  leadsToMainPlace,
+  mainDoorCandidates,
+  mainDoorSpot,
+  mainDoorTries,
   offerTilesInfo,
   onFootprint,
   placesOf,
@@ -41,10 +47,10 @@ import {
   seatWords,
   taken,
   wireFrameGeometry
-} from "./shared-PTNJG3DN.js";
-import "./shared-WCNT4PHV.js";
+} from "./shared-TLMHPYD3.js";
+import "./shared-6L73TK4T.js";
 import "./shared-DJYMCBLA.js";
-import "./shared-NARFUXWU.js";
+import "./shared-SUCA5H74.js";
 import {
   OFFER_ICONS
 } from "./shared-FEWYDPKS.js";
@@ -89,7 +95,7 @@ import {
   metalTone,
   mouldingPaint,
   mouldingProfile
-} from "./shared-EHBOIYE2.js";
+} from "./shared-D2I4EASO.js";
 import "./shared-FS7S2K2X.js";
 import "./shared-QLSLERQ3.js";
 export {
@@ -108,6 +114,8 @@ export {
   GLOW_WALL_HEIGHT,
   GLOW_WALL_LANE,
   GROUND,
+  MAIN_DOOR_ROOM,
+  MAIN_DOOR_SPOTS,
   MeshBuilder,
   OFFER_COLUMN_X,
   OFFER_ICONS,
@@ -154,7 +162,11 @@ export {
   frontOf,
   gateGlowGeometry,
   inFrame,
+  leadsToMainPlace,
   loopFrames,
+  mainDoorCandidates,
+  mainDoorSpot,
+  mainDoorTries,
   metalTone,
   mouldingPaint,
   mouldingProfile,

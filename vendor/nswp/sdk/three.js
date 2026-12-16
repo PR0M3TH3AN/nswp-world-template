@@ -37,6 +37,8 @@ import {
   JUMP_SPEED,
   LIBRARY_LIMITS,
   LOOK_BESIDE_GAP,
+  MAIN_DOOR_ROOM,
+  MAIN_DOOR_SPOTS,
   OPENING_MS,
   OWN_PAGE_WORDS,
   PAD_SIZES,
@@ -150,8 +152,11 @@ import {
   laySign,
   leadsToMainPlace,
   lineSeconds,
+  mainDoorCandidates,
   mainDoorDetail,
   mainDoorFrameGeometry,
+  mainDoorSpot,
+  mainDoorTries,
   mayHold,
   offerItemFor,
   onBoughtChange,
@@ -188,6 +193,7 @@ import {
   stepOutOfDoor,
   takePicture,
   takeSelfie,
+  talkHeardFrom,
   talkLines,
   textSprite,
   turnAbout,
@@ -207,18 +213,20 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-PTNJG3DN.js";
+} from "./shared-TLMHPYD3.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
   arrivalTimes,
   arriveImmersive,
   sayInputSources,
+  sessionFeatures,
+  sessionInit,
   takeArrival,
   whenSessionGranted
-} from "./shared-WCNT4PHV.js";
+} from "./shared-6L73TK4T.js";
 import "./shared-DJYMCBLA.js";
-import "./shared-NARFUXWU.js";
+import "./shared-SUCA5H74.js";
 import {
   addDoorControls,
   vouchedWords
@@ -365,7 +373,7 @@ import {
   mirroredGrip,
   palmOnGrip,
   shareSkeletons
-} from "./shared-EHBOIYE2.js";
+} from "./shared-D2I4EASO.js";
 import "./shared-FS7S2K2X.js";
 import "./shared-QLSLERQ3.js";
 export {
@@ -433,8 +441,10 @@ export {
   MAIN_DOOR_HEIGHT,
   MAIN_DOOR_HYPERSPACE,
   MAIN_DOOR_NEON,
+  MAIN_DOOR_ROOM,
   MAIN_DOOR_SCALE,
   MAIN_DOOR_SIGN_HEIGHT,
+  MAIN_DOOR_SPOTS,
   MAIN_DOOR_SPRING,
   MEANT_THINGS_MOST,
   MEAN_REACH,
@@ -614,8 +624,11 @@ export {
   loadPictureDots,
   lookAfter,
   lookScale,
+  mainDoorCandidates,
   mainDoorDetail,
   mainDoorFrameGeometry,
+  mainDoorSpot,
+  mainDoorTries,
   markComingBack,
   mayHold,
   mirroredGrip,
@@ -659,6 +672,8 @@ export {
   searchWavlake,
   seekPass,
   sendWell,
+  sessionFeatures,
+  sessionInit,
   setLabelText,
   setLookScale,
   setPortalPicture,
@@ -681,6 +696,7 @@ export {
   takeArrival,
   takePicture,
   takeSelfie,
+  talkHeardFrom,
   talkLines,
   textSprite,
   toPcm16,
