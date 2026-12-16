@@ -15,6 +15,7 @@
  * and gaze-and-pinch all produce, so nothing here is specific to one headset.
  */
 import * as THREE from "three";
+import * as kitThree from "nswp-sdk/three";
 import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
 import { arrival, configure, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace } from "nswp-sdk/home";
@@ -1883,6 +1884,12 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
    * out by it, and the kit hears a meaning's keys from that way's column of the table. As the kit's own worlds do.
    */
   const playingAs = (): ControlsMoving => (renderer.xr.isPresenting ? "headset" : currentForm() === "touch" ? "touch" : fps?.enabled ? "intense" : "casual");
+  // Every program the world's first frame draws, made before that frame rather than inside it (the kit's `warmPrograms`,
+  // from the release after 0.160.2): where the browser compiles on its own threads the page keeps running meanwhile. On
+  // BitPortal's Cyberspace arrival the first frame spent 260 to 420 ms compiling (Performance, 2026-12-15). Read through
+  // the kit's namespace, so a kit without it builds and runs as before.
+  const warm = (kitThree as { warmPrograms?: (r: THREE.WebGLRenderer, s: THREE.Object3D, c: THREE.Camera) => Promise<unknown> }).warmPrograms;
+  if (typeof warm === "function") await warm(renderer, scene, camera);
   renderer.setAnimationLoop(() => {
     const t = (performance.now() - startedAt) / 1000;
     const dt = Math.min(t - last, 0.1);

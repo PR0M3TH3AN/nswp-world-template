@@ -697,6 +697,11 @@ phone's processor. For a world that stays comfortable there:
   Merge or instance repeated objects.
 - Use at most four real lights. Prefer emissive materials for things that glow.
 - No real-time shadows, no post-processing.
+- Make every material your scene needs while it is built (in your scene's
+  build), not later. The plumbing compiles them all before the first frame
+  (the kit's `warmPrograms`, from the release after 0.160.2), so the first
+  frame doesn't stall. A material first shown later compiles inside the frame
+  that first draws it, and in a headset that frame is dropped.
 - Keep the first download small. Don't add large libraries for small effects.
 - Never move the visitor without their input. Unasked motion makes people ill.
   If a scene does move them, set `comfort.intensity` in `world.json` honestly.
