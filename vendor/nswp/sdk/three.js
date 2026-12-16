@@ -138,7 +138,9 @@ import {
   headYaw,
   heldModelOn,
   heldTagLines,
+  heldUntilWarm,
   hereAs,
+  holdUntilWarm,
   hyperspaceMaterial,
   identityAction,
   identityHost,
@@ -213,7 +215,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-DFRLVUBL.js";
+} from "./shared-ANATJK26.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -607,8 +609,10 @@ export {
   heldModelOn,
   heldTagLines,
   heldTurn,
+  heldUntilWarm,
   hereAs,
   holdInHand,
+  holdUntilWarm,
   howHeld,
   hyperspaceMaterial,
   identityAction,
