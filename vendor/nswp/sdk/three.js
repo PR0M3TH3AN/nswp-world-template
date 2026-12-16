@@ -1,6 +1,8 @@
 import {
   ADD_REFUSED,
   AGENTS_ROW,
+  ATLAS_PAGE,
+  AtlasLabel,
   BAG_ADD_WAIT_MS,
   CANCELLED_FRESH_SECONDS,
   CANCELLED_RETRY_SEC,
@@ -54,6 +56,7 @@ import {
   TRYING_WORDS,
   VR_WAY_TABS,
   WALK_AWAY,
+  WARM,
   WORLD_BODIES_MOST,
   WORLD_PART_STOPPED,
   addAchievementControls,
@@ -143,6 +146,7 @@ import {
   isIntense,
   itemIn,
   keyIn,
+  labelAtlas,
   laySign,
   leadsToMainPlace,
   lineSeconds,
@@ -170,6 +174,7 @@ import {
   salePrice,
   scriptAllowed,
   seekPass,
+  setLabelText,
   setPortalPicture,
   setShowsBought,
   setShowsItems,
@@ -190,6 +195,7 @@ import {
   useWorldSigner,
   viewScale,
   voiceRanges,
+  warmPrograms,
   watchFresh,
   whenWindowGone,
   withinBudget,
@@ -201,7 +207,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-MIX7MSZ3.js";
+} from "./shared-PTNJG3DN.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -210,7 +216,7 @@ import {
   sayInputSources,
   takeArrival,
   whenSessionGranted
-} from "./shared-X3TMLZXW.js";
+} from "./shared-WCNT4PHV.js";
 import "./shared-DJYMCBLA.js";
 import "./shared-NARFUXWU.js";
 import {
@@ -367,6 +373,8 @@ export {
   AGENTS_ROW,
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
+  ATLAS_PAGE,
+  AtlasLabel,
   BAG_ADD_WAIT_MS,
   CANCELLED_FRESH_SECONDS,
   CANCELLED_RETRY_SEC,
@@ -461,6 +469,7 @@ export {
   VR_WAY_TABS,
   WALK_AWAY,
   WALK_SPEED,
+  WARM,
   WAVLAKE,
   WAVLAKE_PREVIEW_SAID,
   WORLD_BODIES_MOST,
@@ -595,6 +604,7 @@ export {
   isIntense,
   itemIn,
   keyIn,
+  labelAtlas,
   laySign,
   leadsToMainPlace,
   learnFrom,
@@ -649,6 +659,7 @@ export {
   searchWavlake,
   seekPass,
   sendWell,
+  setLabelText,
   setLookScale,
   setPortalPicture,
   setShowsBought,
@@ -682,6 +693,7 @@ export {
   visitorFov,
   voiceRanges,
   vouchedWords,
+  warmPrograms,
   wasRefreshed,
   watchFov,
   watchFresh,

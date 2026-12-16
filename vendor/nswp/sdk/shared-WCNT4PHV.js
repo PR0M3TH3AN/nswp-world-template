@@ -182,8 +182,6 @@ function takeArrival() {
   taken = true;
   return asked.then((session) => {
     times.taken = performance.now();
-    holding?.stop();
-    holding = null;
     return session && !ended.has(session) ? session : null;
   });
 }
@@ -305,8 +303,9 @@ void main() {
   const start = performance.now();
   const frame = (_now, f) => {
     if (stopped) return;
-    session.requestAnimationFrame(frame);
     const layer = session.renderState.baseLayer;
+    if (layer && layer !== mine) return void quiet.stop();
+    session.requestAnimationFrame(frame);
     if (!layer) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
     gl.clearColor(glass[0] * 0.35, glass[1] * 0.35, glass[2] * 0.35, 1);
@@ -334,8 +333,9 @@ void main() {
     }
   };
   session.requestAnimationFrame(frame);
-  return {
+  const quiet = {
     stop() {
+      if (stopped) return;
       stopped = true;
       let tries = 40;
       const release = () => {
@@ -346,6 +346,7 @@ void main() {
       setTimeout(release, 0);
     }
   };
+  return quiet;
 }
 
 export {
