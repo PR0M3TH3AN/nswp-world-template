@@ -213,7 +213,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-TLMHPYD3.js";
+} from "./shared-IAFSLWQG.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -226,7 +226,10 @@ import {
   whenSessionGranted
 } from "./shared-6L73TK4T.js";
 import "./shared-DJYMCBLA.js";
-import "./shared-SUCA5H74.js";
+import {
+  LEAD_HAND,
+  createLeadHand
+} from "./shared-4OGPVHXG.js";
 import {
   addDoorControls,
   vouchedWords
@@ -433,6 +436,7 @@ export {
   JUMP_HEIGHT,
   JUMP_SPEED,
   KEY_TURN,
+  LEAD_HAND,
   LEVEL_RATE,
   LIBRARY_LIMITS,
   LOOK_BESIDE_GAP,
@@ -547,6 +551,7 @@ export {
   createItems,
   createJump,
   createKeyboard,
+  createLeadHand,
   createLibrary,
   createLookPreview,
   createMessages,
