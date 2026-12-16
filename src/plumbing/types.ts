@@ -11,6 +11,11 @@ import type { Conversation, DialogueHost } from "nswp-sdk/dialogue";
 export interface WorldConfig {
   world: { d: string; title: string; url: string; summary?: string; items_offered?: string[]; modes?: string[]; capabilities?: string[]; audience?: "kids" | "general" | "adult"; topics?: string[] };
   /**
+   * False where this world wants no door to the visitor's main place by itself. Left out, a visitor whose client names
+   * one (Cyberspace, under BitPortal) finds it near the main entrance, unless one of the scene's own doors leads there.
+   */
+  mainDoor?: boolean;
+  /**
    * The owner's own public key: the identity they sign in with (npub1…), not the key this folder signs with.
    * Naming it here lets the site admit it, which is how the owner shows this world is theirs (NSWP-07).
    */
