@@ -213,7 +213,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-IAFSLWQG.js";
+} from "./shared-DFRLVUBL.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
