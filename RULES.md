@@ -271,7 +271,13 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   the world is drawn. It knows they did from the arrival (`#nswp=`, which the
   plumbing writes); a world that arrives by a fragment of its own instead says
   so to `arriveImmersive` in `src/boot.ts` with `immersive: true` (kit 0.159.3
-  or later). The built page loads the kit's `early.js` before any module
+  or later). A world that needs more from the headset session than the kit
+  asks for (`local-floor`, `hand-tracking`), such as `"layers"` for projection
+  layers and multiview, names it in `src/main.ts` before `startWorld()`:
+  `sessionFeatures("layers")` from `nswp-sdk/three` (kit 0.163.0 or later).
+  Every session the plumbing asks for then carries it, always optional, so a
+  browser without it still lets them in. Don't wrap `navigator.xr.requestSession`.
+  The built page loads the kit's `early.js` before any module
   so the browser's word is heard however early it comes: leave it first. Where the
   browser doesn't carry it, one large **Enter VR** is the first and only thing
   they are asked. **Don't add anything to that
