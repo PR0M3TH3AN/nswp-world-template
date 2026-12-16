@@ -247,6 +247,11 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   //   ctx.editMenu(tab) opens the menu at a tab and ctx.closeEditor() closes it, and ctx.editView(change, [x, z])
   //   changes the model or the view under the kit's comfort fade, putting the visitor at [x, z] if they may stand there.
   //   ctx.visitWorld(url, title, naddr, entryPoint) takes them to a world chosen there, through their Airlock's card.
+  //   ctx.editorXR() is renderer.xr, to listen to the controllers before a session is attached.
+  // A game's HUD of its own: ctx.gameArm() is the place on the left forearm to hang it in a headset (shown while that
+  //   arm is raised and the menu shut), ctx.gameHealth() is { value, full } in play or undefined, ctx.gameItems() says
+  //   items may be used here, ctx.crossingActive() that a crossing's walls are up (stop the HUD), ctx.gamePosition()
+  //   where the visitor stands (the rig; ctx.camera is the head).
   return {
     update(t, dt) { /* every frame; t and dt are in seconds */ },
     canStand(x, z) { return true; }, // false inside walls and past edges
