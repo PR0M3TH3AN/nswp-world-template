@@ -4020,6 +4020,54 @@ function dropBrought() {
   tab()?.removeItem(KEPT);
 }
 
+// packages/sdk/src/lead-hand.ts
+var LEAD_HAND = { degrees: 2, metres: 0.02, withinS: 0.5 };
+var angleBetween = (a, b) => {
+  const la = Math.hypot(a[0], a[1], a[2]);
+  const lb = Math.hypot(b[0], b[1], b[2]);
+  if (la === 0 || lb === 0) return 0;
+  const cos = (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]) / (la * lb);
+  return Math.acos(Math.min(1, Math.max(-1, cos))) * 180 / Math.PI;
+};
+function createLeadHand(o = {}) {
+  const degrees = o.degrees ?? LEAD_HAND.degrees;
+  const metres = o.metres ?? LEAD_HAND.metres;
+  const withinS = o.withinS ?? LEAD_HAND.withinS;
+  let lead = null;
+  const since = /* @__PURE__ */ new Map();
+  return {
+    pressed(hand) {
+      lead = hand;
+      since.clear();
+    },
+    order(hands, now) {
+      const shown = hands.flatMap((p, i) => p ? [i] : []);
+      for (const i of [...since.keys()]) if (!hands[i]) since.delete(i);
+      if (lead !== null && !hands[lead]) lead = null;
+      for (const i of shown) {
+        const pose = hands[i];
+        const was = since.get(i);
+        if (!was || i === lead || now - was.t > withinS) {
+          since.set(i, { pose, t: now });
+          continue;
+        }
+        const moved = Math.hypot(pose.at[0] - was.pose.at[0], pose.at[1] - was.pose.at[1], pose.at[2] - was.pose.at[2]);
+        if (moved > metres || angleBetween(pose.toward, was.pose.toward) > degrees) {
+          lead = i;
+          since.clear();
+          for (const j of shown) since.set(j, { pose: hands[j], t: now });
+          break;
+        }
+      }
+      if (lead === null && shown.length > 0) lead = shown[shown.length - 1];
+      return lead === null ? shown : [lead, ...shown.filter((i) => i !== lead)];
+    },
+    get lead() {
+      return lead;
+    }
+  };
+}
+
 // packages/sdk/src/index.ts
 var RETURN_KEY = "nswp:return-airlock";
 var SIGNER_KEY = "nswp:signer";
@@ -4605,6 +4653,8 @@ export {
   takeBrought,
   watchBrought,
   dropBrought,
+  LEAD_HAND,
+  createLeadHand,
   configure,
   namedHere,
   arrival,

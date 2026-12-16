@@ -120,6 +120,14 @@ function offerHeadset(title, enter, stay, opts = {}) {
 
 // packages/sdk/src/arrive.ts
 var ARRIVE_SESSION_INIT = { optionalFeatures: ["local-floor", "hand-tracking"] };
+var added = /* @__PURE__ */ new Set();
+function sessionFeatures(...names) {
+  for (const name of names) if (typeof name === "string" && name) added.add(name);
+}
+function sessionInit() {
+  const own = ARRIVE_SESSION_INIT.optionalFeatures ?? [];
+  return { ...ARRIVE_SESSION_INIT, optionalFeatures: [.../* @__PURE__ */ new Set([...own, ...added])] };
+}
 var ARRIVE_CARD = { wide: 1.2, tall: 0.3, ahead: 2, px: [1024, 256] };
 var ended = /* @__PURE__ */ new WeakSet();
 var wanted = false;
@@ -142,6 +150,7 @@ var cameImmersive = (() => {
   }
 })();
 function arriveImmersive(o = {}) {
+  if (o.features) sessionFeatures(...o.features);
   if (wanted) return;
   wanted = true;
   times.called = performance.now();
@@ -150,7 +159,7 @@ function arriveImmersive(o = {}) {
   const ask = (why) => {
     times.asked = performance.now();
     times.why = why;
-    asked = xr.requestSession("immersive-vr", ARRIVE_SESSION_INIT).then(
+    asked = xr.requestSession("immersive-vr", sessionInit()).then(
       (session) => {
         times.given = performance.now();
         session.addEventListener("end", () => {
@@ -187,13 +196,13 @@ function takeArrival() {
 }
 function sayInputSources(session, heard = []) {
   const known = new Set(heard);
-  const added = [...session.inputSources ?? []].filter((s) => !known.has(s));
-  if (!added.length) return;
+  const added2 = [...session.inputSources ?? []].filter((s) => !known.has(s));
+  if (!added2.length) return;
   const Change = globalThis.XRInputSourcesChangeEvent;
-  const plain = () => Object.assign(new Event("inputsourceschange"), { session, added, removed: [] });
+  const plain = () => Object.assign(new Event("inputsourceschange"), { session, added: added2, removed: [] });
   let event;
   try {
-    event = Change ? new Change("inputsourceschange", { session, added, removed: [] }) : plain();
+    event = Change ? new Change("inputsourceschange", { session, added: added2, removed: [] }) : plain();
   } catch {
     event = plain();
   }
@@ -353,6 +362,8 @@ export {
   whenSessionGranted,
   offerHeadset,
   ARRIVE_SESSION_INIT,
+  sessionFeatures,
+  sessionInit,
   ARRIVE_CARD,
   arriveImmersive,
   takeArrival,

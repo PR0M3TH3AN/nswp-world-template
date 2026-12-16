@@ -3,11 +3,13 @@ import {
   BITLOGIN_ON_BITPORTAL,
   DEVICES_OUT_EVERY_MS,
   GO_UNANSWERED_S,
+  LEAD_HAND,
   RoomSession,
   addressesFor,
   arrival,
   configure,
   createDevicesOut,
+  createLeadHand,
   devicesOut,
   dropBrought,
   fetchByHash,
@@ -32,7 +34,7 @@ import {
   takeBrought,
   underBitPortal,
   watchBrought
-} from "./shared-NARFUXWU.js";
+} from "./shared-SUCA5H74.js";
 import "./shared-BLLATBJB.js";
 import "./shared-47PVQBUL.js";
 import {
@@ -52,6 +54,7 @@ export {
   BITLOGIN_ON_BITPORTAL,
   DEVICES_OUT_EVERY_MS,
   GO_UNANSWERED_S,
+  LEAD_HAND,
   RoomSession,
   addressesFor,
   arrival,
@@ -59,6 +62,7 @@ export {
   arrivedSettings,
   configure,
   createDevicesOut,
+  createLeadHand,
   currentForm,
   currentSettings,
   devicesOut,
