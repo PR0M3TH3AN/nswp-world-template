@@ -1,8 +1,16 @@
 import {
   addDoorControls,
+  corners,
+  decodeGameLayout,
+  displayed,
+  gameActions,
+  gamePiece,
+  gameRoles,
+  gauge,
+  pigments,
   signInHere,
   vouchedWords
-} from "./shared-LAPQ2HRC.js";
+} from "./shared-FEWYDPKS.js";
 import {
   askWell,
   foundRelays,
@@ -17,7 +25,7 @@ import {
   mountHud,
   mountMenu,
   portHere
-} from "./shared-GZZZIPSD.js";
+} from "./shared-CMVFA3OH.js";
 import {
   markSvg
 } from "./shared-STECH3Q5.js";
@@ -50,7 +58,7 @@ import {
   setShowsPictures,
   showsChat,
   showsPictures
-} from "./shared-PTD3ED57.js";
+} from "./shared-HJ2YS6H2.js";
 import {
   DEFAULT_THEME,
   LOOK_CONTRAST,
@@ -89,10 +97,17 @@ export {
   cleanTheme,
   coloursFromLook,
   contrastRatio,
+  corners,
   createControls,
   createHeldButton,
   createHoldWatch,
+  decodeGameLayout,
+  displayed,
   foundRelays,
+  gameActions,
+  gamePiece,
+  gameRoles,
+  gauge,
   isSummons,
   learnFrom,
   loadPicture,
@@ -103,6 +118,7 @@ export {
   mountMenu,
   onChatChange,
   onPicturesChange,
+  pigments,
   portHere,
   publishBacked,
   queryBacked,

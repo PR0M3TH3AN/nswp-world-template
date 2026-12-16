@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.160.2";
+var KIT_VERSION = "0.161.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -4973,6 +4973,68 @@ var RELAY_PICK = {
 var RELAY_ANSWER_MS = 1500;
 var RELAY_KEEP_MS = 3e4;
 var RELAY_SUBS_PER_SOCKET = 8;
+var AUTH_KIND = 22242;
+var RELAY_AUTH_MS = 4e3;
+function isRelayAuthFor(event, relay, challenge2) {
+  if (!verifyEvent(event) || event.kind !== AUTH_KIND || event.content !== "")
+    return false;
+  const one = (name) => event.tags.filter((t) => t[0] === name);
+  const r = one("relay"), c = one("challenge");
+  return r.length === 1 && c.length === 1 && r[0][1] === relay && c[0][1] === challenge2;
+}
+function signInOn(c, auth) {
+  if (c.signIn)
+    return c.signIn;
+  if (c.ended)
+    return Promise.resolve(false);
+  const attempt = (async () => {
+    if (!c.challenge)
+      await new Promise((resolve2) => {
+        const waiters = c.challengeWait ??= /* @__PURE__ */ new Set();
+        const go = () => {
+          clearTimeout(timer);
+          waiters.delete(go);
+          resolve2();
+        };
+        const timer = setTimeout(go, RELAY_ANSWER_MS);
+        waiters.add(go);
+      });
+    const challenge2 = c.challenge;
+    if (!challenge2 || c.ended)
+      return false;
+    let event = null;
+    try {
+      event = await auth(c.url, challenge2);
+    } catch {
+      event = null;
+    }
+    if (!event || !isRelayAuthFor(event, c.url, challenge2) || c.ended || c.challenge !== challenge2)
+      return false;
+    const sent = event;
+    return new Promise((resolve2) => {
+      const timer = setTimeout(() => finish(false), RELAY_AUTH_MS);
+      const finish = (ok) => {
+        clearTimeout(timer);
+        if (c.authWait?.id === sent.id)
+          c.authWait = void 0;
+        resolve2(ok);
+      };
+      c.authWait = { id: sent.id, done: finish };
+      try {
+        c.ws.send(JSON.stringify(["AUTH", sent]));
+      } catch {
+        finish(false);
+      }
+    });
+  })();
+  c.signIn = attempt;
+  void attempt.then((ok) => {
+    if (!ok && c.signIn === attempt)
+      c.signIn = void 0;
+  });
+  return attempt;
+}
+var wantsAuth = (words) => typeof words === "string" && words.startsWith("auth-required:");
 var conns = /* @__PURE__ */ new Map();
 var keepMs = () => typeof document !== "undefined" ? RELAY_KEEP_MS : 0;
 var relayCounts = { opened: 0, shared: 0 };
@@ -4980,6 +5042,9 @@ function endConn(c, status) {
   if (c.ended)
     return;
   c.ended = true;
+  c.authWait?.done(false);
+  for (const go of [...c.challengeWait ?? []])
+    go();
   clearTimeout(c.idle);
   const list = conns.get(c.url)?.filter((x) => x !== c) ?? [];
   if (list.length)
@@ -5028,6 +5093,16 @@ function joinRelay(url, user) {
       }
       if (!Array.isArray(data))
         return;
+      if (data[0] === "AUTH" && typeof data[1] === "string") {
+        if (made.challenge !== data[1] && made.challenge)
+          made.signIn = void 0;
+        made.challenge = data[1];
+        for (const go of [...made.challengeWait ?? []])
+          go();
+        return;
+      }
+      if (data[0] === "OK" && made.authWait && data[1] === made.authWait.id)
+        return made.authWait.done(data[2] === true);
       for (const u of [...made.users])
         u.heard(data);
     };
@@ -5061,6 +5136,7 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
     let deadline = joinedAt + timeoutMs;
     let hardest = deadline;
     let heardBefore = 0;
+    let signing = false;
     const done = (s) => {
       if (status[url])
         return;
@@ -5118,8 +5194,29 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
           deadline = Math.max(deadline, Math.min(Date.now() + fair, hardest));
         } else if (data[0] === "EOSE")
           done("eose");
-        else if (data[0] === "CLOSED")
-          done(`closed: ${String(data[2] ?? "")}`);
+        else if (data[0] === "CLOSED") {
+          const c = conn;
+          if (!o.auth || signing || !c || !wantsAuth(data[2]))
+            return done(`closed: ${String(data[2] ?? "")}`);
+          signing = true;
+          const refused = `closed: ${String(data[2] ?? "")}`;
+          clearTimeout(timer);
+          void signInOn(c, o.auth).then((ok) => {
+            if (status[url])
+              return;
+            if (!ok || c.ended)
+              return done(refused);
+            try {
+              c.ws.send(JSON.stringify(["REQ", subId, ...filters]));
+            } catch {
+              return done(refused);
+            }
+            const now = Date.now();
+            deadline = now + timeoutMs;
+            hardest = now + timeoutMs + fair;
+            timer = setTimeout(due, timeoutMs);
+          });
+        }
       },
       ended: (s) => done(s)
     };
@@ -5144,11 +5241,12 @@ function latestAddressable(events) {
   }
   return [...best.values()];
 }
-async function publishEvent(relays, event, timeoutMs = 6e3) {
+async function publishEvent(relays, event, timeoutMs = 6e3, o = {}) {
   const status = {};
   await Promise.all([...new Set(relays)].map((url) => new Promise((resolve2) => {
     let conn = null;
     let sent = false;
+    let signing = false;
     const done = (s) => {
       if (status[url])
         return;
@@ -5158,7 +5256,7 @@ async function publishEvent(relays, event, timeoutMs = 6e3) {
         leaveRelay(conn, user);
       resolve2();
     };
-    const timer = setTimeout(() => done("timeout"), timeoutMs);
+    let timer = setTimeout(() => done("timeout"), timeoutMs);
     const user = {
       opened() {
         if (status[url] || sent || !conn)
@@ -5167,8 +5265,28 @@ async function publishEvent(relays, event, timeoutMs = 6e3) {
         conn.ws.send(JSON.stringify(["EVENT", event]));
       },
       heard(data) {
-        if (data[0] === "OK" && data[1] === event.id)
-          done(data[2] ? "ok" : `rejected: ${String(data[3] ?? "")}`);
+        if (data[0] !== "OK" || data[1] !== event.id)
+          return;
+        if (data[2])
+          return done("ok");
+        const refused = `rejected: ${String(data[3] ?? "")}`;
+        const c = conn;
+        if (!o.auth || signing || !c || !wantsAuth(data[3]))
+          return done(refused);
+        signing = true;
+        clearTimeout(timer);
+        void signInOn(c, o.auth).then((ok) => {
+          if (status[url])
+            return;
+          if (!ok || c.ended)
+            return done(refused);
+          try {
+            c.ws.send(JSON.stringify(["EVENT", event]));
+          } catch {
+            return done(refused);
+          }
+          timer = setTimeout(() => done("timeout"), timeoutMs);
+        });
       },
       // As before: a connection that fails says so; one closed with no OK is waited out to the bound.
       ended: (s) => void (s.startsWith("error") && done(s))
@@ -5491,8 +5609,14 @@ var MENU_LIMITS = {
   /** Pixels, for any number in what a client says its menu covers of a world's view, and in a world's `buttons`. */
   covers: 8192,
   /** Boxes in a world's `buttons`: the buttons it draws over its view, which a client's lines keep clear of. */
-  buttons: 8
+  buttons: 8,
+  /** Characters in a message of a conversation a client lends a world (`clientTab.letters`): a session's 8,000. */
+  letter: 8e3,
+  /** Lines of that conversation, the newest: older ones stay with the client. */
+  letterLines: 60
 };
+var UNSEEN_BUT_LINES = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/;
+var UNSEEN_BUT_LINES_ALL = new RegExp(UNSEEN_BUT_LINES.source, "g");
 
 // packages/core/dist/item.js
 var ITEM_LIMITS = {
@@ -7182,7 +7306,8 @@ function fromThesaurus(workIn, timelineIn, renderIn, dataIn) {
         t += len;
       }
       const seed = field(s.id, "seed");
-      return { id: s.id, notes, syllables: wordEndsFromText(syllablesOver(notes, field(s.id, "syllables") ?? []), work.text ?? ""), ...seed !== void 0 ? { seed } : {} };
+      const syllables = phraseEndsFromText(wordEndsFromText(syllablesOver(notes, field(s.id, "syllables") ?? []), work.text ?? ""), work.text ?? "");
+      return { id: s.id, notes, syllables, ...seed !== void 0 ? { seed } : {} };
     });
     const dynamics = curveFor(p.label);
     parts2.push({ id: p.id, label: p.label, kind: "singer", sound: p.label.toLowerCase(), performers, ...dynamics ? { dynamics } : {} });
@@ -7235,10 +7360,24 @@ function wordEndsFromText(syllables, text2) {
   let read = "";
   for (let i = 0; i < out.length; i++) {
     const s = out[i];
-    if (s.text.trim() === "~") continue;
+    if (s.text.trim() === "~") {
+      if (s.wordEnd) read = "";
+      continue;
+    }
     read += lettersOf(s.text);
     if (s.wordEnd || !words.size) {
       if (s.wordEnd) read = "";
+      continue;
+    }
+    const after = out.slice(i + 1).find((x) => x.text.trim() !== "~");
+    const twice = after ? lettersOf(after.text) : "";
+    if (twice && after === out[i + 1] && twice === lettersOf(s.text) && begins.has(read) && !begins.has(read + twice)) {
+      after.text = "~";
+      continue;
+    }
+    if (after?.wordEnd && twice && words.has(read) && !words.has(twice) && !begins.has(read + twice) && read.length > twice.length && lettersOf(s.text).endsWith(twice)) {
+      s.text = withoutLastLetters(s.text, twice.length);
+      read = read.slice(0, -twice.length);
       continue;
     }
     if (out[i + 1]?.text.trim() !== "~") continue;
@@ -7249,6 +7388,44 @@ function wordEndsFromText(syllables, text2) {
         read = "";
       }
     }
+  }
+  return out;
+}
+function withoutLastLetters(text2, n) {
+  const chars = [...text2.normalize("NFC")];
+  let cut = chars.length;
+  for (let seen = 0; cut > 0 && seen < n; cut--) if (/\p{L}/u.test(chars[cut - 1])) seen++;
+  return chars.slice(0, cut).join("");
+}
+function phraseEndsFromText(syllables, text2) {
+  const out = syllables.map((x) => ({ ...x }));
+  if (!out.length || out.some((x) => x.phraseEnd)) return out;
+  const held = (x) => x.text.trim() === "~";
+  const words = [];
+  let open = null;
+  for (let i = 0; i < out.length; i++) {
+    const s = out[i];
+    if (held(s)) continue;
+    if (!open) words.push(open = { letters: "", first: i, last: i });
+    open.letters += lettersOf(s.text);
+    if (s.wordEnd) open = null;
+  }
+  for (let k = 0; k < words.length; k++) words[k].last = (words[k + 1]?.first ?? out.length) - 1;
+  const tokens = text2.split(/\s+/).filter((t) => lettersOf(t));
+  const said2 = tokens.map(lettersOf);
+  const stops = new Set(tokens.flatMap((t, j) => /[,;:.!?]["'’”)\]]*$/.test(t) ? [j] : []));
+  const clauses = [0, ...[...stops].map((j) => j + 1)].filter((j) => j < said2.length);
+  let at = 0;
+  for (let k = 0; k < words.length; k++) {
+    const w = words[k];
+    const next = words[k + 1];
+    const on = said2[at] === w.letters ? at : clauses.find((j) => said2[j] === w.letters) ?? said2.indexOf(w.letters);
+    if (on >= 0) at = on + 1;
+    const rest = !next || out[next.first].start > out[w.last].end + 1e-4;
+    const stop = on >= 0 && stops.has(on);
+    const after = words[k + 2]?.letters;
+    const again = !!next && said2[at] !== next.letters && clauses.some((j) => said2[j] === next.letters && (after === void 0 || j + 1 >= said2.length || said2[j + 1] === after));
+    if (rest || stop || again) out[w.last].phraseEnd = true;
   }
   return out;
 }
