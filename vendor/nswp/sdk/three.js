@@ -172,6 +172,9 @@ import {
   partOnView,
   pictureAverage,
   portalPictureShown,
+  portalWindowNow,
+  publishItem,
+  publishLook,
   readPad,
   readProfile,
   recordClip,
@@ -205,7 +208,9 @@ import {
   voiceRanges,
   warmPrograms,
   watchFresh,
+  whenWindowDrawn,
   whenWindowGone,
+  windowFragment,
   withinBudget,
   worldBagAdd,
   worldGate,
@@ -215,7 +220,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-FULVOIVX.js";
+} from "./shared-27CQXAOP.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -235,7 +240,7 @@ import {
 import {
   addDoorControls,
   vouchedWords
-} from "./shared-FEWYDPKS.js";
+} from "./shared-3GBM6UUE.js";
 import {
   askOwn,
   askWell,
@@ -263,7 +268,7 @@ import {
   wavlakeMatch,
   wavlakeSong
 } from "./shared-KDKERL2P.js";
-import "./shared-STECH3Q5.js";
+import "./shared-WB7VJENQ.js";
 import {
   fullscreenWaiting,
   prefersFullscreen,
@@ -308,7 +313,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-IXP36IAI.js";
+} from "./shared-NR5GDS5N.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -324,7 +329,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-HJ2YS6H2.js";
+} from "./shared-QLO332U4.js";
 import "./shared-MHG6CCPB.js";
 import "./shared-W7K55XR5.js";
 import {
@@ -658,8 +663,11 @@ export {
   partOnView,
   pictureAverage,
   portalPictureShown,
+  portalWindowNow,
   prefersFullscreen,
   publishBacked,
+  publishItem,
+  publishLook,
   queryBacked,
   reachOf,
   readPad,
@@ -725,7 +733,9 @@ export {
   wavlakeMatch,
   wavlakeSong,
   whenSessionGranted,
+  whenWindowDrawn,
   whenWindowGone,
+  windowFragment,
   withinBudget,
   worldBagAdd,
   worldGate,
