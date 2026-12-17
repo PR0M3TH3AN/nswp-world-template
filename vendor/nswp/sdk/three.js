@@ -52,6 +52,7 @@ import {
   SIGN,
   SITE_CHECK_KEPT_MS,
   STICK_REST,
+  STILL_CHECK_EVERY,
   TALK_HINT,
   TALK_PANEL,
   TAP_MS,
@@ -149,6 +150,7 @@ import {
   isDrawnOver,
   isIntense,
   itemIn,
+  keepStill,
   keyIn,
   labelAtlas,
   laySign,
@@ -192,6 +194,7 @@ import {
   showsItems,
   signerAction,
   signerNamed,
+  skipWhileHidden,
   someOf,
   speechSprite,
   speechVoice,
@@ -220,7 +223,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-27CQXAOP.js";
+} from "./shared-6D7LZIOQ.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -480,6 +483,7 @@ export {
   SPRINT,
   STAY_BACK_SEC,
   STICK_REST,
+  STILL_CHECK_EVERY,
   TALK_HINT,
   TALK_PANEL,
   TAP_MS,
@@ -627,6 +631,7 @@ export {
   isDrawnOver,
   isIntense,
   itemIn,
+  keepStill,
   keyIn,
   labelAtlas,
   laySign,
@@ -704,6 +709,7 @@ export {
   showsPictures,
   signerAction,
   signerNamed,
+  skipWhileHidden,
   someOf,
   speechSprite,
   speechVoice,
