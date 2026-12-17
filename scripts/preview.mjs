@@ -1,8 +1,8 @@
 // Takes this world's preview: a 360° picture from the main entrance, which a
 // door or portal elsewhere can show before anyone comes here (spec §5.8), and
 // its small, soft copy (`pano-soft`, NSWP-04: 256×128, a few KB, from the same
-// capture), which every door in a hall shows under its water before, or
-// instead of, the full one.
+// capture), which every door in a hall shows, clear, while the full one
+// loads, or instead of it where a hall never sharpens.
 //
 //   npm run preview                 take the picture, and its soft copy
 //   npm run preview -- --soft-only  keep the picture you have, and make its soft copy from it

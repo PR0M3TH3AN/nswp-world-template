@@ -563,8 +563,8 @@ npm run preview
 ```
 
 It also saves a small, soft copy of the same picture (256 × 128, a few KB),
-which every door in a hall of doors shows under its water before the full
-one, or instead of it. A world whose picture was taken before this can make
+which every door in a hall of doors shows, clear, while the full one loads
+(or instead of it, where a hall never sharpens). A world whose picture was taken before this can make
 its soft copy without retaking the picture:
 
 ```bash

@@ -234,8 +234,8 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   // ctx.dropPortals(gates): take back doors handed over or added, for doors that come and go.
   // ctx.useHall(hall, { section }): a hall of doors (createDoorHall from nswp-sdk/three), placed and added to the
   //   scene by you; its doorways are this world's doors, listed in "Doors here", walkable past where the scene ends.
-  //   Every doorway is water from its first frame, with its world's soft picture under it (a door's `soft`), the full
-  //   one sharpening as the visitor nears (`sharpen: "near"`, or "never"). `arriving: true`: a page's doors appear
+  //   Every doorway is clear glass from its first frame, its world's soft picture (a door's `soft`) a stand-in until
+  //   the full one takes its place as the visitor nears (`sharpen: "near"`, the default since kit 0.168.0, or "never"). `arriving: true`: a page's doors appear
   //   nearest first and settle, the end arch travelling back; `hall.again()` starts over; `endWords(doors)` says
   //   your words over the end of an empty hall ("Search above"), or null for none. `walls: true` (or { color,
   //   height, density, motes }) stands glowing walls behind its doors, following its end arch.
