@@ -7,8 +7,9 @@ import {
   lengths,
   scrollMore,
   skinCss,
-  skinnable
-} from "./shared-STECH3Q5.js";
+  skinnable,
+  wholeTabsBand
+} from "./shared-WB7VJENQ.js";
 import {
   escapeDoes,
   escapeHeld,
@@ -33,7 +34,7 @@ import {
   sayStays,
   sayWhole,
   viewCovers
-} from "./shared-HJ2YS6H2.js";
+} from "./shared-QLO332U4.js";
 import {
   rgb
 } from "./shared-MHG6CCPB.js";
@@ -774,6 +775,17 @@ function mountMenu(port, opts = {}) {
     const most = tabs.scrollWidth - tabs.clientWidth;
     tabsBack.hidden = tabs.scrollLeft <= 6;
     tabsOn.hidden = most <= 6 || tabs.scrollLeft >= most - 6;
+    const more = { left: !tabsBack.hidden, right: !tabsOn.hidden };
+    if (!more.left && !more.right) {
+      tabs.style.removeProperty("mask-image");
+      tabs.style.removeProperty("-webkit-mask-image");
+      return;
+    }
+    const all = [...tabs.children].filter((c) => c instanceof HTMLElement && c.classList.contains("tab"));
+    const band = wholeTabsBand(all.map((c) => ({ x: c.offsetLeft, w: c.offsetWidth })), tabs.scrollLeft, tabs.clientWidth, more, SHEET_LOOK.tabs.more.width);
+    const mask = `linear-gradient(90deg, transparent ${band.from}px, #000 ${band.from}px, #000 ${band.to}px, transparent ${band.to}px)`;
+    tabs.style.setProperty("mask-image", mask);
+    tabs.style.setProperty("-webkit-mask-image", mask);
   };
   const slideTabs = (by) => tabs.scrollBy({ left: by * Math.max(120, tabs.clientWidth * 0.6), behavior: controls.theme.motion ? "smooth" : "auto" });
   tabsBack.addEventListener("click", () => slideTabs(-1));

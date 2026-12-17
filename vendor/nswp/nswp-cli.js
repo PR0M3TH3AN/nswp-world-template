@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.166.1";
+var KIT_VERSION = "0.167.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -5455,27 +5455,208 @@ var MESSAGE_LIMITS = {
   relays: 4
 };
 
-// packages/core/dist/signing.js
-var SIGN_LIMITS = {
-  /** The longest a note's content may be, in characters. */
-  contentChars: 8e3,
-  tags: 60,
-  tagItems: 8,
-  tagChars: 400,
-  /** How long an unlocked signer stays unlocked for a world, at most. Closing the world's page ends it sooner. */
-  grantSec: 4 * 3600,
-  /** No more than this many notes for one world in `perMs`: the pace of a person, not of a script. */
-  burst: 3,
-  perMs: 6e4,
-  /** And no more than this many in an hour. */
-  hourly: 20,
-  /**
-   * A pass is counted apart from notes, so signing in doesn't use up a post: no more than this many passes for
-   * one world in `perMs`, and in an hour. A reader asks once per sign-in and once when a pass runs out.
-   */
-  passBurst: 2,
-  passHourly: 10
+// packages/core/dist/glb.js
+function tintSlot(name) {
+  return typeof name === "string" ? /^tint[:_]([a-z][a-z0-9-]{0,23})$/.exec(name)?.[1] ?? "" : "";
+}
+var MODEL_BUDGET = {
+  /** The most a model file may weigh, in bytes. */
+  bytes: 2e6,
+  /** The most triangles, meshes and materials a model may have. */
+  triangles: 2e4,
+  meshes: 40,
+  materials: 16,
+  /** The longest side of any picture a model's surfaces may use, in pixels. */
+  texture: 1024
 };
+var u32 = (b, at) => (b[at] | b[at + 1] << 8 | b[at + 2] << 16 | b[at + 3] << 24) >>> 0;
+function pictureSize(b) {
+  if (b.length >= 24 && b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71) {
+    const be = (at) => (b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3]) >>> 0;
+    return [be(16), be(20)];
+  }
+  if (b.length >= 4 && b[0] === 255 && b[1] === 216) {
+    for (let at = 2; at + 9 < b.length; ) {
+      if (b[at] !== 255)
+        return null;
+      const marker = b[at + 1];
+      const length = b[at + 2] << 8 | b[at + 3];
+      if (marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204)
+        return [b[at + 7] << 8 | b[at + 8], b[at + 5] << 8 | b[at + 6]];
+      if (length < 2)
+        return null;
+      at += 2 + length;
+    }
+    return null;
+  }
+  if (b.length >= 30 && b[0] === 82 && b[1] === 73 && b[2] === 70 && b[3] === 70 && b[8] === 87 && b[9] === 69 && b[10] === 66 && b[11] === 80) {
+    const kind = String.fromCharCode(b[12], b[13], b[14], b[15]);
+    if (kind === "VP8X")
+      return [1 + (b[24] | b[25] << 8 | b[26] << 16), 1 + (b[27] | b[28] << 8 | b[29] << 16)];
+    if (kind === "VP8 ")
+      return [(b[26] | b[27] << 8) & 16383, (b[28] | b[29] << 8) & 16383];
+    if (kind === "VP8L")
+      return [1 + ((b[22] & 63) << 8 | b[21]), 1 + ((b[24] & 15) << 10 | b[23] << 2 | (b[22] & 192) >> 6)];
+  }
+  return null;
+}
+function measureGlb(bytes) {
+  const read = readGlb(bytes);
+  if (!read.ok)
+    return null;
+  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + u32(bytes, 12))));
+  const list = (name) => Array.isArray(json[name]) ? json[name] : [];
+  const nodes = list("nodes");
+  const meshes = list("meshes");
+  const accessors = list("accessors");
+  const one = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const times = (a, b) => {
+    const o = new Array(16).fill(0);
+    for (let c = 0; c < 4; c++)
+      for (let r = 0; r < 4; r++)
+        for (let k = 0; k < 4; k++)
+          o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+    return o;
+  };
+  const own2 = (n) => {
+    if (Array.isArray(n.matrix) && n.matrix.length === 16)
+      return n.matrix;
+    const [x, y, z, w] = Array.isArray(n.rotation) && n.rotation.length === 4 ? n.rotation : [0, 0, 0, 1];
+    const [sx, sy, sz] = Array.isArray(n.scale) && n.scale.length === 3 ? n.scale : [1, 1, 1];
+    const [tx, ty, tz] = Array.isArray(n.translation) && n.translation.length === 3 ? n.translation : [0, 0, 0];
+    return [
+      (1 - 2 * (y * y + z * z)) * sx,
+      2 * (x * y + z * w) * sx,
+      2 * (x * z - y * w) * sx,
+      0,
+      2 * (x * y - z * w) * sy,
+      (1 - 2 * (x * x + z * z)) * sy,
+      2 * (y * z + x * w) * sy,
+      0,
+      2 * (x * z + y * w) * sz,
+      2 * (y * z - x * w) * sz,
+      (1 - 2 * (x * x + y * y)) * sz,
+      0,
+      tx,
+      ty,
+      tz,
+      1
+    ];
+  };
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  const walk = (index, above, depth) => {
+    const node = nodes[index];
+    if (!node || depth > 32)
+      return;
+    const here = times(above, own2(node));
+    const mesh = typeof node.mesh === "number" ? meshes[node.mesh] : void 0;
+    for (const p of Array.isArray(mesh?.primitives) ? mesh.primitives : []) {
+      const a = accessors[p.attributes?.POSITION ?? -1];
+      const [min, max] = [a?.min, a?.max];
+      if (!Array.isArray(min) || !Array.isArray(max) || min.length !== 3 || max.length !== 3)
+        continue;
+      for (let corner = 0; corner < 8; corner++) {
+        const c = [corner & 1 ? max[0] : min[0], corner & 2 ? max[1] : min[1], corner & 4 ? max[2] : min[2]];
+        for (let i = 0; i < 3; i++) {
+          const v = here[i] * c[0] + here[4 + i] * c[1] + here[8 + i] * c[2] + here[12 + i];
+          lo[i] = Math.min(lo[i], v);
+          hi[i] = Math.max(hi[i], v);
+        }
+      }
+    }
+    for (const child of Array.isArray(node.children) ? node.children : [])
+      walk(child, here, depth + 1);
+  };
+  const scenes = list("scenes");
+  const roots = scenes[typeof json.scene === "number" ? json.scene : 0]?.nodes ?? nodes.map((_, i) => i);
+  for (const root of roots)
+    walk(root, one, 0);
+  if (!lo.every(Number.isFinite) || !hi.every(Number.isFinite))
+    return null;
+  const mm = (x) => Math.max(1e-3, Math.round(x * 1e3) / 1e3);
+  const hex = (c) => Math.round(Math.min(1, Math.max(0, c <= 31308e-7 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)) * 255).toString(16).padStart(2, "0");
+  const tints = [];
+  for (const m of list("materials")) {
+    const slot = tintSlot(m.name);
+    const base = m.pbrMetallicRoughness?.baseColorFactor;
+    const [r, g, b] = Array.isArray(base) && base.length >= 3 ? base : [1, 1, 1];
+    if (slot && !tints.some((t) => t.slot === slot))
+      tints.push({ slot, color: `#${hex(r)}${hex(g)}${hex(b)}` });
+  }
+  return { size: [mm(hi[0] - lo[0]), mm(hi[1] - lo[1]), mm(hi[2] - lo[2])], tints: tints.slice(0, 4), count: read.count };
+}
+function readGlb(bytes, budget = MODEL_BUDGET) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 20 || u32(bytes, 0) !== 1179937895 || u32(bytes, 4) !== 2)
+    return { ok: false, why: "not-glb" };
+  if (bytes.length > budget.bytes)
+    return { ok: false, why: "too-big" };
+  const total = u32(bytes, 8);
+  const jsonLength = u32(bytes, 12);
+  if (total > bytes.length || u32(bytes, 16) !== 1313821514 || 20 + jsonLength > bytes.length)
+    return { ok: false, why: "not-glb" };
+  let json;
+  try {
+    json = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(20, 20 + jsonLength)));
+  } catch {
+    return { ok: false, why: "unreadable" };
+  }
+  if (!json || typeof json !== "object")
+    return { ok: false, why: "unreadable" };
+  const binAt = 20 + jsonLength;
+  const bin = binAt + 8 <= bytes.length && u32(bytes, binAt + 4) === 5130562 ? bytes.subarray(binAt + 8, Math.min(bytes.length, binAt + 8 + u32(bytes, binAt))) : new Uint8Array(0);
+  const list = (name) => Array.isArray(json[name]) ? json[name].filter((x) => !!x && typeof x === "object") : [];
+  if (list("buffers").some((b) => b.uri !== void 0) || list("images").some((i) => i.uri !== void 0))
+    return { ok: false, why: "outside" };
+  if (Array.isArray(json.extensionsRequired) && json.extensionsRequired.some((x) => !budget.extensions?.includes(x)))
+    return { ok: false, why: "needs-more" };
+  const accessors = list("accessors");
+  const views = list("bufferViews");
+  const meshes = list("meshes");
+  let triangles = 0;
+  let parts2 = 0;
+  let morphs = 0;
+  for (const mesh of meshes) {
+    for (const p of Array.isArray(mesh.primitives) ? mesh.primitives : []) {
+      parts2++;
+      if (Array.isArray(p.targets))
+        morphs = Math.max(morphs, p.targets.length);
+      const mode = typeof p.mode === "number" ? p.mode : 4;
+      const from = typeof p.indices === "number" ? p.indices : p.attributes?.POSITION;
+      const count2 = typeof from === "number" && typeof accessors[from]?.count === "number" ? accessors[from].count : 0;
+      triangles += mode === 4 ? Math.floor(count2 / 3) : mode === 5 || mode === 6 ? Math.max(0, count2 - 2) : Math.ceil(count2 / 3);
+    }
+  }
+  let texture = 0;
+  for (const image of list("images")) {
+    const view = typeof image.bufferView === "number" ? views[image.bufferView] : void 0;
+    const at = typeof view?.byteOffset === "number" ? view.byteOffset : 0;
+    const length = typeof view?.byteLength === "number" ? view.byteLength : 0;
+    const size = view && at + length <= bin.length ? pictureSize(bin.subarray(at, at + length)) : null;
+    if (!size)
+      return { ok: false, why: "needs-more" };
+    texture = Math.max(texture, size[0], size[1]);
+  }
+  const materials = list("materials");
+  const joints = /* @__PURE__ */ new Set();
+  for (const skin of list("skins"))
+    for (const j of Array.isArray(skin.joints) ? skin.joints : [])
+      if (typeof j === "number")
+        joints.add(j);
+  const count = {
+    triangles,
+    // What a renderer makes a mesh of is each part of each mesh.
+    meshes: parts2,
+    materials: materials.length,
+    texture,
+    animations: list("animations").map((a) => typeof a.name === "string" ? a.name : "").filter(Boolean).slice(0, 8),
+    materialNames: materials.map((m) => typeof m.name === "string" ? m.name : ""),
+    joints: joints.size,
+    morphs
+  };
+  const within2 = parts2 > 0 && parts2 <= budget.meshes && triangles <= budget.triangles && count.materials <= budget.materials && texture <= budget.texture && count.joints <= (budget.joints ?? Infinity) && morphs <= (budget.morphs ?? Infinity);
+  return within2 ? { ok: true, count } : { ok: false, why: "over-budget" };
+}
 
 // packages/core/dist/selling-terms.js
 var PLATFORM_TERMS_KIND = 30078;
@@ -5600,59 +5781,6 @@ function saleWords(sale) {
   const keep = SHARE_LIMITS.whole - sale.rate - (sale.shop ?? 0);
   return `for sale through ${sale.platform.slice(0, 4)}\u2026, ${sats}${days}: you keep ${percent(keep)}${sale.shop !== void 0 ? `, a shop that sells it ${percent(sale.shop)}` : ""}`;
 }
-
-// packages/core/dist/menu.js
-var MENU_LIMITS = {
-  /**
-   * Tabs in one description: 16 (was 12 until 2026-11-25, when BitPortal's room, with a guest's tabs, had 14 and lost
-   * two without a word). Past it, the rest are left out, and said in the console (`readMenuWorld`).
-   */
-  sections: 16,
-  /** Rows in one tab. */
-  rows: 60,
-  /** Rows in all. */
-  allRows: 200,
-  /** Characters in a row's label, and in any other short line. */
-  label: 120,
-  /** Pixels a side, for a picture. */
-  picture: 256,
-  /** Bytes of description, as JSON, without its pictures. */
-  bytes: 65536,
-  /** Tabs of its own a world may add. */
-  ownTabs: 2,
-  /** Rows in `hand`: what is in the visitor's hand does on its first and second press. */
-  hand: 2,
-  /** Characters in words shown for a moment. */
-  say: 200,
-  /** Characters in the rest of them, shown only when the visitor presses More beside them (`more`). */
-  sayMore: 300,
-  /** Characters of text a `copy` row carries. */
-  copy: 2e3,
-  /** Characters typed into a `field` row. */
-  field: 500,
-  /** Characters in the world's name. */
-  title: 80,
-  /** Characters in a tab's note, and in what a card says at length. */
-  note: 400,
-  /** Bytes in a file the visitor chose for a `file` row: 64 MB. */
-  file: 64 * 1024 * 1024,
-  /** Characters in that file's own name. A longer name is left out, and the file goes without one. */
-  fileName: 255,
-  /** Bytes in a picture or a clip a world hands up to be saved: 64 MB. */
-  save: 64 * 1024 * 1024,
-  /** How many a world may hand up in answer to one press. */
-  saves: 12,
-  /** Pixels, for any number in what a client says its menu covers of a world's view, and in a world's `buttons`. */
-  covers: 8192,
-  /** Boxes in a world's `buttons`: the buttons it draws over its view, which a client's lines keep clear of. */
-  buttons: 8,
-  /** Characters in a message of a conversation a client lends a world (`clientTab.letters`): a session's 8,000. */
-  letter: 8e3,
-  /** Lines of that conversation, the newest: older ones stay with the client. */
-  letterLines: 60
-};
-var UNSEEN_BUT_LINES = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/;
-var UNSEEN_BUT_LINES_ALL = new RegExp(UNSEEN_BUT_LINES.source, "g");
 
 // packages/core/dist/item.js
 var ITEM_LIMITS = {
@@ -6309,209 +6437,6 @@ function howHeld(item) {
   };
 }
 
-// packages/core/dist/glb.js
-function tintSlot(name) {
-  return typeof name === "string" ? /^tint[:_]([a-z][a-z0-9-]{0,23})$/.exec(name)?.[1] ?? "" : "";
-}
-var MODEL_BUDGET = {
-  /** The most a model file may weigh, in bytes. */
-  bytes: 2e6,
-  /** The most triangles, meshes and materials a model may have. */
-  triangles: 2e4,
-  meshes: 40,
-  materials: 16,
-  /** The longest side of any picture a model's surfaces may use, in pixels. */
-  texture: 1024
-};
-var u32 = (b, at) => (b[at] | b[at + 1] << 8 | b[at + 2] << 16 | b[at + 3] << 24) >>> 0;
-function pictureSize(b) {
-  if (b.length >= 24 && b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71) {
-    const be = (at) => (b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3]) >>> 0;
-    return [be(16), be(20)];
-  }
-  if (b.length >= 4 && b[0] === 255 && b[1] === 216) {
-    for (let at = 2; at + 9 < b.length; ) {
-      if (b[at] !== 255)
-        return null;
-      const marker = b[at + 1];
-      const length = b[at + 2] << 8 | b[at + 3];
-      if (marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204)
-        return [b[at + 7] << 8 | b[at + 8], b[at + 5] << 8 | b[at + 6]];
-      if (length < 2)
-        return null;
-      at += 2 + length;
-    }
-    return null;
-  }
-  if (b.length >= 30 && b[0] === 82 && b[1] === 73 && b[2] === 70 && b[3] === 70 && b[8] === 87 && b[9] === 69 && b[10] === 66 && b[11] === 80) {
-    const kind = String.fromCharCode(b[12], b[13], b[14], b[15]);
-    if (kind === "VP8X")
-      return [1 + (b[24] | b[25] << 8 | b[26] << 16), 1 + (b[27] | b[28] << 8 | b[29] << 16)];
-    if (kind === "VP8 ")
-      return [(b[26] | b[27] << 8) & 16383, (b[28] | b[29] << 8) & 16383];
-    if (kind === "VP8L")
-      return [1 + ((b[22] & 63) << 8 | b[21]), 1 + ((b[24] & 15) << 10 | b[23] << 2 | (b[22] & 192) >> 6)];
-  }
-  return null;
-}
-function measureGlb(bytes) {
-  const read = readGlb(bytes);
-  if (!read.ok)
-    return null;
-  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + u32(bytes, 12))));
-  const list = (name) => Array.isArray(json[name]) ? json[name] : [];
-  const nodes = list("nodes");
-  const meshes = list("meshes");
-  const accessors = list("accessors");
-  const one = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-  const times = (a, b) => {
-    const o = new Array(16).fill(0);
-    for (let c = 0; c < 4; c++)
-      for (let r = 0; r < 4; r++)
-        for (let k = 0; k < 4; k++)
-          o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
-    return o;
-  };
-  const own2 = (n) => {
-    if (Array.isArray(n.matrix) && n.matrix.length === 16)
-      return n.matrix;
-    const [x, y, z, w] = Array.isArray(n.rotation) && n.rotation.length === 4 ? n.rotation : [0, 0, 0, 1];
-    const [sx, sy, sz] = Array.isArray(n.scale) && n.scale.length === 3 ? n.scale : [1, 1, 1];
-    const [tx, ty, tz] = Array.isArray(n.translation) && n.translation.length === 3 ? n.translation : [0, 0, 0];
-    return [
-      (1 - 2 * (y * y + z * z)) * sx,
-      2 * (x * y + z * w) * sx,
-      2 * (x * z - y * w) * sx,
-      0,
-      2 * (x * y - z * w) * sy,
-      (1 - 2 * (x * x + z * z)) * sy,
-      2 * (y * z + x * w) * sy,
-      0,
-      2 * (x * z + y * w) * sz,
-      2 * (y * z - x * w) * sz,
-      (1 - 2 * (x * x + y * y)) * sz,
-      0,
-      tx,
-      ty,
-      tz,
-      1
-    ];
-  };
-  const lo = [Infinity, Infinity, Infinity];
-  const hi = [-Infinity, -Infinity, -Infinity];
-  const walk = (index, above, depth) => {
-    const node = nodes[index];
-    if (!node || depth > 32)
-      return;
-    const here = times(above, own2(node));
-    const mesh = typeof node.mesh === "number" ? meshes[node.mesh] : void 0;
-    for (const p of Array.isArray(mesh?.primitives) ? mesh.primitives : []) {
-      const a = accessors[p.attributes?.POSITION ?? -1];
-      const [min, max] = [a?.min, a?.max];
-      if (!Array.isArray(min) || !Array.isArray(max) || min.length !== 3 || max.length !== 3)
-        continue;
-      for (let corner = 0; corner < 8; corner++) {
-        const c = [corner & 1 ? max[0] : min[0], corner & 2 ? max[1] : min[1], corner & 4 ? max[2] : min[2]];
-        for (let i = 0; i < 3; i++) {
-          const v = here[i] * c[0] + here[4 + i] * c[1] + here[8 + i] * c[2] + here[12 + i];
-          lo[i] = Math.min(lo[i], v);
-          hi[i] = Math.max(hi[i], v);
-        }
-      }
-    }
-    for (const child of Array.isArray(node.children) ? node.children : [])
-      walk(child, here, depth + 1);
-  };
-  const scenes = list("scenes");
-  const roots = scenes[typeof json.scene === "number" ? json.scene : 0]?.nodes ?? nodes.map((_, i) => i);
-  for (const root of roots)
-    walk(root, one, 0);
-  if (!lo.every(Number.isFinite) || !hi.every(Number.isFinite))
-    return null;
-  const mm = (x) => Math.max(1e-3, Math.round(x * 1e3) / 1e3);
-  const hex = (c) => Math.round(Math.min(1, Math.max(0, c <= 31308e-7 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)) * 255).toString(16).padStart(2, "0");
-  const tints = [];
-  for (const m of list("materials")) {
-    const slot = tintSlot(m.name);
-    const base = m.pbrMetallicRoughness?.baseColorFactor;
-    const [r, g, b] = Array.isArray(base) && base.length >= 3 ? base : [1, 1, 1];
-    if (slot && !tints.some((t) => t.slot === slot))
-      tints.push({ slot, color: `#${hex(r)}${hex(g)}${hex(b)}` });
-  }
-  return { size: [mm(hi[0] - lo[0]), mm(hi[1] - lo[1]), mm(hi[2] - lo[2])], tints: tints.slice(0, 4), count: read.count };
-}
-function readGlb(bytes, budget = MODEL_BUDGET) {
-  if (!(bytes instanceof Uint8Array) || bytes.length < 20 || u32(bytes, 0) !== 1179937895 || u32(bytes, 4) !== 2)
-    return { ok: false, why: "not-glb" };
-  if (bytes.length > budget.bytes)
-    return { ok: false, why: "too-big" };
-  const total = u32(bytes, 8);
-  const jsonLength = u32(bytes, 12);
-  if (total > bytes.length || u32(bytes, 16) !== 1313821514 || 20 + jsonLength > bytes.length)
-    return { ok: false, why: "not-glb" };
-  let json;
-  try {
-    json = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(20, 20 + jsonLength)));
-  } catch {
-    return { ok: false, why: "unreadable" };
-  }
-  if (!json || typeof json !== "object")
-    return { ok: false, why: "unreadable" };
-  const binAt = 20 + jsonLength;
-  const bin = binAt + 8 <= bytes.length && u32(bytes, binAt + 4) === 5130562 ? bytes.subarray(binAt + 8, Math.min(bytes.length, binAt + 8 + u32(bytes, binAt))) : new Uint8Array(0);
-  const list = (name) => Array.isArray(json[name]) ? json[name].filter((x) => !!x && typeof x === "object") : [];
-  if (list("buffers").some((b) => b.uri !== void 0) || list("images").some((i) => i.uri !== void 0))
-    return { ok: false, why: "outside" };
-  if (Array.isArray(json.extensionsRequired) && json.extensionsRequired.some((x) => !budget.extensions?.includes(x)))
-    return { ok: false, why: "needs-more" };
-  const accessors = list("accessors");
-  const views = list("bufferViews");
-  const meshes = list("meshes");
-  let triangles = 0;
-  let parts2 = 0;
-  let morphs = 0;
-  for (const mesh of meshes) {
-    for (const p of Array.isArray(mesh.primitives) ? mesh.primitives : []) {
-      parts2++;
-      if (Array.isArray(p.targets))
-        morphs = Math.max(morphs, p.targets.length);
-      const mode = typeof p.mode === "number" ? p.mode : 4;
-      const from = typeof p.indices === "number" ? p.indices : p.attributes?.POSITION;
-      const count2 = typeof from === "number" && typeof accessors[from]?.count === "number" ? accessors[from].count : 0;
-      triangles += mode === 4 ? Math.floor(count2 / 3) : mode === 5 || mode === 6 ? Math.max(0, count2 - 2) : Math.ceil(count2 / 3);
-    }
-  }
-  let texture = 0;
-  for (const image of list("images")) {
-    const view = typeof image.bufferView === "number" ? views[image.bufferView] : void 0;
-    const at = typeof view?.byteOffset === "number" ? view.byteOffset : 0;
-    const length = typeof view?.byteLength === "number" ? view.byteLength : 0;
-    const size = view && at + length <= bin.length ? pictureSize(bin.subarray(at, at + length)) : null;
-    if (!size)
-      return { ok: false, why: "needs-more" };
-    texture = Math.max(texture, size[0], size[1]);
-  }
-  const materials = list("materials");
-  const joints = /* @__PURE__ */ new Set();
-  for (const skin of list("skins"))
-    for (const j of Array.isArray(skin.joints) ? skin.joints : [])
-      if (typeof j === "number")
-        joints.add(j);
-  const count = {
-    triangles,
-    // What a renderer makes a mesh of is each part of each mesh.
-    meshes: parts2,
-    materials: materials.length,
-    texture,
-    animations: list("animations").map((a) => typeof a.name === "string" ? a.name : "").filter(Boolean).slice(0, 8),
-    materialNames: materials.map((m) => typeof m.name === "string" ? m.name : ""),
-    joints: joints.size,
-    morphs
-  };
-  const within2 = parts2 > 0 && parts2 <= budget.meshes && triangles <= budget.triangles && count.materials <= budget.materials && texture <= budget.texture && count.joints <= (budget.joints ?? Infinity) && morphs <= (budget.morphs ?? Infinity);
-  return within2 ? { ok: true, count } : { ok: false, why: "over-budget" };
-}
-
 // packages/core/dist/play.js
 var PLAY_LIMITS = {
   /** The fastest anything may be sent out, in metres a second. */
@@ -6661,6 +6586,8 @@ function makeItem(glb, o) {
   }
   let script;
   if (o.script !== void 0) {
+    if (kind !== "held")
+      return no2("script", `A script runs only while its item is held, and a ${kind} thing is never in a hand: make it held, or leave the script out.`);
     const bytes = typeof o.script === "string" ? new TextEncoder().encode(o.script) : o.script;
     let text2 = "";
     try {
@@ -6702,6 +6629,84 @@ function makeItem(glb, o) {
     notes.push(guessed);
   return { ok: true, item, files, size: measured.size, count: measured.count, notes };
 }
+
+// packages/core/dist/make-look.js
+var LOOK_ASK_PARTS = [...LOOK_COLORS, ...Object.keys(LOOK_PARTS), "eye", "chest"];
+
+// packages/core/dist/signing.js
+var SIGN_LIMITS = {
+  /** The longest a note's content may be, in characters. */
+  contentChars: 8e3,
+  tags: 60,
+  tagItems: 8,
+  tagChars: 400,
+  /** How long an unlocked signer stays unlocked for a world, at most. Closing the world's page ends it sooner. */
+  grantSec: 4 * 3600,
+  /** No more than this many notes for one world in `perMs`: the pace of a person, not of a script. */
+  burst: 3,
+  perMs: 6e4,
+  /** And no more than this many in an hour. */
+  hourly: 20,
+  /**
+   * A pass is counted apart from notes, so signing in doesn't use up a post: no more than this many passes for
+   * one world in `perMs`, and in an hour. A reader asks once per sign-in and once when a pass runs out.
+   */
+  passBurst: 2,
+  passHourly: 10
+};
+
+// packages/core/dist/menu.js
+var MENU_LIMITS = {
+  /**
+   * Tabs in one description: 16 (was 12 until 2026-11-25, when BitPortal's room, with a guest's tabs, had 14 and lost
+   * two without a word). Past it, the rest are left out, and said in the console (`readMenuWorld`).
+   */
+  sections: 16,
+  /** Rows in one tab. */
+  rows: 60,
+  /** Rows in all. */
+  allRows: 200,
+  /** Characters in a row's label, and in any other short line. */
+  label: 120,
+  /** Pixels a side, for a picture. */
+  picture: 256,
+  /** Bytes of description, as JSON, without its pictures. */
+  bytes: 65536,
+  /** Tabs of its own a world may add. */
+  ownTabs: 2,
+  /** Rows in `hand`: what is in the visitor's hand does on its first and second press. */
+  hand: 2,
+  /** Characters in words shown for a moment. */
+  say: 200,
+  /** Characters in the rest of them, shown only when the visitor presses More beside them (`more`). */
+  sayMore: 300,
+  /** Characters of text a `copy` row carries. */
+  copy: 2e3,
+  /** Characters typed into a `field` row. */
+  field: 500,
+  /** Characters in the world's name. */
+  title: 80,
+  /** Characters in a tab's note, and in what a card says at length. */
+  note: 400,
+  /** Bytes in a file the visitor chose for a `file` row: 64 MB. */
+  file: 64 * 1024 * 1024,
+  /** Characters in that file's own name. A longer name is left out, and the file goes without one. */
+  fileName: 255,
+  /** Bytes in a picture or a clip a world hands up to be saved: 64 MB. */
+  save: 64 * 1024 * 1024,
+  /** How many a world may hand up in answer to one press. */
+  saves: 12,
+  /** Pixels, for any number in what a client says its menu covers of a world's view, and in a world's `buttons`. */
+  covers: 8192,
+  /** Boxes in a world's `buttons`: the buttons it draws over its view, which a client's lines keep clear of. */
+  buttons: 8,
+  /** Characters in a message of a conversation a client lends a world (`clientTab.letters`): a session's 8,000. */
+  letter: 8e3,
+  /** Lines of that conversation, the newest: older ones stay with the client. */
+  letterLines: 60
+};
+var UNSEEN_BUT_LINES = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/;
+var UNSEEN_BUT_LINES_ALL = new RegExp(UNSEEN_BUT_LINES.source, "g");
 
 // packages/core/dist/file-hosts.js
 var NOT_PUBLIC = /(^|\.)(local|localhost|internal|test|home\.arpa)$/;
