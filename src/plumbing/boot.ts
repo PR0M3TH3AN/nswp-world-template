@@ -18,7 +18,8 @@ import * as THREE from "three";
 import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
 import { arrival, configure, createLeadHand, doorCard, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, throughDoorway, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace, leadsToMainPlace, mainDoorTries } from "nswp-sdk/home";
-import { addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms, checkHallDoor } from "nswp-sdk/three";
+import { wristSlider } from "./wrist.js";
+import { createPerformanceMonitor, addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms, checkHallDoor } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -542,7 +543,11 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const talks = new Set<Talk>();
   const talkFaces = new Map<Talk, { speaking(seconds: number): void; isSpeaking?: boolean }>();
   let stories: Promise<StoryStore> | null = null;
+  const monitor = createPerformanceMonitor(renderer, scene, {
+    blocked: () => !!ctx.editingBlocked?.(true) || !!ctx.crossingActive?.(),
+  });
   const ctx: SceneContext = {
+    monitor,
     // For a world with an editor of its own: the same five as the kit's own worlds hand theirs (NSWP sites/shared/world.ts).
     editorCovered: () => renderer.xr.isPresenting || hud.open || !!panels?.keyboard.open || crossing.holding,
     editMenu: (tab) => hud.setOpen(true, tab),
@@ -553,13 +558,15 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     gameArm: () => xrConsole.gameAnchor,
     gameHealth: () => playNow?.health,
     gameItems: () => itemsRule !== "none",
+    itemUsesPress: () => !!playNow?.does?.use,
     crossingActive: () => crossing.state !== "none",
     gamePosition: () => rig.position,
     editorRayBlocked: (slot) => {
       aimFrom(controllers[slot]!);
       return !!(xrConsole.pick(raycaster) || panels?.pick(raycaster) || crossing.pick(raycaster));
     },
-    editingBlocked: () => xrConsole.open || !!panels?.keyboard.open || !!panels?.library.showing || crossing.holding,
+    editorPaletteOpen: () => paletteOpen(),
+    editingBlocked: (allowPalette = false) => (xrConsole.open && !(allowPalette && paletteOpen())) || !!panels?.keyboard.open || !!panels?.library.showing || crossing.holding,
     editView: (change, landing) =>
       faded(() => {
         stroll.stop();
@@ -641,6 +648,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     acoustics: (acoustics: unknown) => sounds.setAcoustics(acoustics),
     audio: { context: sounds.context, music: sounds.input("music"), effects: sounds.input("effects") },
     nextMusic: () => sounds.nextPiece(),
+    stopPlaylist: () => sounds.stopPlaylist?.(),
     holdMusicBack: (reason: string) => sounds.holdBack(reason),
     captions: (performer, options = {}) => new Captions(performer, document.body, { ...options, sounds }),
     arrival: context,
@@ -903,7 +911,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // In a headset the page can't be seen, so the same controls go on a console in the scene.
   // Words asked for in the headset (a row to type in, the chat panel) come on the kit's keyboard, as in the kit's own
   // worlds: the panels make it, further down.
-  const xrConsole = createConsole(controls, { renderer, rig, ask: (o) => panels?.keyboard.ask(o) ?? Promise.resolve(null) });
+  const palette = (section: string) => !!section && controls.menuOf === "world" && section === handle.editorPalette?.();
+  const paletteOpen = (): boolean => xrConsole.open && palette(xrConsole.section);
+  const xrConsole: XrConsole = createConsole(controls, { renderer, rig, keepWrist: palette, ask: (o) => panels?.keyboard.ask(o) ?? Promise.resolve(null) });
   keptInSight.push(xrConsole.group);
   scene.add(xrConsole.group);
   hooks.console = xrConsole;
@@ -1348,9 +1358,29 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const controllers: THREE.Group[] = [];
   // Which hand pointing follows when both point (`createLeadHand`): the one that last pressed, or moved of itself.
   const leadHand = createLeadHand();
+  const slider = wristSlider(
+    () => renderer.xr.isPresenting && paletteOpen() && !panels?.keyboard.open && !panels?.library.showing && crossing.state === "none"
+      ? xrConsole.section : undefined,
+    (id, value) => controls.run(id, String(value)),
+  );
+  renderer.xr.addEventListener("sessionend", slider.cancel);
   for (let i = 0; i < 2; i++) {
     const c = renderer.xr.getController(i);
-    c.addEventListener("selectstart", () => leadHand.pressed(i));
+    // A drag owns its trigger through release, even if the hand leaves the sheet.
+    let captured = false;
+    c.addEventListener("selectstart", () => {
+      leadHand.pressed(i);
+      captured = false;
+      if (!paletteOpen()) return;
+      aimFrom(c);
+      const hit = xrConsole.pick(raycaster);
+      const grab = hit && xrConsole.grabSlider?.(hit);
+      if (grab) {
+        const grip = renderer.xr.getControllerGrip(i);
+        captured = slider.begin(i, grip.visible ? grip : c, grab);
+      }
+    });
+    c.addEventListener("selectend", () => slider.end(i));
     c.add(
       new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -5)]),
@@ -1358,13 +1388,14 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       ),
     );
     c.addEventListener("select", () => {
-      if (input?.claimed(i)) return; // that pinch picked something up; it wasn't a press
+      if (captured || input?.claimed(i)) return; // that pinch picked something up; it wasn't a press
       state.lastSelect = i;
       const door = doorHit(aimAnyFrom(c)); // leaves the ray pointing where this hand points
       // While the keyboard is up it is in front of everything, the console's own button included.
       const key = panels?.keyboard.pick(raycaster) ?? null;
       const button = key ? null : xrConsole.pick(raycaster);
       const onPanel = key ?? (button ? null : (panels?.pick(raycaster) ?? null));
+      if (!button && !onPanel && paletteOpen()) return;
       // A thing the scene said a meaning of, where this hand points ("Press the bell to start", a character that
       // talks): the trigger means it, as a click does. As the kit's worlds; before, a template world's things meant
       // nothing to a headset's trigger.
@@ -1885,7 +1916,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     camera,
     ...(selfLook ? { look: selfLook } : {}),
     ...(sayRecording ? { recording: sayRecording } : {}),
-    hide: () => [xrConsole.group, reticle, ...(handle.hideFromPreview ?? [])],
+    hide: () => [xrConsole.group, reticle, ...(monitor.panel ? [monitor.panel] : []), ...(handle.hideFromPreview ?? [])],
     name: config.world.title,
   });
 
@@ -1893,7 +1924,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // A 360° picture from the main entrance, for doors that lead here (spec §5.8).
   hooks.capturePreview = async (width = 2048) => {
     const main = config.entryPoints["main-entrance"] ?? entry;
-    const blob = await capturePanorama(renderer, scene, new THREE.Vector3(main.position[0], main.position[1] + 1.6, main.position[2]), { width, hide: [...(handle.hideFromPreview ?? []), ...doorWindows] });
+    const blob = await capturePanorama(renderer, scene, new THREE.Vector3(main.position[0], main.position[1] + 1.6, main.position[2]), { width, hide: [...(monitor.panel ? [monitor.panel] : []), ...(handle.hideFromPreview ?? []), ...doorWindows] });
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let binary = "";
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
@@ -1912,6 +1943,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     crossing.arrive({ title: config.world.title, address: location.host, ready: opened, hold: () => offered });
   }
   state.vrSupported = await addViewControls(controls, {
+    monitor,
     renderer,
     rig,
     camera,
@@ -2173,6 +2205,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     });
     guard("the menu", () => {
       xrConsole.update(dt, camera, renderer.xr.isPresenting);
+      slider.update();
       if (panels!.keyboard.open) xrConsole.group.visible = false;
     });
     guard("what is pointed at", () => {

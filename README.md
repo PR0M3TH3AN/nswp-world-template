@@ -403,6 +403,18 @@ and they appear in both. A scene with an interface of its own can turn the
 controls down to one small mark in a corner (`"quiet"`), as the example game
 does, or set that for the whole world in `world.json`.
 
+**Wrist editing.** A scene with a world menu workspace can return
+`editorPalette: () => "tools"` from `buildScene`, using its own workspace tab
+ID. While that tab is open, a trigger can grab a slider and the hand can move
+along its axis. Use `ctx.editingBlocked?.(true)` and
+`ctx.editorRayBlocked?.(slot)` to keep editing beside the palette. The
+visitor menu, keyboard and crossings still take priority.
+
+**Local performance.** The scene and **View → Performance monitor** share
+`ctx.monitor`. A scene can supply its own detail counts through
+`ctx.monitor.options.detail` when the meter is available. The display pauses
+for the visitor menu and stays out of photos and door previews.
+
 **Your style on the controls.** `"ui"` in `world.json` draws them in your
 world's style: `{ "hud": "restyled", "skin": { "accent": "#ff9f1c",
 "corners": "square", "type": "mono", "icons": "bold", "bar": "top" } }`.

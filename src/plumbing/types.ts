@@ -2,7 +2,7 @@
 import type * as THREE from "three";
 import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@nswp/core";
 import type { Footprint, GlowWalls, GlowWallsOptions, MeshBuilder, PortalGate, Seat, V3 } from "nswp-sdk/home";
-import type { Talk, Achievements, DoorHall, FigureStyle, GrabOptions, HowHeld, OwnHeldDoes, OwnHold, PanelContent, PanelPlace, RoomHead, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
+import type { PerformanceMonitor, Talk, Achievements, DoorHall, FigureStyle, GrabOptions, HowHeld, OwnHeldDoes, OwnHold, PanelContent, PanelPlace, RoomHead, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
 import type { Captions, JukeboxChannel, Performer } from "nswp-sdk/music";
 import type { Conversation, DialogueHost } from "nswp-sdk/dialogue";
@@ -110,12 +110,16 @@ export interface PortalOptions {
 }
 
 export interface SceneContext {
+  /** The View tab's local XR meter. Set monitor.options.detail to supply scene counters. */
+  monitor?: PerformanceMonitor;
+  /** Is the editor's own non-modal wrist workspace up? */
+  editorPaletteOpen?(): boolean;
   /**
    * For a world with an editor of its own (building in the world, as the Forge does). Whatever the kit has open over
    * the world (its menu in a headset, the keyboard, the panels' library, a crossing's walls) has the editor's input,
-   * so the editor waits while `editingBlocked()` is true.
+   * so the editor waits while `editingBlocked()` is true. Pass true to keep working beside its own wrist palette.
    */
-  editingBlocked?(): boolean;
+  editingBlocked?(allowPalette?: boolean): boolean;
   /** Is the ray of controller `slot` (0 or 1) on something of the kit's (its menu, a panel, a crossing)? Then it isn't the editor's. */
   editorRayBlocked?(slot: number): boolean;
   /** Is the view covered (in a headset, the menu or the keyboard open, a crossing's walls up)? An editor's on-screen tools hide then. */
@@ -139,6 +143,8 @@ export interface SceneContext {
   gameHealth?(): { value: number; full: number } | undefined;
   /** May items be used here at all (world.json's `items` is not "none")? A game's item tools hide when not. */
   gameItems?(): boolean;
+  /** The current held item takes the player's primary press. */
+  itemUsesPress?(): boolean;
   /** Are a crossing's walls up (leaving for or arriving from a world)? A game's HUD stops while they are. */
   crossingActive?(): boolean;
   /** Where the visitor stands: the rig's position, their feet on the floor (the camera is the head). */
@@ -190,6 +196,8 @@ export interface SceneContext {
   audio: { context: BaseAudioContext; music: AudioNode; effects: AudioNode };
   /** Go on to the next piece of this world's music now, keeping the visitor's mix. False where it has one piece, or none. */
   nextMusic?(): boolean;
+  /** Stop this world's playlist without changing the visitor's sound settings. */
+  stopPlaylist?(): void;
   /**
    * Step the place's music back to a tenth for a moment of this world's own (a performance, a speech), and have it
    * back by calling what this returns. Counted with every other reason: the music comes up only when all let go.
@@ -351,6 +359,8 @@ export interface SceneContext {
 }
 
 export interface SceneHandle {
+  /** Opt in by naming the active world menu workspace tab. The visitor menu stays modal. */
+  editorPalette?(): string | undefined;
   update?(t: number, dt: number): void;
   /** Leave the cursor with a desktop editor for now (true), without changing the visitor's own settings. Asked by the kit's desk controls. */
   freeCursor?(): boolean;
