@@ -19,7 +19,7 @@ import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanI
 import { arrival, configure, createLeadHand, doorCard, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, throughDoorway, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace, leadsToMainPlace, mainDoorTries } from "nswp-sdk/home";
 import { wristSlider } from "./wrist.js";
-import { createPerformanceMonitor, addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms, checkHallDoor } from "nswp-sdk/three";
+import { createPortalWalk, type Contact, createPerformanceMonitor, addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms, checkHallDoor } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -136,7 +136,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // A headset session carried from the site before is asked for now, before anything is built, and held in the kit's
   // quiet room until the view takes it over (addViewControls). Asked for, too, where the arrival says they came from a
   // headset. Nothing happens where neither is so (the kit's docs/controls-kit.md, "Asked for at once").
-  arriveImmersive({ title: (configJson as unknown as WorldConfig).world.title });
+  const mode = new URLSearchParams(location.search).get("crossing");
+  const wormhole = mode !== "legacy";
+  arriveImmersive({ ...(wormhole ? { style: "wormhole" as const } : {}), title: (configJson as unknown as WorldConfig).world.title });
   // Before anything else: read the arrival context and scrub it from the
   // address, so it can't linger in history or be read by later code (spec §4.4).
   const { context, warnings } = arrival.read();
@@ -719,7 +721,12 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // The crossing's room is drawn over everything where it stands. The visitor's own hands and console are drawn
   // over it: they are added to this as they are made.
   const keptInSight: THREE.Object3D[] = [rig];
-  const crossing = createCrossing({ scene, camera, accent: controls.theme.accent, motion: () => controls.theme.motion, keep: keptInSight });
+  const doorWalk = createPortalWalk();
+  const crossing = createCrossing({
+    style: wormhole ? "wormhole" : "chamber",
+    showControls: () => offered,
+    animated: mode === "animated" ? true : mode === "static" ? false : undefined,
+    scene, camera, accent: controls.theme.accent, motion: () => controls.theme.motion, keep: keptInSight });
   hooks.crossing = () => crossing.state;
   const hostOf = (url: string | undefined) => {
     try {
@@ -745,37 +752,51 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
    */
   let waitingOn: THREE.Object3D | null = null;
   let cameFrom = 1;
-  const waitOn = (door: THREE.Object3D) => {
-    waitingOn = door;
-    cameFrom = fromDoorway(door, camera.getWorldPosition(new THREE.Vector3()));
+  let generation = 0;
+  let unanswered = false;
+  const watch = (door?: THREE.Object3D, contact?: Contact) => {
+    waitingOn = door ?? null;
+    if (door) cameFrom = contact?.side ?? fromDoorway(door, camera.getWorldPosition(new THREE.Vector3()));
+    const id = ++generation;
+    return {
+      stayed: () => { if (id === generation) letGo(true); },
+      unanswered: () => { if (id === generation && state.left === "walked") unanswered = true; },
+    };
   };
   const letGo = (say: boolean) => {
+    if (!state.leaving) return;
     const door = waitingOn;
-    if (!door || !state.leaving) return;
+    generation++;
+    unanswered = false;
+    doorWalk.reset();
+    crossing.preview({ cover: false });
     waitingOn = null;
     state.leaving = false;
     document.body.classList.remove("leaving");
     if (crossing.state === "leaving" || crossing.state === "shut") crossing.dismiss();
     if (!say) return;
-    stepOutOfDoor(door, rig, camera, cameFrom);
-    controls.say(DOOR_STAYED.words);
+    if (door) stepOutOfDoor(door, rig, camera, cameFrom);
+    controls.say(door ? DOOR_STAYED.words : LINK_STAYED);
   };
-  const go = async (gate: PortalGate, how: "chosen" | "walked" = "chosen") => {
+  const go = async (gate: PortalGate, how: "chosen" | "walked" = "chosen", contact?: Contact) => {
+    if (!shown(gate) || !gate.group.parent || !gates.includes(gate)) return;
     // The door to the main place goes as the Travel tab's first row does.
-    if (gate === mainDoorGate) return goMain();
+    if (gate === mainDoorGate) return goMain(contact);
     if (state.leaving) return;
     state.leaving = true;
     state.left = how;
     stopWalking();
     sounds.play("cross");
-    // The door's water ripples where they cross: from the point of it nearest them.
+    const watcher = watch(gate.group, contact);
+    if (wormhole && how === "walked") crossing.coverNow();
+    if (wormhole) presenceNow?.setTransit(true);
+    // Legacy water remains reactive. Glass never announces travel before the Airlock.
     const w = windowOf.get(gate);
     if (w) ripplePortal(w, camera.getWorldPosition(new THREE.Vector3()));
     // A hall's doorway is named as its sign names it, and may lead to a world known only by its address on Nostr.
     const hallDoor = hallOf.get(gate)?.doorOf(gate);
     if (how === "chosen") await crossing.leave({ title: hallDoor?.label ?? String(gate.group.userData.label ?? "another place"), address: hostOf(gate.destination.url) || (hallDoor ? "a world on Nostr" : "") });
-    document.body.classList.add("leaving");
-    waitOn(gate.group);
+    if (!wormhole) document.body.classList.add("leaving");
     // What the door shows of where it leads, for a browser that takes doors itself to show on its Airlock's page
     // (the kit's `doorCard`; NSWP docs/backlog/the-door-card.md): its sign and its picture by hash, and for a hall's
     // door the summary of its announcement where the kit checked it names this place, and the announcement itself.
@@ -787,7 +808,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
         ? { summary: checkHallDoor(hallDoor).world?.summary, image: hallDoor.picture, announcement: hallDoor.announcement }
         : hash ? { image: { url: new URL(`doors/${hash}.webp`, document.baseURI).href, sha256: hash } } : {}),
     });
-    await portal.go(gate.destination, { xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow(), stayed: () => letGo(true), card });
+    await portal.go(gate.destination, { xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow(), ...watcher, card }).catch(watcher.stayed);
   };
   const goHome = async () => {
     const back = arrival.returnAirlock();
@@ -795,8 +816,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     state.leaving = true;
     sounds.play("cross");
     await crossing.leave({ title: "home", address: hostOf(back) });
-    document.body.classList.add("leaving");
-    await portal.home({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() });
+    if (!wormhole) document.body.classList.add("leaving");
+    const watcher = watch();
+    const went = await portal.home({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() }).catch(() => false);
+    if (!went) watcher.stayed();
   };
   const goToDoors = async () => {
     const back = arrival.returnAirlock();
@@ -804,8 +827,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     state.leaving = true;
     sounds.play("cross");
     await crossing.leave({ title: "your doors", address: hostOf(back) });
-    document.body.classList.add("leaving");
-    await portal.doors({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() });
+    if (!wormhole) document.body.classList.add("leaving");
+    const watcher = watch();
+    const went = await portal.doors({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() }).catch(() => false);
+    if (!went) watcher.stayed();
   };
   // The visitor's main place (Cyberspace, under BitPortal), where their client names one: the Travel tab's first row
   // (the owner, 2026-12-03: "all travel tab UIs need to have it as the top link"), and a door to it near where they
@@ -813,13 +838,15 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const mainPlace = arrival.mainPlace();
   /** The door to the main place, where the kit placed one: among `gates`, listed in no "Doors here". */
   let mainDoorGate: PortalGate | null = null;
-  const goMain = async () => {
+  const goMain = async (contact?: Contact) => {
     if (!mainPlace || state.leaving) return;
     state.leaving = true;
     sounds.play("cross");
     await crossing.leave({ title: mainPlace.title, address: hostOf(mainPlace.url) });
-    document.body.classList.add("leaving");
-    await portal.main({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() });
+    if (!wormhole) document.body.classList.add("leaving");
+    const watcher = watch(mainDoorGate?.group, contact);
+    const went = await portal.main({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() }).catch(() => false);
+    if (!went) watcher.stayed();
   };
   hooks.goThrough = async (i) => {
     const gate = gates[i];
@@ -840,20 +867,15 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     stopWalking();
     sounds.play("cross");
     await crossing.leave({ title, address: url ? hostOf(url) : "BitPortal" });
-    document.body.classList.add("leaving");
+    if (!wormhole) document.body.classList.add("leaving");
+    const watcher = watch();
     await portal.go({ ...(url ? { url } : {}), ...(naddr ? { naddr } : {}), ...(entryPoint ? { entryPoint } : {}) }, {
       xrSession: renderer.xr.getSession(),
       ...travelling(),
       moving: movingNow(),
       ask: true,
-      stayed: () => {
-        if (!state.leaving) return;
-        state.leaving = false;
-        document.body.classList.remove("leaving");
-        if (crossing.state === "leaving" || crossing.state === "shut") crossing.dismiss();
-        controls.say(LINK_STAYED);
-      },
-    });
+      ...watcher,
+    }).catch(watcher.stayed);
   };
   controls.chat.onFollow((url) => void goLink(url));
 
@@ -1041,7 +1063,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // Where the visitor may stand is the scene's to say (walls, edges). Movement
   // of every kind asks first, so a scene blocks all of them in one place.
   // Where the scene lets them, or along a hall of doors it stands, however far it runs.
-  const groundAllows = (x: number, z: number) => crossing.allows(x, z) && ((handle.canStand?.(x, z) ?? true) || halls.some((h) => h.hall.canStand(x, z)));
+  const walkable = (x: number, z: number) => (handle.canStand?.(x, z) ?? true) || halls.some((h) => wormhole ? h.hall.canStandThrough(x, z) : h.hall.canStand(x, z));
+  const groundAllows = (x: number, z: number) => (unanswered || crossing.allows(x, z)) && walkable(x, z);
   // And nobody stands in a solid thing (`ctx.solid`: a bench, a plinth): the keys, a tap's walk, a stick and a
   // headset's step all stop at its edge, a person's width away.
   const canStand = (x: number, z: number) => groundAllows(x, z) && !solids.blocks(x, z);
@@ -1076,6 +1099,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const headAt = new THREE.Vector3();
   /** Move the visitor's head towards (x, z) in a straight line, stopping at the first place they may not stand. */
   const moveTowards = (x: number, z: number) => {
+    doorWalk.reset();
     camera.getWorldPosition(headAt);
     const dx = x - headAt.x;
     const dz = z - headAt.z;
@@ -1605,6 +1629,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   /** Put the visitor's head at (x, z) over the floor, turned (where `facing` is given) to look that way: 0 toward +z. */
   const lookAhead = new THREE.Vector3();
   const putHead = (x: number, z: number, facing?: number) => {
+    doorWalk.reset();
     if (facing !== undefined) {
       camera.getWorldDirection(lookAhead).setY(0);
       const now = Math.atan2(-lookAhead.x, -lookAhead.z);
@@ -1710,6 +1735,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   hooks.moving = () => controls.moving();
   hooks.seating = () => ({ place: sitting.place && { seat: sitting.place.seat, place: sitting.place.place }, going: !!sitting.going, drop: Math.round(seatDrop * 1000) / 1000 });
   hooks.teleport = (x, z) => {
+    doorWalk.reset();
     rig.position.x = x - camera.position.x;
     rig.position.z = z - camera.position.z;
   };
@@ -1758,6 +1784,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     let selling: Selling | undefined;
     const presence = createPresence({ ...(paidShown ? { paid: paidShown, ownPaid: (item: string) => selling?.own(item) ?? null, showsBought } : {}), scene, camera, rig, renderer, controllers, arrival: () => ({ places: arrivalPlaces, canStand, moving: stillMoving, jump: (fn) => (input ? input.jump(fn) : fn()) }), seatAt: (x: number, z: number) => placesOf(seats.list).find((p) => Math.hypot(p.at[0] - x, p.at[2] - z) <= SEAT_TAKEN_M + 0.1)?.at[1] ?? null, sounds, ...(itemsRule === "none" ? {} : { items, itemsRule: () => itemsRule, itemLists: () => itemLists, itemScripts: true, theme: () => ({ accent: controls.theme.accent, motion: controls.theme.motion }) }), labelColor: "#f2f3f6", heldClearOf, look: () => arrival.look(), onLookChange: (fn) => arrival.onLook(fn), identity: () => hereAs(), figureStyle: handle.figureStyle, onChange: () => (refresh(), itemControls?.refresh()), onLanded: (l) => { for (const fn of [...landedFns]) fn(l); } });
     presenceNow = presence;
+    presence.setTransit(wormhole && !!context);
     // A ctx.heard the scene asked for before presence was: taken up now.
     for (const h of heardLater.splice(0)) if (!h.gone) h.stop = presence.heard(h.name, h.fn);
     // A ctx.hold the scene made before presence was: held now. (Set in a closure, so the compiler can't see it here.)
@@ -1944,7 +1971,15 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   let offered = backToHeadset;
   if (context) {
     camera.updateMatrixWorld(true);
-    crossing.arrive({ title: config.world.title, address: location.host, ready: opened, hold: () => offered });
+    crossing.arrive({
+      title: config.world.title, address: location.host, ready: opened, hold: () => offered,
+      onPrepared: () => {
+        const { x, y, z } = camera.getWorldPosition(new THREE.Vector3());
+        if (![x, y, z].every(Number.isFinite) || !walkable(x, z) || solids.blocks(x, z))
+          throw new Error("The arrival point is obstructed");
+        sounds.play("arrive");
+      },
+    });
   }
   state.vrSupported = await addViewControls(controls, {
     monitor,
@@ -1962,7 +1997,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       stopWalking();
       sounds.play("cross");
       await crossing.leave(to);
-      document.body.classList.add("leaving");
+      if (!wormhole) document.body.classList.add("leaving");
       return { ...travelling(), moving: movingNow() };
     },
   });
@@ -2019,6 +2054,18 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // BitPortal's Cyberspace arrival the first frame spent 260 to 420 ms compiling (Performance, 2026-12-15). Read through
   // the kit's namespace, so a kit without it builds and runs as before.
   await warmPrograms(renderer, scene, camera);
+  crossing.warm(renderer);
+  renderer.xr.addEventListener("sessionstart", () => doorWalk.reset());
+  renderer.xr.addEventListener("sessionend", () => doorWalk.reset());
+  window.addEventListener("pageshow", (event) => {
+    if (!event.persisted) return;
+    letGo(false);
+    doorWalk.reset();
+  });
+  const drawWorld = () => {
+    renderer.render(scene, camera);
+    drawn++;
+  };
   renderer.setAnimationLoop(() => {
     const t = (performance.now() - startedAt) / 1000;
     const dt = Math.min(t - last, 0.1);
@@ -2187,10 +2234,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       marks.update({ hover, from: [headAt.x, headAt.z], path: going, t });
       // Walking into a doorway goes through it, on foot or in a headset, with nothing brought up first. Not while the
       // kit walks them to a seat: that walk is the kit's, never a choice of a door (NSWP 1813, the Grove's bench).
-      const through = state.ready && !sitting.going ? walkedInto() : null;
+      const through = !wormhole && state.ready && !sitting.going ? walkedInto() : null;
       if (through) void go(through, "walked");
       // A doorway walked into that hasn't taken them: let go of once they walk away from it.
-      if (waitingOn && state.left === "walked" && Math.abs(fromDoorway(waitingOn, headAt)) >= DOOR_STAYED.back) letGo(false);
+      if (waitingOn && (!wormhole || unanswered) && state.left === "walked" && Math.abs(fromDoorway(waitingOn, headAt)) >= DOOR_STAYED.back) letGo(false);
       panels!.aim(panelAimed);
       for (const g of gates) g.aimed = g === aimed ? 1 : 0;
       for (const g of ownGates) g.update(t, dt);
@@ -2232,14 +2279,20 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       if (worldUpdateBroken) throw new Error("a trial's world update, thrown every frame");
       handle.update?.(t, dt);
     });
-    guard("drawing", () => {
-      renderer.render(scene, camera);
-      drawn++;
+    if (wormhole) guard("door plane", () => {
+      const allowed = !!state.ready && !state.leaving && !sitting.going && !sitting.place && crossing.state === "none";
+      const { decision, index, active, surfaces } = doorWalk.update(gates, camera, renderer, rig, dt, allowed);
+      if (active >= 0) gates[active]!.aimed = Math.max(gates[active]!.aimed, decision.mix);
+      crossing.preview(allowed ? decision : { cover: false }, surfaces[active]);
+      if (index >= 0) void go(gates[index]!, "walked", decision.commit);
+      presenceNow?.setTransit(crossing.frameMode() === "cover");
+      presenceNow?.maskDoors(surfaces);
     });
+    guard("drawing", () => crossing.renderFrame(renderer, drawWorld));
   });
   state.portalCount = gates.length;
   // Out of a door, if they came through one. A browser may hold this back until their first touch.
-  if (context) sounds.play("arrive");
+  if (context && !wormhole) sounds.play("arrive");
   inputReady = true;
   state.ready = true;
   worldOpened();
