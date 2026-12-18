@@ -195,6 +195,7 @@ import {
   refusedWords,
   ripplePortal,
   runInBox,
+  runningBuild,
   salePrice,
   scriptAllowed,
   seekPass,
@@ -235,7 +236,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-SIAXJOTE.js";
+} from "./shared-FI5IXBPK.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -713,6 +714,7 @@ export {
   resumeFullscreen,
   ripplePortal,
   runInBox,
+  runningBuild,
   salePrice,
   saveFile,
   sayInputSources,
