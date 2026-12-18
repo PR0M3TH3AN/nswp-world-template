@@ -236,7 +236,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-ZYXXVN6G.js";
+} from "./shared-42ZNUMLV.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -252,7 +252,7 @@ import "./shared-DJYMCBLA.js";
 import {
   LEAD_HAND,
   createLeadHand
-} from "./shared-R7HDBUV7.js";
+} from "./shared-JOMKVVHU.js";
 import {
   addDoorControls,
   vouchedWords
