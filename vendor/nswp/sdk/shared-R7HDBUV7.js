@@ -4,7 +4,7 @@ import {
 } from "./shared-BLLATBJB.js";
 import {
   resumeFullscreen
-} from "./shared-47PVQBUL.js";
+} from "./shared-HI6TMXI6.js";
 import {
   CLIENT_WORD_MS,
   arriveAs,
@@ -3608,6 +3608,7 @@ var RoomSession = class {
    */
   setHands(hands) {
     const next = buildHands(hands);
+    if (next === this.handsWant) return;
     this.handsWant = next;
     const said = parseHands(next);
     if (handsClosedAny(said)) this.self.hands = said;

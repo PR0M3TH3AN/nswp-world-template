@@ -10,6 +10,7 @@ import {
   CASUAL_COMFORT,
   CHAMBER_ORDER,
   DEFAULT_COMFORT,
+  DETAILS,
   DOOR_STAYED,
   ENDED_STAYS_S,
   FRAME_GUARD_SAYS,
@@ -84,6 +85,7 @@ import {
   capturePanorama,
   checkHallDoor,
   clearParts,
+  costWords,
   createAchievements,
   createBag,
   createCancelled,
@@ -91,6 +93,7 @@ import {
   createChimera,
   createConsole,
   createCrossing,
+  createDetailsPanel,
   createDoorHall,
   createDoorRatings,
   createFigure,
@@ -109,6 +112,7 @@ import {
   createPaidShown,
   createPanels,
   createPeople,
+  createPerformanceMonitor,
   createPlay,
   createPortalWindow,
   createPresence,
@@ -121,6 +125,10 @@ import {
   createWorldSigner,
   createXrInput,
   decodePanorama,
+  detailsAt,
+  detailsFacts,
+  detailsFlatPlace,
+  detailsHeadsetPlace,
   doorArcStep,
   doorRow,
   doorsOnArc,
@@ -128,6 +136,7 @@ import {
   drawnOver,
   faceAsMeant,
   fetchCancelled,
+  fetchWorldFile,
   figureAction,
   fitToSize,
   floorIsClear,
@@ -153,6 +162,7 @@ import {
   keepStill,
   keyIn,
   labelAtlas,
+  layDetails,
   laySign,
   leadsToMainPlace,
   lineSeconds,
@@ -161,6 +171,7 @@ import {
   mainDoorFrameGeometry,
   mainDoorSpot,
   mainDoorTries,
+  markdownToText,
   mayHold,
   offerItemFor,
   onBoughtChange,
@@ -175,6 +186,7 @@ import {
   pictureAverage,
   portalPictureShown,
   portalWindowNow,
+  priceWords,
   publishItem,
   publishLook,
   readPad,
@@ -223,7 +235,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-6D7LZIOQ.js";
+} from "./shared-SIAXJOTE.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -234,16 +246,16 @@ import {
   sessionInit,
   takeArrival,
   whenSessionGranted
-} from "./shared-6L73TK4T.js";
+} from "./shared-KA7VH7N5.js";
 import "./shared-DJYMCBLA.js";
 import {
   LEAD_HAND,
   createLeadHand
-} from "./shared-OSVU64J7.js";
+} from "./shared-R7HDBUV7.js";
 import {
   addDoorControls,
   vouchedWords
-} from "./shared-3GBM6UUE.js";
+} from "./shared-BJULDM3D.js";
 import {
   askOwn,
   askWell,
@@ -270,13 +282,14 @@ import {
   searchWavlake,
   wavlakeMatch,
   wavlakeSong
-} from "./shared-KDKERL2P.js";
-import "./shared-WB7VJENQ.js";
+} from "./shared-HZJ3UW7E.js";
+import "./shared-OIWMLG4Q.js";
 import {
+  fullscreenState,
   fullscreenWaiting,
   prefersFullscreen,
   resumeFullscreen
-} from "./shared-47PVQBUL.js";
+} from "./shared-HI6TMXI6.js";
 import {
   CROUCH_DROP,
   CROUCH_EASE_S,
@@ -316,7 +329,7 @@ import {
   strideOf,
   visitorFov,
   watchFov
-} from "./shared-NR5GDS5N.js";
+} from "./shared-B6RVWLPD.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -332,7 +345,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-QLO332U4.js";
+} from "./shared-XUZ4JBAU.js";
 import "./shared-MHG6CCPB.js";
 import "./shared-W7K55XR5.js";
 import {
@@ -408,6 +421,7 @@ export {
   CROUCH_PACE,
   CUES,
   DEFAULT_COMFORT,
+  DETAILS,
   DOCENT_LIMITS,
   DOCENT_MESH,
   DOCENT_SPEAKING,
@@ -539,6 +553,7 @@ export {
   clientPanelOpen,
   clientSignsInAt,
   computerVoice,
+  costWords,
   createAchievements,
   createBag,
   createCancelled,
@@ -548,6 +563,7 @@ export {
   createControls,
   createCrossing,
   createCrouch,
+  createDetailsPanel,
   createDocent,
   createDoorHall,
   createDoorRatings,
@@ -570,6 +586,7 @@ export {
   createPaidShown,
   createPanels,
   createPeople,
+  createPerformanceMonitor,
   createPlay,
   createPortalWindow,
   createPresence,
@@ -590,6 +607,10 @@ export {
   currentForm,
   currentSettings,
   decodePanorama,
+  detailsAt,
+  detailsFacts,
+  detailsFlatPlace,
+  detailsHeadsetPlace,
   deviceForms,
   docentMeshBySize,
   doorArcStep,
@@ -601,6 +622,7 @@ export {
   drawnOver,
   faceAsMeant,
   fetchCancelled,
+  fetchWorldFile,
   figureAction,
   fitToSize,
   floorIsClear,
@@ -609,6 +631,7 @@ export {
   foundRelays,
   freshAction,
   fromDoorway,
+  fullscreenState,
   fullscreenWaiting,
   hallMayShow,
   hallPicturesInfo,
@@ -634,6 +657,7 @@ export {
   keepStill,
   keyIn,
   labelAtlas,
+  layDetails,
   laySign,
   leadsToMainPlace,
   learnFrom,
@@ -649,6 +673,7 @@ export {
   mainDoorSpot,
   mainDoorTries,
   markComingBack,
+  markdownToText,
   mayHold,
   mirroredGrip,
   offerItemFor,
@@ -670,6 +695,7 @@ export {
   portalPictureShown,
   portalWindowNow,
   prefersFullscreen,
+  priceWords,
   publishBacked,
   publishItem,
   publishLook,

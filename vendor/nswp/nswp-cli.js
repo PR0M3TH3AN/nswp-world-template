@@ -2978,7 +2978,7 @@ var SCHEMAS = {
   arrival: "nswp/arrival/0.3"
 };
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.168.0";
+var KIT_VERSION = "0.169.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -4109,6 +4109,351 @@ function stockIssue(input) {
   return null;
 }
 
+// packages/core/dist/glb.js
+function tintSlot(name) {
+  return typeof name === "string" ? /^tint[:_]([a-z][a-z0-9-]{0,23})$/.exec(name)?.[1] ?? "" : "";
+}
+var MODEL_BUDGET = {
+  /** The most a model file may weigh, in bytes. */
+  bytes: 2e6,
+  /** The most triangles, meshes and materials a model may have. */
+  triangles: 2e4,
+  meshes: 40,
+  materials: 16,
+  /** The longest side of any picture a model's surfaces may use, in pixels. */
+  texture: 1024
+};
+var glbU32 = (b, at) => (b[at] | b[at + 1] << 8 | b[at + 2] << 16 | b[at + 3] << 24) >>> 0;
+function pictureSize(b) {
+  if (b.length >= 24 && b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71) {
+    const be = (at) => (b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3]) >>> 0;
+    return [be(16), be(20)];
+  }
+  if (b.length >= 4 && b[0] === 255 && b[1] === 216) {
+    for (let at = 2; at + 9 < b.length; ) {
+      if (b[at] !== 255)
+        return null;
+      const marker = b[at + 1];
+      const length = b[at + 2] << 8 | b[at + 3];
+      if (marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204)
+        return [b[at + 7] << 8 | b[at + 8], b[at + 5] << 8 | b[at + 6]];
+      if (length < 2)
+        return null;
+      at += 2 + length;
+    }
+    return null;
+  }
+  if (b.length >= 30 && b[0] === 82 && b[1] === 73 && b[2] === 70 && b[3] === 70 && b[8] === 87 && b[9] === 69 && b[10] === 66 && b[11] === 80) {
+    const kind = String.fromCharCode(b[12], b[13], b[14], b[15]);
+    if (kind === "VP8X")
+      return [1 + (b[24] | b[25] << 8 | b[26] << 16), 1 + (b[27] | b[28] << 8 | b[29] << 16)];
+    if (kind === "VP8 ")
+      return [(b[26] | b[27] << 8) & 16383, (b[28] | b[29] << 8) & 16383];
+    if (kind === "VP8L")
+      return [1 + ((b[22] & 63) << 8 | b[21]), 1 + ((b[24] & 15) << 10 | b[23] << 2 | (b[22] & 192) >> 6)];
+  }
+  return null;
+}
+function measureGlb(bytes) {
+  const read = readGlb(bytes);
+  if (!read.ok)
+    return null;
+  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + glbU32(bytes, 12))));
+  const list = (name) => Array.isArray(json[name]) ? json[name] : [];
+  const nodes = list("nodes");
+  const meshes = list("meshes");
+  const accessors = list("accessors");
+  const one = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  const times = (a, b) => {
+    const o = new Array(16).fill(0);
+    for (let c = 0; c < 4; c++)
+      for (let r = 0; r < 4; r++)
+        for (let k = 0; k < 4; k++)
+          o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
+    return o;
+  };
+  const own2 = (n) => {
+    if (Array.isArray(n.matrix) && n.matrix.length === 16)
+      return n.matrix;
+    const [x, y, z, w] = Array.isArray(n.rotation) && n.rotation.length === 4 ? n.rotation : [0, 0, 0, 1];
+    const [sx, sy, sz] = Array.isArray(n.scale) && n.scale.length === 3 ? n.scale : [1, 1, 1];
+    const [tx, ty, tz] = Array.isArray(n.translation) && n.translation.length === 3 ? n.translation : [0, 0, 0];
+    return [
+      (1 - 2 * (y * y + z * z)) * sx,
+      2 * (x * y + z * w) * sx,
+      2 * (x * z - y * w) * sx,
+      0,
+      2 * (x * y - z * w) * sy,
+      (1 - 2 * (x * x + z * z)) * sy,
+      2 * (y * z + x * w) * sy,
+      0,
+      2 * (x * z + y * w) * sz,
+      2 * (y * z - x * w) * sz,
+      (1 - 2 * (x * x + y * y)) * sz,
+      0,
+      tx,
+      ty,
+      tz,
+      1
+    ];
+  };
+  const lo = [Infinity, Infinity, Infinity];
+  const hi = [-Infinity, -Infinity, -Infinity];
+  const walk = (index, above, depth) => {
+    const node = nodes[index];
+    if (!node || depth > 32)
+      return;
+    const here = times(above, own2(node));
+    const mesh = typeof node.mesh === "number" ? meshes[node.mesh] : void 0;
+    for (const p of Array.isArray(mesh?.primitives) ? mesh.primitives : []) {
+      const a = accessors[p.attributes?.POSITION ?? -1];
+      const [min, max] = [a?.min, a?.max];
+      if (!Array.isArray(min) || !Array.isArray(max) || min.length !== 3 || max.length !== 3)
+        continue;
+      for (let corner = 0; corner < 8; corner++) {
+        const c = [corner & 1 ? max[0] : min[0], corner & 2 ? max[1] : min[1], corner & 4 ? max[2] : min[2]];
+        for (let i = 0; i < 3; i++) {
+          const v = here[i] * c[0] + here[4 + i] * c[1] + here[8 + i] * c[2] + here[12 + i];
+          lo[i] = Math.min(lo[i], v);
+          hi[i] = Math.max(hi[i], v);
+        }
+      }
+    }
+    for (const child of Array.isArray(node.children) ? node.children : [])
+      walk(child, here, depth + 1);
+  };
+  const scenes = list("scenes");
+  const roots = scenes[typeof json.scene === "number" ? json.scene : 0]?.nodes ?? nodes.map((_, i) => i);
+  for (const root of roots)
+    walk(root, one, 0);
+  if (!lo.every(Number.isFinite) || !hi.every(Number.isFinite))
+    return null;
+  const mm = (x) => Math.max(1e-3, Math.round(x * 1e3) / 1e3);
+  const hex = (c) => Math.round(Math.min(1, Math.max(0, c <= 31308e-7 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)) * 255).toString(16).padStart(2, "0");
+  const tints = [];
+  for (const m of list("materials")) {
+    const slot = tintSlot(m.name);
+    const base = m.pbrMetallicRoughness?.baseColorFactor;
+    const [r, g, b] = Array.isArray(base) && base.length >= 3 ? base : [1, 1, 1];
+    if (slot && !tints.some((t) => t.slot === slot))
+      tints.push({ slot, color: `#${hex(r)}${hex(g)}${hex(b)}` });
+  }
+  return { size: [mm(hi[0] - lo[0]), mm(hi[1] - lo[1]), mm(hi[2] - lo[2])], tints: tints.slice(0, 4), count: read.count };
+}
+function readGlb(bytes, budget = MODEL_BUDGET) {
+  if (!(bytes instanceof Uint8Array) || bytes.length < 20 || glbU32(bytes, 0) !== 1179937895 || glbU32(bytes, 4) !== 2)
+    return { ok: false, why: "not-glb" };
+  if (bytes.length > budget.bytes)
+    return { ok: false, why: "too-big" };
+  const total = glbU32(bytes, 8);
+  const jsonLength = glbU32(bytes, 12);
+  if (total > bytes.length || glbU32(bytes, 16) !== 1313821514 || 20 + jsonLength > bytes.length)
+    return { ok: false, why: "not-glb" };
+  let json;
+  try {
+    json = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(20, 20 + jsonLength)));
+  } catch {
+    return { ok: false, why: "unreadable" };
+  }
+  if (!json || typeof json !== "object")
+    return { ok: false, why: "unreadable" };
+  const binAt = 20 + jsonLength;
+  const bin = binAt + 8 <= bytes.length && glbU32(bytes, binAt + 4) === 5130562 ? bytes.subarray(binAt + 8, Math.min(bytes.length, binAt + 8 + glbU32(bytes, binAt))) : new Uint8Array(0);
+  const list = (name) => Array.isArray(json[name]) ? json[name].filter((x) => !!x && typeof x === "object") : [];
+  if (list("buffers").some((b) => b.uri !== void 0) || list("images").some((i) => i.uri !== void 0))
+    return { ok: false, why: "outside" };
+  if (Array.isArray(json.extensionsRequired) && json.extensionsRequired.some((x) => !budget.extensions?.includes(x)))
+    return { ok: false, why: "needs-more" };
+  const accessors = list("accessors");
+  const views = list("bufferViews");
+  const meshes = list("meshes");
+  let triangles = 0;
+  let parts2 = 0;
+  let morphs = 0;
+  for (const mesh of meshes) {
+    for (const p of Array.isArray(mesh.primitives) ? mesh.primitives : []) {
+      parts2++;
+      if (Array.isArray(p.targets))
+        morphs = Math.max(morphs, p.targets.length);
+      const mode = typeof p.mode === "number" ? p.mode : 4;
+      const from = typeof p.indices === "number" ? p.indices : p.attributes?.POSITION;
+      const count2 = typeof from === "number" && typeof accessors[from]?.count === "number" ? accessors[from].count : 0;
+      triangles += mode === 4 ? Math.floor(count2 / 3) : mode === 5 || mode === 6 ? Math.max(0, count2 - 2) : Math.ceil(count2 / 3);
+    }
+  }
+  let texture = 0;
+  for (const image of list("images")) {
+    const view = typeof image.bufferView === "number" ? views[image.bufferView] : void 0;
+    const at = typeof view?.byteOffset === "number" ? view.byteOffset : 0;
+    const length = typeof view?.byteLength === "number" ? view.byteLength : 0;
+    const size = view && at + length <= bin.length ? pictureSize(bin.subarray(at, at + length)) : null;
+    if (!size)
+      return { ok: false, why: "needs-more" };
+    texture = Math.max(texture, size[0], size[1]);
+  }
+  const materials = list("materials");
+  const joints = /* @__PURE__ */ new Set();
+  for (const skin of list("skins"))
+    for (const j of Array.isArray(skin.joints) ? skin.joints : [])
+      if (typeof j === "number")
+        joints.add(j);
+  const count = {
+    triangles,
+    // What a renderer makes a mesh of is each part of each mesh.
+    meshes: parts2,
+    materials: materials.length,
+    texture,
+    animations: list("animations").map((a) => typeof a.name === "string" ? a.name : "").filter(Boolean).slice(0, 8),
+    materialNames: materials.map((m) => typeof m.name === "string" ? m.name : ""),
+    joints: joints.size,
+    morphs
+  };
+  const within3 = parts2 > 0 && parts2 <= budget.meshes && triangles <= budget.triangles && count.materials <= budget.materials && texture <= budget.texture && count.joints <= (budget.joints ?? Infinity) && morphs <= (budget.morphs ?? Infinity);
+  return within3 ? { ok: true, count } : { ok: false, why: "over-budget" };
+}
+
+// packages/core/dist/world-media.js
+var LOGO_TYPES = ["png", "webp", "glb"];
+var MEDIA_TYPES = ["webp", "jpeg", "png", "mp4", "webm"];
+var MEDIA_VIDEO_TYPES = ["mp4", "webm"];
+var WORLD_FILE_LIMITS = {
+  /** A 2D logo, transparency allowed. */
+  logo: { long: 1024, short: 512, bytes: 256 * 1024 },
+  /** A picture of the world. */
+  picture: { long: 1920, short: 1080, bytes: 1024 * 1024 },
+  /** A clip of the world: 1080p, checked whole before it plays. */
+  video: { long: 1920, short: 1080, bytes: 30 * 1024 * 1024 }
+};
+var LOGO_MODEL_BUDGET = { ...MODEL_BUDGET, bytes: 1e6 };
+var WORLD_MEDIA_MOST = 12;
+var MEDIA_ALT_MOST = 300;
+var sizeOf = (said2) => {
+  const m = said2 ? /^(\d{1,5})x(\d{1,5})$/.exec(said2) : null;
+  return m ? [Number(m[1]), Number(m[2])] : null;
+};
+var within = (w, h, max) => w > 0 && h > 0 && Math.max(w, h) <= max.long && Math.min(w, h) <= max.short;
+function readLogos(c, tags) {
+  const out = {};
+  for (const t of getTags({ tags }, "logo")) {
+    const [, url, type, hash, dims] = t;
+    const drop = (code, message) => c.warn(code, "tags.logo", `${message} The logo is left out, and the world's name shown.`);
+    if (!url || !isHttpsUrl(url)) {
+      drop("url_not_https", "A logo needs an https address.");
+      continue;
+    }
+    if (!type || !LOGO_TYPES.includes(type)) {
+      drop("unknown_value", `Unknown logo type "${type ?? ""}": png, webp or glb.`);
+      continue;
+    }
+    if (!isHex64(hash)) {
+      drop("logo_hash_missing", "A logo needs the SHA-256 of its file.");
+      continue;
+    }
+    const model = type === "glb";
+    if (model ? out.logoModel : out.logo) {
+      drop("duplicate_tag", `Only the first ${model ? "3D" : "2D"} logo is used.`);
+      continue;
+    }
+    if (model) {
+      out.logoModel = { url, type, sha256: hash };
+      continue;
+    }
+    const size = sizeOf(dims);
+    if (!size) {
+      drop("logo_dimensions_invalid", "A 2D logo needs its size, like 1024x512.");
+      continue;
+    }
+    if (!within(size[0], size[1], WORLD_FILE_LIMITS.logo)) {
+      drop("logo_too_large", `A 2D logo may be at most ${WORLD_FILE_LIMITS.logo.long}x${WORLD_FILE_LIMITS.logo.short}.`);
+      continue;
+    }
+    out.logo = { url, type, sha256: hash, width: size[0], height: size[1] };
+  }
+  return out;
+}
+function readMedia(c, tags) {
+  const out = [];
+  let over = 0;
+  for (const t of getTags({ tags }, "media")) {
+    const [, url, type, hash, dims, alt] = t;
+    const drop = (code, message) => c.warn(code, "tags.media", `${message} It is left out.`);
+    if (!url || !isHttpsUrl(url)) {
+      drop("url_not_https", "A picture or clip needs an https address.");
+      continue;
+    }
+    if (!type || !MEDIA_TYPES.includes(type)) {
+      drop("unknown_value", `Unknown media type "${type ?? ""}": webp, jpeg, png, mp4 or webm.`);
+      continue;
+    }
+    if (!isHex64(hash)) {
+      drop("media_hash_missing", "A picture or clip needs the SHA-256 of its file.");
+      continue;
+    }
+    const size = sizeOf(dims);
+    if (!size) {
+      drop("media_dimensions_invalid", "A picture or clip needs its size, like 1920x1080.");
+      continue;
+    }
+    const max = MEDIA_VIDEO_TYPES.includes(type) ? WORLD_FILE_LIMITS.video : WORLD_FILE_LIMITS.picture;
+    if (!within(size[0], size[1], max)) {
+      drop("media_too_large", `A ${max === WORLD_FILE_LIMITS.video ? "clip" : "picture"} may be at most ${max.long}x${max.short}.`);
+      continue;
+    }
+    if (out.some((m) => m.sha256 === hash)) {
+      drop("duplicate_tag", "The same file twice.");
+      continue;
+    }
+    if (out.length >= WORLD_MEDIA_MOST) {
+      over++;
+      continue;
+    }
+    let words = (alt ?? "").replace(/\s+/g, " ").trim();
+    if (words.length > MEDIA_ALT_MOST) {
+      c.warn("media_alt_too_long", "tags.media", `A picture's words may be at most ${MEDIA_ALT_MOST} characters; the rest is cut.`);
+      words = words.slice(0, MEDIA_ALT_MOST);
+    }
+    out.push({ url, type, sha256: hash, width: size[0], height: size[1], alt: words });
+  }
+  if (over)
+    c.warn("media_too_many", "tags.media", `At most ${WORLD_MEDIA_MOST} pictures and clips are shown; the ${over} after are left out.`);
+  return out;
+}
+function worldMediaTags(w) {
+  const tags = [];
+  if (w.logo)
+    tags.push(["logo", w.logo.url, w.logo.type, w.logo.sha256, `${w.logo.width ?? 0}x${w.logo.height ?? 0}`]);
+  if (w.logoModel)
+    tags.push(["logo", w.logoModel.url, "glb", w.logoModel.sha256]);
+  for (const m of w.media ?? [])
+    tags.push(m.alt ? ["media", m.url, m.type, m.sha256, `${m.width}x${m.height}`, m.alt] : ["media", m.url, m.type, m.sha256, `${m.width}x${m.height}`]);
+  return tags;
+}
+function worldMediaIssue(w) {
+  const c = new Collector();
+  const tags = worldMediaTags(w);
+  readLogos(c, tags);
+  readMedia(c, tags);
+  const said2 = [...c.errors, ...c.warnings].map((i) => i.message);
+  if (w.logo && w.logo.type === "glb")
+    said2.push("A 3D logo goes in logoModel, not logo.");
+  if (w.logoModel && w.logoModel.type !== "glb")
+    said2.push("logoModel is a 3D logo, a glb.");
+  return said2.length ? said2.join(" ") : null;
+}
+function checkWorldFileBytes(file, bytes, use) {
+  const max = file.type === "glb" ? LOGO_MODEL_BUDGET.bytes : use === "logo" ? WORLD_FILE_LIMITS.logo.bytes : MEDIA_VIDEO_TYPES.includes(file.type) ? WORLD_FILE_LIMITS.video.bytes : WORLD_FILE_LIMITS.picture.bytes;
+  if (bytes.length > max)
+    return { ok: false, code: "file_too_large", message: `The file is larger than ${max} bytes.` };
+  if (bytesToHex(sha256(bytes)) !== file.sha256)
+    return { ok: false, code: "file_hash_mismatch", message: "The file doesn't match the hash in the announcement." };
+  if (file.type === "glb") {
+    const read = readGlb(bytes, LOGO_MODEL_BUDGET);
+    if (!read.ok)
+      return { ok: false, code: "logo_model_refused", message: `The 3D logo can't be drawn (${read.why}).` };
+  }
+  return { ok: true };
+}
+
 // packages/core/dist/world.js
 function buildWorldEvent(w) {
   const tags = [
@@ -4123,6 +4468,7 @@ function buildWorldEvent(w) {
   for (const p of w.previews ?? []) {
     tags.push(p.width && p.height ? ["preview", p.url, p.type, p.sha256, `${p.width}x${p.height}`] : ["preview", p.url, p.type, p.sha256]);
   }
+  tags.push(...worldMediaTags(w));
   for (const m of w.modes ?? [])
     tags.push(["mode", m]);
   for (const c of w.capabilities ?? [])
@@ -4288,6 +4634,8 @@ function parseWorldEvent(input, opts = {}) {
     }
     previews.push(preview);
   }
+  const logos = readLogos(c, tags);
+  const media = readMedia(c, tags);
   const modes = enumValues(c, tags, "mode", MODES);
   const capabilities = enumValues(c, tags, "capability", CAPABILITIES);
   const inputs = enumValues(c, tags, "input", INPUTS);
@@ -4451,6 +4799,12 @@ function parseWorldEvent(input, opts = {}) {
     world.summary = summary;
   if (image)
     world.image = image;
+  if (logos.logo)
+    world.logo = logos.logo;
+  if (logos.logoModel)
+    world.logoModel = logos.logoModel;
+  if (media.length)
+    world.media = media;
   if (perf)
     world.perf = perf;
   if (contentWarning !== void 0)
@@ -5455,209 +5809,6 @@ var MESSAGE_LIMITS = {
   relays: 4
 };
 
-// packages/core/dist/glb.js
-function tintSlot(name) {
-  return typeof name === "string" ? /^tint[:_]([a-z][a-z0-9-]{0,23})$/.exec(name)?.[1] ?? "" : "";
-}
-var MODEL_BUDGET = {
-  /** The most a model file may weigh, in bytes. */
-  bytes: 2e6,
-  /** The most triangles, meshes and materials a model may have. */
-  triangles: 2e4,
-  meshes: 40,
-  materials: 16,
-  /** The longest side of any picture a model's surfaces may use, in pixels. */
-  texture: 1024
-};
-var u32 = (b, at) => (b[at] | b[at + 1] << 8 | b[at + 2] << 16 | b[at + 3] << 24) >>> 0;
-function pictureSize(b) {
-  if (b.length >= 24 && b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71) {
-    const be = (at) => (b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3]) >>> 0;
-    return [be(16), be(20)];
-  }
-  if (b.length >= 4 && b[0] === 255 && b[1] === 216) {
-    for (let at = 2; at + 9 < b.length; ) {
-      if (b[at] !== 255)
-        return null;
-      const marker = b[at + 1];
-      const length = b[at + 2] << 8 | b[at + 3];
-      if (marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204)
-        return [b[at + 7] << 8 | b[at + 8], b[at + 5] << 8 | b[at + 6]];
-      if (length < 2)
-        return null;
-      at += 2 + length;
-    }
-    return null;
-  }
-  if (b.length >= 30 && b[0] === 82 && b[1] === 73 && b[2] === 70 && b[3] === 70 && b[8] === 87 && b[9] === 69 && b[10] === 66 && b[11] === 80) {
-    const kind = String.fromCharCode(b[12], b[13], b[14], b[15]);
-    if (kind === "VP8X")
-      return [1 + (b[24] | b[25] << 8 | b[26] << 16), 1 + (b[27] | b[28] << 8 | b[29] << 16)];
-    if (kind === "VP8 ")
-      return [(b[26] | b[27] << 8) & 16383, (b[28] | b[29] << 8) & 16383];
-    if (kind === "VP8L")
-      return [1 + ((b[22] & 63) << 8 | b[21]), 1 + ((b[24] & 15) << 10 | b[23] << 2 | (b[22] & 192) >> 6)];
-  }
-  return null;
-}
-function measureGlb(bytes) {
-  const read = readGlb(bytes);
-  if (!read.ok)
-    return null;
-  const json = JSON.parse(new TextDecoder().decode(bytes.subarray(20, 20 + u32(bytes, 12))));
-  const list = (name) => Array.isArray(json[name]) ? json[name] : [];
-  const nodes = list("nodes");
-  const meshes = list("meshes");
-  const accessors = list("accessors");
-  const one = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-  const times = (a, b) => {
-    const o = new Array(16).fill(0);
-    for (let c = 0; c < 4; c++)
-      for (let r = 0; r < 4; r++)
-        for (let k = 0; k < 4; k++)
-          o[c * 4 + r] += a[k * 4 + r] * b[c * 4 + k];
-    return o;
-  };
-  const own2 = (n) => {
-    if (Array.isArray(n.matrix) && n.matrix.length === 16)
-      return n.matrix;
-    const [x, y, z, w] = Array.isArray(n.rotation) && n.rotation.length === 4 ? n.rotation : [0, 0, 0, 1];
-    const [sx, sy, sz] = Array.isArray(n.scale) && n.scale.length === 3 ? n.scale : [1, 1, 1];
-    const [tx, ty, tz] = Array.isArray(n.translation) && n.translation.length === 3 ? n.translation : [0, 0, 0];
-    return [
-      (1 - 2 * (y * y + z * z)) * sx,
-      2 * (x * y + z * w) * sx,
-      2 * (x * z - y * w) * sx,
-      0,
-      2 * (x * y - z * w) * sy,
-      (1 - 2 * (x * x + z * z)) * sy,
-      2 * (y * z + x * w) * sy,
-      0,
-      2 * (x * z + y * w) * sz,
-      2 * (y * z - x * w) * sz,
-      (1 - 2 * (x * x + y * y)) * sz,
-      0,
-      tx,
-      ty,
-      tz,
-      1
-    ];
-  };
-  const lo = [Infinity, Infinity, Infinity];
-  const hi = [-Infinity, -Infinity, -Infinity];
-  const walk = (index, above, depth) => {
-    const node = nodes[index];
-    if (!node || depth > 32)
-      return;
-    const here = times(above, own2(node));
-    const mesh = typeof node.mesh === "number" ? meshes[node.mesh] : void 0;
-    for (const p of Array.isArray(mesh?.primitives) ? mesh.primitives : []) {
-      const a = accessors[p.attributes?.POSITION ?? -1];
-      const [min, max] = [a?.min, a?.max];
-      if (!Array.isArray(min) || !Array.isArray(max) || min.length !== 3 || max.length !== 3)
-        continue;
-      for (let corner = 0; corner < 8; corner++) {
-        const c = [corner & 1 ? max[0] : min[0], corner & 2 ? max[1] : min[1], corner & 4 ? max[2] : min[2]];
-        for (let i = 0; i < 3; i++) {
-          const v = here[i] * c[0] + here[4 + i] * c[1] + here[8 + i] * c[2] + here[12 + i];
-          lo[i] = Math.min(lo[i], v);
-          hi[i] = Math.max(hi[i], v);
-        }
-      }
-    }
-    for (const child of Array.isArray(node.children) ? node.children : [])
-      walk(child, here, depth + 1);
-  };
-  const scenes = list("scenes");
-  const roots = scenes[typeof json.scene === "number" ? json.scene : 0]?.nodes ?? nodes.map((_, i) => i);
-  for (const root of roots)
-    walk(root, one, 0);
-  if (!lo.every(Number.isFinite) || !hi.every(Number.isFinite))
-    return null;
-  const mm = (x) => Math.max(1e-3, Math.round(x * 1e3) / 1e3);
-  const hex = (c) => Math.round(Math.min(1, Math.max(0, c <= 31308e-7 ? c * 12.92 : 1.055 * c ** (1 / 2.4) - 0.055)) * 255).toString(16).padStart(2, "0");
-  const tints = [];
-  for (const m of list("materials")) {
-    const slot = tintSlot(m.name);
-    const base = m.pbrMetallicRoughness?.baseColorFactor;
-    const [r, g, b] = Array.isArray(base) && base.length >= 3 ? base : [1, 1, 1];
-    if (slot && !tints.some((t) => t.slot === slot))
-      tints.push({ slot, color: `#${hex(r)}${hex(g)}${hex(b)}` });
-  }
-  return { size: [mm(hi[0] - lo[0]), mm(hi[1] - lo[1]), mm(hi[2] - lo[2])], tints: tints.slice(0, 4), count: read.count };
-}
-function readGlb(bytes, budget = MODEL_BUDGET) {
-  if (!(bytes instanceof Uint8Array) || bytes.length < 20 || u32(bytes, 0) !== 1179937895 || u32(bytes, 4) !== 2)
-    return { ok: false, why: "not-glb" };
-  if (bytes.length > budget.bytes)
-    return { ok: false, why: "too-big" };
-  const total = u32(bytes, 8);
-  const jsonLength = u32(bytes, 12);
-  if (total > bytes.length || u32(bytes, 16) !== 1313821514 || 20 + jsonLength > bytes.length)
-    return { ok: false, why: "not-glb" };
-  let json;
-  try {
-    json = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes.subarray(20, 20 + jsonLength)));
-  } catch {
-    return { ok: false, why: "unreadable" };
-  }
-  if (!json || typeof json !== "object")
-    return { ok: false, why: "unreadable" };
-  const binAt = 20 + jsonLength;
-  const bin = binAt + 8 <= bytes.length && u32(bytes, binAt + 4) === 5130562 ? bytes.subarray(binAt + 8, Math.min(bytes.length, binAt + 8 + u32(bytes, binAt))) : new Uint8Array(0);
-  const list = (name) => Array.isArray(json[name]) ? json[name].filter((x) => !!x && typeof x === "object") : [];
-  if (list("buffers").some((b) => b.uri !== void 0) || list("images").some((i) => i.uri !== void 0))
-    return { ok: false, why: "outside" };
-  if (Array.isArray(json.extensionsRequired) && json.extensionsRequired.some((x) => !budget.extensions?.includes(x)))
-    return { ok: false, why: "needs-more" };
-  const accessors = list("accessors");
-  const views = list("bufferViews");
-  const meshes = list("meshes");
-  let triangles = 0;
-  let parts2 = 0;
-  let morphs = 0;
-  for (const mesh of meshes) {
-    for (const p of Array.isArray(mesh.primitives) ? mesh.primitives : []) {
-      parts2++;
-      if (Array.isArray(p.targets))
-        morphs = Math.max(morphs, p.targets.length);
-      const mode = typeof p.mode === "number" ? p.mode : 4;
-      const from = typeof p.indices === "number" ? p.indices : p.attributes?.POSITION;
-      const count2 = typeof from === "number" && typeof accessors[from]?.count === "number" ? accessors[from].count : 0;
-      triangles += mode === 4 ? Math.floor(count2 / 3) : mode === 5 || mode === 6 ? Math.max(0, count2 - 2) : Math.ceil(count2 / 3);
-    }
-  }
-  let texture = 0;
-  for (const image of list("images")) {
-    const view = typeof image.bufferView === "number" ? views[image.bufferView] : void 0;
-    const at = typeof view?.byteOffset === "number" ? view.byteOffset : 0;
-    const length = typeof view?.byteLength === "number" ? view.byteLength : 0;
-    const size = view && at + length <= bin.length ? pictureSize(bin.subarray(at, at + length)) : null;
-    if (!size)
-      return { ok: false, why: "needs-more" };
-    texture = Math.max(texture, size[0], size[1]);
-  }
-  const materials = list("materials");
-  const joints = /* @__PURE__ */ new Set();
-  for (const skin of list("skins"))
-    for (const j of Array.isArray(skin.joints) ? skin.joints : [])
-      if (typeof j === "number")
-        joints.add(j);
-  const count = {
-    triangles,
-    // What a renderer makes a mesh of is each part of each mesh.
-    meshes: parts2,
-    materials: materials.length,
-    texture,
-    animations: list("animations").map((a) => typeof a.name === "string" ? a.name : "").filter(Boolean).slice(0, 8),
-    materialNames: materials.map((m) => typeof m.name === "string" ? m.name : ""),
-    joints: joints.size,
-    morphs
-  };
-  const within2 = parts2 > 0 && parts2 <= budget.meshes && triangles <= budget.triangles && count.materials <= budget.materials && texture <= budget.texture && count.joints <= (budget.joints ?? Infinity) && morphs <= (budget.morphs ?? Infinity);
-  return within2 ? { ok: true, count } : { ok: false, why: "over-budget" };
-}
-
 // packages/core/dist/selling-terms.js
 var PLATFORM_TERMS_KIND = 30078;
 var PLATFORM_TERMS_NAME = "bitunlock:platform-terms:v1";
@@ -5854,16 +6005,16 @@ var numbers = (text2, n) => {
   const parts2 = text2.trim().split(/\s+/).map(Number);
   return parts2.length === n && parts2.every((x) => Number.isFinite(x) && Math.abs(x) <= 100) ? parts2 : null;
 };
-var within = (n) => n > 0 && n <= ITEM_LIMITS.metres;
+var within2 = (n) => n > 0 && n <= ITEM_LIMITS.metres;
 var said = (xs) => xs.map((x) => String(Math.round(x * 1e3) / 1e3)).join(" ");
 function colliderTag(c) {
   if (!c.centre.every((x) => Number.isFinite(x) && Math.abs(x) <= ITEM_LIMITS.metres))
     return null;
   if (c.shape === "box")
-    return c.size.every(within) ? ["collider", "box", said(c.centre), said(c.size)] : null;
+    return c.size.every(within2) ? ["collider", "box", said(c.centre), said(c.size)] : null;
   if (c.shape === "sphere")
-    return within(c.radius) ? ["collider", "sphere", said(c.centre), said([c.radius])] : null;
-  return within(c.radius) && within(c.height) ? ["collider", "capsule", said(c.centre), said([c.radius]), said([c.height])] : null;
+    return within2(c.radius) ? ["collider", "sphere", said(c.centre), said([c.radius])] : null;
+  return within2(c.radius) && within2(c.height) ? ["collider", "capsule", said(c.centre), said([c.radius]), said([c.height])] : null;
 }
 function readCollider(t) {
   const centre = numbers(t[2], 3);
@@ -5871,15 +6022,15 @@ function readCollider(t) {
     return null;
   if (t[1] === "box") {
     const size = numbers(t[3], 3);
-    return size && size.every(within) ? { shape: "box", centre, size } : null;
+    return size && size.every(within2) ? { shape: "box", centre, size } : null;
   }
   const radius = numbers(t[3], 1)?.[0];
-  if (radius === void 0 || !within(radius))
+  if (radius === void 0 || !within2(radius))
     return null;
   if (t[1] === "sphere")
     return { shape: "sphere", centre, radius };
   const height = numbers(t[4], 1)?.[0];
-  return t[1] === "capsule" && height !== void 0 && within(height) ? { shape: "capsule", centre, radius, height } : null;
+  return t[1] === "capsule" && height !== void 0 && within2(height) ? { shape: "capsule", centre, radius, height } : null;
 }
 function readAim(t) {
   const at = numbers(t?.[1], 3);
@@ -5949,7 +6100,7 @@ var SEND_MOMENTS = ["lands", "drops", "strikes", "tells"];
 function readSend(t) {
   const model = t[3] === "glb" ? cleanFile(t[2], t[4]) : null;
   const size = numbers(t[5], 3);
-  if (typeof t[1] !== "string" || !PLAIN.test(t[1]) || !model || !size || !size.every(within))
+  if (typeof t[1] !== "string" || !PLAIN.test(t[1]) || !model || !size || !size.every(within2))
     return null;
   const send = { name: t[1], model, size };
   for (const word of t.slice(6)) {
@@ -5991,7 +6142,7 @@ function fileProblem(file) {
   return null;
 }
 var isPoint = (p) => itemPoint(p);
-var isSize = (v) => Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === "number" && within(x));
+var isSize = (v) => Array.isArray(v) && v.length === 3 && v.every((x) => typeof x === "number" && within2(x));
 var isObject = (v) => !!v && typeof v === "object" && !Array.isArray(v);
 var SIDES = `three numbers, width, height and depth in metres, each more than 0 and at most ${ITEM_LIMITS.metres}`;
 function itemProblems(input) {
@@ -6045,7 +6196,7 @@ function itemProblems(input) {
     bad("size", "size", `is its box: ${SIDES}`);
   list("colliders", o.colliders, ITEM_LIMITS.colliders).forEach((c, i) => {
     const at = `colliders[${i}]`;
-    const ok = isObject(c) && isPoint(c.centre) && (c.shape === "box" ? isSize(c.size) : c.shape === "sphere" ? typeof c.radius === "number" && within(c.radius) : c.shape === "capsule" && typeof c.radius === "number" && within(c.radius) && typeof c.height === "number" && within(c.height));
+    const ok = isObject(c) && isPoint(c.centre) && (c.shape === "box" ? isSize(c.size) : c.shape === "sphere" ? typeof c.radius === "number" && within2(c.radius) : c.shape === "capsule" && typeof c.radius === "number" && within2(c.radius) && typeof c.height === "number" && within2(c.height));
     if (!ok)
       bad(at, "collider", `must be a box (centre, size), a sphere (centre, radius) or a capsule (centre, radius, height), every number in metres within ${ITEM_LIMITS.metres}`);
   });
@@ -6175,7 +6326,7 @@ function buildItem(o) {
     return null;
   const title = cleanLine(o.title, ITEM_LIMITS.title);
   const model = cleanFile(o.model?.url, o.model?.sha256);
-  if (typeof o.d !== "string" || !NAME2.test(o.d) || !title || !model || !Array.isArray(o.size) || o.size.length !== 3 || !o.size.every(within))
+  if (typeof o.d !== "string" || !NAME2.test(o.d) || !title || !model || !Array.isArray(o.size) || o.size.length !== 3 || !o.size.every(within2))
     return null;
   const tags = [
     ["d", o.d],
@@ -6230,7 +6381,7 @@ function buildItem(o) {
   }
   for (const s of (o.sends ?? []).slice(0, ITEM_LIMITS.sends)) {
     const model2 = cleanFile(s?.model?.url, s?.model?.sha256);
-    if (!s || !PLAIN.test(s.name) || !model2 || !Array.isArray(s.size) || s.size.length !== 3 || !s.size.every(within))
+    if (!s || !PLAIN.test(s.name) || !model2 || !Array.isArray(s.size) || s.size.length !== 3 || !s.size.every(within2))
       return null;
     const when = SEND_MOMENTS.filter((m) => s[m] !== void 0);
     if (when.some((m) => !PLAIN.test(s[m])))
@@ -6317,7 +6468,7 @@ function parseItem(event) {
   const m = tag("model");
   const model = m && m[2] === "glb" ? cleanFile(m[1], m[3]) : null;
   const size = numbers(tag("size")?.[1], 3);
-  if (typeof d !== "string" || !NAME2.test(d) || !title || !model || !size || !size.every(within))
+  if (typeof d !== "string" || !NAME2.test(d) || !title || !model || !size || !size.every(within2))
     return null;
   const th = tag("thumb");
   const sc = tag("script");
@@ -7752,8 +7903,8 @@ ${MIT}`);
   writeFileSync(pinsFile, `${JSON.stringify(record, null, 2)}
 `);
   said2.push(`${id}: ${files.map((f) => `${f.file} ${f.bytes} B`).join(", ")}${fonts.length ? `; ${fonts.filter((f) => f.file.endsWith(".sf2")).length} soundfont(s)` : ""}; performance.json read back (${back.value.parts.length} part(s), ${back.warnings.length} warning(s)); pinned in music/${id}/fetched.json.`);
-  const worldFile = join2(o.world, "world.json");
-  const own2 = existsSync2(worldFile) ? JSON.parse(readFileSync2(worldFile, "utf8")) : {};
+  const worldFile2 = join2(o.world, "world.json");
+  const own2 = existsSync2(worldFile2) ? JSON.parse(readFileSync2(worldFile2, "utf8")) : {};
   if (!(Array.isArray(own2.music) && own2.music.includes(id))) said2.push(`To perform it, name it in this world's world.json, at its top level: "music": [${JSON.stringify(id)}] (the works it performs). Its build then serves it, and the kit's engine at music/kit/.`);
   const wasm = own2.webassembly === true;
   if (!wasm) said2.push(`To make its parts on the visitor's device, this world's world.json needs "webassembly": true beside "world" (it adds 'wasm-unsafe-eval' to the page's script-src, and nothing else); without it the browser refuses the engine.`);
@@ -7792,9 +7943,9 @@ function musicCheck(id, world) {
   return bad.length ? { ok: false, said: [`music/${id}: ${bad.join(", ")} not as pinned.`] } : { ok: true, said: [`music/${id}: every file as pinned.`] };
 }
 function musicCastFit(id, world) {
-  const worldFile = join2(world, "world.json");
-  if (!existsSync2(worldFile)) return null;
-  const own2 = JSON.parse(readFileSync2(worldFile, "utf8"));
+  const worldFile2 = join2(world, "world.json");
+  if (!existsSync2(worldFile2)) return null;
+  const own2 = JSON.parse(readFileSync2(worldFile2, "utf8"));
   const served = Array.isArray(own2.music) ? own2.music.filter((w) => typeof w === "string") : [];
   const first = served[0];
   if (own2.musicCast === "every" || !first || first === id || !served.includes(id)) return null;
@@ -8659,6 +8810,11 @@ function signWorld(inputPath) {
     console.log(`${BAD} ${input.d}: ${stocked}`);
     return 1;
   }
+  const shown = worldMediaIssue(input);
+  if (shown) {
+    console.log(`${BAD} ${input.d}: ${shown} Nothing was signed. \`nswp world-file <file> --host <address>\` writes an entry that holds up.`);
+    return 1;
+  }
   const event = finalizeEvent(buildWorldEvent(input), readKey(keyFile));
   const r = parseWorldEvent(event, { requireSigned: true });
   if (!r.ok) {
@@ -8834,6 +8990,67 @@ async function publish(path) {
   }
   return ok > 0 ? 0 : 1;
 }
+var WORLD_FILE_TYPES = { png: "png", webp: "webp", jpg: "jpeg", jpeg: "jpeg", mp4: "mp4", webm: "webm", glb: "glb" };
+function worldFile(path) {
+  const host = flag("host");
+  if (!host || !/^https:\/\/[^/]+\/(.*\/)?$/.test(host)) {
+    console.log(`${BAD} --host is required: the https address the file will be served from, ending in /`);
+    return 1;
+  }
+  const ext = (/\.([a-z0-9]+)$/i.exec(path)?.[1] ?? "").toLowerCase();
+  const type = WORLD_FILE_TYPES[ext];
+  if (!type) {
+    console.log(`${BAD} ${path}: a world's file is a png, webp, jpeg, mp4, webm or (for a 3D logo) glb`);
+    return 1;
+  }
+  const logo = has("logo") || type === "glb";
+  if (logo && (type === "jpeg" || type === "mp4" || type === "webm")) {
+    console.log(`${BAD} a logo is a png or webp (transparency allowed), or a glb for a 3D one`);
+    return 1;
+  }
+  let bytes;
+  try {
+    bytes = new Uint8Array(readFileSync4(path));
+  } catch {
+    console.log(`${BAD} ${path} couldn't be read`);
+    return 1;
+  }
+  const hash = bytesToHex(sha256(bytes));
+  const url = `${host}${hash}.${ext === "jpg" ? "jpeg" : ext}`;
+  const video = type === "mp4" || type === "webm";
+  const said2 = flag("size");
+  const size = video ? said2 && /^(\d{1,5})x(\d{1,5})$/.exec(said2) ? said2.split("x").map(Number) : null : type === "glb" ? null : pictureSize(bytes);
+  if (video && !size) {
+    console.log(`${BAD} a clip's size can't be read from its file here: give it as --size 1920x1080`);
+    return 1;
+  }
+  if (type !== "glb" && !size) {
+    console.log(`${BAD} ${path}: its size couldn't be read; is it really a ${type}?`);
+    return 1;
+  }
+  const checked = checkWorldFileBytes({ type, sha256: hash }, bytes, logo ? "logo" : "media");
+  if (!checked.ok) {
+    console.log(`${BAD} ${path}: ${checked.message}`);
+    return 1;
+  }
+  const entry = type === "glb" ? { url, type, sha256: hash } : logo ? { url, type, sha256: hash, width: size[0], height: size[1] } : { url, type, sha256: hash, width: size[0], height: size[1], alt: (flag("alt") ?? "").trim() };
+  const key = type === "glb" ? "logoModel" : logo ? "logo" : "media";
+  const issue = worldMediaIssue(key === "media" ? { media: [entry] } : { [key]: entry });
+  if (issue) {
+    console.log(`${BAD} ${path}: ${issue}`);
+    return 1;
+  }
+  if (key === "media" && !entry.alt) console.error(`${WARN} it has no words for those who can't see it: --alt "what it shows"`);
+  const files = flag("files");
+  if (files) {
+    mkdirSync3(files, { recursive: true });
+    copyFileSync(path, `${files.replace(/\/$/, "")}/${hash}.${ext === "jpg" ? "jpeg" : ext}`);
+  }
+  console.error(`${OK} for its WorldInput, ${key === "media" ? "one of" : "as"} "${key}"${key === "media" ? " (in the order they are shown, at most 12)" : ""}; served at ${url}`);
+  process.stdout.write(`${JSON.stringify(entry, null, 2)}
+`);
+  return 0;
+}
 async function main() {
   const [cmd, arg] = positional;
   switch (cmd) {
@@ -8848,6 +9065,9 @@ async function main() {
       break;
     case "sign-world":
       if (arg) return signWorld(arg);
+      break;
+    case "world-file":
+      if (arg) return worldFile(arg);
       break;
     case "sign-list":
       if (arg) return signList(arg);
@@ -8892,6 +9112,9 @@ async function main() {
                                                           (with --model, its model too: hash, budget and size)
   nswp keygen <key-file>                                  create a publisher key (hex, mode 600)
   nswp sign-world <input.json> --key-file <f> [--out f]   sign a world announcement from a WorldInput file
+  nswp world-file <file> --host <https://\u2026/> [--logo] [--alt words] [--size WxH] [--files dir]
+                                                          a world's logo, picture or clip, hashed and checked, as an entry for its
+                                                          WorldInput ("logo", "logoModel" or "media")
   nswp sign-list <input.json> --key-file <f> [--out f]    sign a list of worlds: { "d", "title", "description", "worlds": [addresses] }
   nswp sign-world-list <block|allow> <world> [people...] --key-file <f> [--out f]
                                                           sign a world owner's whole list of who is kept out or let in (anyone can read it)
