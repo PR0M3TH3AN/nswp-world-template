@@ -49,7 +49,7 @@ import {
   taken,
   throughDoorway,
   wireFrameGeometry
-} from "./shared-FI5IXBPK.js";
+} from "./shared-ZYXXVN6G.js";
 import "./shared-KA7VH7N5.js";
 import "./shared-DJYMCBLA.js";
 import "./shared-R7HDBUV7.js";
