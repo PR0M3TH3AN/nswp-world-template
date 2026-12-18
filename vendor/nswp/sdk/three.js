@@ -236,7 +236,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-FI5IXBPK.js";
+} from "./shared-ZYXXVN6G.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
