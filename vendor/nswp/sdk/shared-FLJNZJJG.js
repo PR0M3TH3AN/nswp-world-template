@@ -166,7 +166,7 @@ function arriveImmersive(o = {}) {
           holding?.stop();
           holding = null;
         });
-        if (!taken) holding = holdArrival(session, o.title || (typeof document !== "undefined" ? document.title : "") || location.hostname, o.accent);
+        if (!taken) holding = holdArrival(session, o.title || (typeof document !== "undefined" ? document.title : "") || location.hostname, o.accent, o.style === "wormhole");
         return session;
       },
       () => {
@@ -211,7 +211,7 @@ function sayInputSources(session, heard = []) {
 function arrivalTimes() {
   return { ...times };
 }
-function holdArrival(session, title, own) {
+function holdArrival(session, title, own, tunnel = false) {
   session.addEventListener("end", () => ended.add(session));
   if (typeof document === "undefined") return null;
   const canvas = document.createElement("canvas");
@@ -317,7 +317,8 @@ void main() {
     session.requestAnimationFrame(frame);
     if (!layer) return;
     gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
-    gl.clearColor(glass[0] * 0.35, glass[1] * 0.35, glass[2] * 0.35, 1);
+    if (tunnel) gl.clearColor(5 / 255, 13 / 255, 32 / 255, 1);
+    else gl.clearColor(glass[0] * 0.35, glass[1] * 0.35, glass[2] * 0.35, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     const pose = space ? f.getViewerPose(space) : null;
     if (!pose || !ok) return;
@@ -331,7 +332,7 @@ void main() {
     gl.uniform3f(u.at, 0, 0, -ARRIVE_CARD.ahead);
     gl.uniform2f(u.size, ARRIVE_CARD.wide, ARRIVE_CARD.tall);
     gl.uniform3f(u.accent, accent[0], accent[1], accent[2]);
-    gl.uniform1f(u.time, (performance.now() - start) / 1e3);
+    gl.uniform1f(u.time, tunnel ? 0 : (performance.now() - start) / 1e3);
     for (const view of pose.views) {
       const vp = layer.getViewport(view);
       if (!vp) continue;

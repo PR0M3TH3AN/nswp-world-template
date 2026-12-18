@@ -114,6 +114,9 @@ import {
   createPeople,
   createPerformanceMonitor,
   createPlay,
+  createPortalProbe,
+  createPortalThreshold,
+  createPortalWalk,
   createPortalWindow,
   createPresence,
   createProfiles,
@@ -143,6 +146,7 @@ import {
   followHall,
   freshAction,
   fromDoorway,
+  glassPassage,
   hallMayShow,
   hallPicturesInfo,
   headYaw,
@@ -236,7 +240,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-ZYXXVN6G.js";
+} from "./shared-EHBZBGIC.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -247,12 +251,12 @@ import {
   sessionInit,
   takeArrival,
   whenSessionGranted
-} from "./shared-KA7VH7N5.js";
+} from "./shared-FLJNZJJG.js";
 import "./shared-DJYMCBLA.js";
 import {
   LEAD_HAND,
   createLeadHand
-} from "./shared-R7HDBUV7.js";
+} from "./shared-VRHOYL4U.js";
 import {
   addDoorControls,
   vouchedWords
@@ -589,6 +593,9 @@ export {
   createPeople,
   createPerformanceMonitor,
   createPlay,
+  createPortalProbe,
+  createPortalThreshold,
+  createPortalWalk,
   createPortalWindow,
   createPresence,
   createProfiles,
@@ -634,6 +641,7 @@ export {
   fromDoorway,
   fullscreenState,
   fullscreenWaiting,
+  glassPassage,
   hallMayShow,
   hallPicturesInfo,
   headYaw,
