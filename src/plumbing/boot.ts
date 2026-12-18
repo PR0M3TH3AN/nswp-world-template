@@ -543,30 +543,34 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const talks = new Set<Talk>();
   const talkFaces = new Map<Talk, { speaking(seconds: number): void; isSpeaking?: boolean }>();
   let stories: Promise<StoryStore> | null = null;
+  // A scene may query its controls synchronously in buildScene. Keep editor
+  // input blocked until controllers, panels and the crossing have all mounted.
+  let inputReady = false;
   const monitor = createPerformanceMonitor(renderer, scene, {
     blocked: () => !!ctx.editingBlocked?.(true) || !!ctx.crossingActive?.(),
   });
   const ctx: SceneContext = {
     monitor,
     // For a world with an editor of its own: the same five as the kit's own worlds hand theirs (NSWP sites/shared/world.ts).
-    editorCovered: () => renderer.xr.isPresenting || hud.open || !!panels?.keyboard.open || crossing.holding,
+    editorCovered: () => !inputReady || renderer.xr.isPresenting || hud.open || !!panels?.keyboard.open || crossing.holding,
     editMenu: (tab) => hud.setOpen(true, tab),
     closeEditor: () => hud.setOpen(false),
     visitWorld: (url, title, naddr, entryPoint) => void goLink(url, title, naddr, entryPoint),
     editorXR: () => renderer.xr,
     // A game's HUD: the same five as the kit's own worlds hand theirs.
-    gameArm: () => xrConsole.gameAnchor,
+    gameArm: () => inputReady ? xrConsole.gameAnchor : undefined,
     gameHealth: () => playNow?.health,
     gameItems: () => itemsRule !== "none",
     itemUsesPress: () => !!playNow?.does?.use,
-    crossingActive: () => crossing.state !== "none",
+    crossingActive: () => inputReady && crossing.state !== "none",
     gamePosition: () => rig.position,
     editorRayBlocked: (slot) => {
-      aimFrom(controllers[slot]!);
+      if (!inputReady || !controllers[slot]) return true;
+      aimFrom(controllers[slot]);
       return !!(xrConsole.pick(raycaster) || panels?.pick(raycaster) || crossing.pick(raycaster));
     },
-    editorPaletteOpen: () => paletteOpen(),
-    editingBlocked: (allowPalette = false) => (xrConsole.open && !(allowPalette && paletteOpen())) || !!panels?.keyboard.open || !!panels?.library.showing || crossing.holding,
+    editorPaletteOpen: () => inputReady && paletteOpen(),
+    editingBlocked: (allowPalette = false) => !inputReady || (xrConsole.open && !(allowPalette && paletteOpen())) || !!panels?.keyboard.open || !!panels?.library.showing || crossing.holding,
     editView: (change, landing) =>
       faded(() => {
         stroll.stop();
@@ -2236,6 +2240,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   state.portalCount = gates.length;
   // Out of a door, if they came through one. A browser may hold this back until their first touch.
   if (context) sounds.play("arrive");
+  inputReady = true;
   state.ready = true;
   worldOpened();
 }
