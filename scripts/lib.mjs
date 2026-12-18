@@ -6,7 +6,7 @@ import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { basename, dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { acousticsProblems, uiProblems, buildLayoutEvent, buildWorldEvent, CARRY_CSP, CARRY_HTML, carryScript, cleanItemLists, cleanItemsRule, cleanLightningAddress, cleanMove, itemListsIssue, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, withCarryTag, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampPage, stockIssue, verifyEvent } from "../vendor/nswp/nswp-core.js";
+import { acousticsProblems, uiProblems, buildLayoutEvent, buildWorldEvent, CARRY_CSP, CARRY_HTML, carryScript, cleanItemLists, cleanItemsRule, cleanLightningAddress, cleanMove, itemListsIssue, decodeNpub, itemBoxCsp, ITEM_BOX_HTML, withCarryTag, itemsOffered, KIT_VERSION, parseLayoutEvent, parseWorldEvent, signerAt, stampBuild, stampPage, stockIssue, verifyEvent } from "../vendor/nswp/nswp-core.js";
 
 export const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const dist = join(root, "dist");
@@ -703,6 +703,7 @@ function writeStatic({ config, signed, pictures }) {
   // the rules above would never reach anyone who had been here before.
   writeFileSync(join(dist, "index.html"), stampPage(readFileSync(join(dist, "index.html"), "utf8"), KIT_VERSION, rules));
   writeHeaderFiles(dist, rules);
+  stampBuild(readdirSync(dist, { recursive: true }), n => readFileSync(join(dist, n)), (n, data) => writeFileSync(join(dist, n), data));
 }
 
 function options(dev) {
