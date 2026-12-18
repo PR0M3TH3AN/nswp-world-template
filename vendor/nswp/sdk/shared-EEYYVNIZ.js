@@ -3943,15 +3943,19 @@ var RoomSession = class {
     this.setStatus("closed");
   }
 };
+async function prepareRoom(opts) {
+  if (typeof RTCPeerConnection === "undefined") throw new Error("nswp-sdk: this browser has no WebRTC support");
+  const session2 = new RoomSession(opts);
+  await session2.askForIce();
+  return session2;
+}
 var room = {
   /**
    * Join a peer-to-peer room. Other members will see your IP address, so
    * call this only after the user has agreed.
    */
   async join(opts = {}) {
-    if (typeof RTCPeerConnection === "undefined") throw new Error("nswp-sdk: this browser has no WebRTC support");
-    const session2 = new RoomSession(opts);
-    await session2.askForIce();
+    const session2 = await prepareRoom(opts);
     session2.start();
     return session2;
   }
@@ -4699,6 +4703,7 @@ export {
   valueJson,
   valueWord,
   RoomSession,
+  prepareRoom,
   room,
   somethingBrought,
   takeBrought,

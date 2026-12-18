@@ -240,7 +240,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-6HWHRF3S.js";
+} from "./shared-XUF6MNE4.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -256,7 +256,7 @@ import "./shared-DJYMCBLA.js";
 import {
   LEAD_HAND,
   createLeadHand
-} from "./shared-VRHOYL4U.js";
+} from "./shared-EEYYVNIZ.js";
 import {
   addDoorControls,
   vouchedWords
