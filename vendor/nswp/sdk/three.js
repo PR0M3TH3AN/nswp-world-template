@@ -240,7 +240,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-EHBZBGIC.js";
+} from "./shared-6HWHRF3S.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
