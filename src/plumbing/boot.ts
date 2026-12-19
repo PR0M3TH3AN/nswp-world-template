@@ -15,7 +15,7 @@
  * and gaze-and-pinch all produce, so nothing here is specific to one headset.
  */
 import * as THREE from "three";
-import { pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
+import { VISITOR_DEFAULTS, pressOf, doorLit, floorFar, PRESS, type PressHit, type PressWay, cleanItemLists, itemAllowed, itemsOffered, offeredCoordinate, type Meaning, checkPreviewBytes, cleanItemsRule, decodeNaddr, encodeNaddr, parseLayoutEvent, portalTarget, parseWorldEvent, queryRelays, verifyEvent, WORLD_KIND, type Layout, type PortalDestination, ITEM_RULES, worldOffers, type ItemsRule, type Offer, entryPlaces, leastEntryPlaces, type MenuState, isTryingHost, type ItemInput, SELLING_OPEN, doorGlowOf } from "@nswp/core";
 import { arrival, configure, createLeadHand, doorCard, portal, somethingBrought, takeBrought, watchBrought } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, throughDoorway, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace, leadsToMainPlace, mainDoorTries } from "nswp-sdk/home";
 import { wristSlider } from "./wrist.js";
@@ -1183,6 +1183,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     state.steps = ((state.steps as number | undefined) ?? 0) + 1;
   };
   const reticle = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.28, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.8, depthTest: false }));
+  reticle.name = "nswp-floor-reticle";
   reticle.rotation.x = -Math.PI / 2;
   reticle.renderOrder = 5;
   reticle.visible = false;
@@ -1409,12 +1410,14 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       }
     });
     c.addEventListener("selectend", () => slider.end(i));
-    c.add(
-      new THREE.Line(
+    if (VISITOR_DEFAULTS.handPointers) {
+      const ray = new THREE.Line(
         new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), new THREE.Vector3(0, 0, -5)]),
         new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6 }),
-      ),
-    );
+      );
+      ray.name = "nswp-controller-ray";
+      c.add(ray);
+    }
     c.addEventListener("select", () => {
       if (captured || input?.claimed(i)) return; // that pinch picked something up; it wasn't a press
       state.lastSelect = i;
@@ -2172,7 +2175,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
           const spot = gate ? null : floorUnder();
           if (spot) {
             reticle.position.set(spot.x, 0.02, spot.z);
-            reticle.visible = true;
+            reticle.visible = VISITOR_DEFAULTS.handPointers;
             // Dim while the last step is still being paid for: a press now would do nothing.
             (reticle.material as THREE.MeshBasicMaterial).opacity = pace.ready ? 0.8 : 0.22;
           }
