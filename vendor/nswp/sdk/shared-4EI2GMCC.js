@@ -72,7 +72,7 @@ import {
   setKeptElsewhere,
   sizeSwitch,
   stepsHeard
-} from "./shared-HZJ3UW7E.js";
+} from "./shared-2BQI6B3K.js";
 import {
   FAINT_KEY,
   MARK,
@@ -101,7 +101,7 @@ import {
   showsModels,
   unseenSwitch,
   watchFov
-} from "./shared-B6RVWLPD.js";
+} from "./shared-D4EXKMWC.js";
 import {
   FEED_LIMITS,
   ICONS,
@@ -14561,6 +14561,7 @@ function createPresence(d) {
 }
 
 // packages/sdk/src/room-controls.ts
+import { VISITOR_DEFAULTS } from "@nswp/core";
 import * as THREE22 from "three";
 import { emojiOnly as emojiOnly2, cleanLightningAddress, DEFAULT_RELAYS as DEFAULT_RELAYS8, guestName, DELETION_KIND, encodeNpub as encodeNpub3, shortNpub as shortNpub6, verifyEvent as verifyEvent8 } from "@nswp/core";
 
@@ -15873,6 +15874,7 @@ function addRoomControls(controls, presence, opts = {}) {
         controls.chat.add({ id: line.id, who: m.name, text: line.text, mine, color: `#${m.color.toString(16).padStart(6, "0")}` });
         if (mine || !showsChat()) return;
         controls.signal("heard");
+        if (!VISITOR_DEFAULTS.notificationSounds) return;
         const where = presence.whereIs(m.pubkey);
         opts.sounds?.play("chat", where ?? { distance: 3 });
       }),
@@ -16075,7 +16077,7 @@ function addRoomControls(controls, presence, opts = {}) {
         try {
           await presence.join(invited);
           leftHere = false;
-          controls.signal("join");
+          if (VISITOR_DEFAULTS.notificationSounds) controls.signal("join");
         } catch (err) {
           const why = `Couldn't join: ${err instanceof Error ? err.message : String(err)}`;
           if (/Sign in, then join\.$/.test(why)) {
