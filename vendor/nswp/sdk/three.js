@@ -240,7 +240,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-KMGPGNQ5.js";
+} from "./shared-7QVHAJRY.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -287,7 +287,7 @@ import {
   searchWavlake,
   wavlakeMatch,
   wavlakeSong
-} from "./shared-2BQI6B3K.js";
+} from "./shared-3KJ353KJ.js";
 import "./shared-OIWMLG4Q.js";
 import {
   fullscreenState,
@@ -332,9 +332,10 @@ import {
   setLookScale,
   setVisitorFov,
   strideOf,
+  takingMouse,
   visitorFov,
   watchFov
-} from "./shared-D4EXKMWC.js";
+} from "./shared-YS3GL4BJ.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -755,6 +756,7 @@ export {
   takeArrival,
   takePicture,
   takeSelfie,
+  takingMouse,
   talkHeardFrom,
   talkLines,
   textSprite,
