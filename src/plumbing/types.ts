@@ -5,6 +5,7 @@ import type { Footprint, GlowWalls, GlowWallsOptions, MeshBuilder, PortalGate, S
 import type { PerformanceMonitor, Talk, Achievements, DoorHall, FigureStyle, GrabOptions, HowHeld, OwnHeldDoes, OwnHold, PanelContent, PanelPlace, RoomHead, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
 import type { Captions, JukeboxChannel, Performer } from "nswp-sdk/music";
+import type { Asked } from "./ask.js";
 import type { Conversation, DialogueHost } from "nswp-sdk/dialogue";
 
 /** world.json */
@@ -225,6 +226,15 @@ export interface SceneContext {
    * or any walk, stands them. `onSit` and `onStand` are told as they do. Returns how to take it away again.
    */
   seat(seat: Seat, options?: { says?: string; onSit?: () => void; onStand?: () => void }): () => void;
+  /**
+   * Ask the visitor for words of their own: `const name = await ctx.ask({ title: "Name your boat", maxLength: 40 })`.
+   * In a headset the kit's keyboard comes up in front of them, with Speak, Paste and "Headset's keyboard" where the
+   * browser has them; on a flat screen, a box on the page. It answers with the words, one line, trimmed and never
+   * longer than `maxLength` (280 left out, 2000 at most), or null where they gave up, wrote nothing, went through a
+   * door or took the headset off. One at a time: asked while something is being written, it answers null at once. Your
+   * scene hears no key press and no microphone, only the words. Ask from the visitor's own press, never by surprise.
+   */
+  ask(asked: Asked): Promise<string | null>;
   /**
    * A character that talks (the kit's docs/controls-kit.md, "Talking with a character"; `addTalk`), as the kit's own
    * worlds' `kit.talk`. A press on `who` (a click, a tap, the trigger) opens its conversation in a panel beside it,

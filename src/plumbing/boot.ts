@@ -25,6 +25,7 @@ import { addDoorControls, createControls, type Controls, type ControlsMoving, ty
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
 import { helpWords, keepMenu, portAbove } from "nswp-sdk/menu-above";
 import { Captions, roomJukeboxChannel, type JukeboxChannel } from "nswp-sdk/music";
+import { createAsk } from "./ask.js";
 import { savedStories, type StoryStore } from "nswp-sdk/dialogue";
 import site from "virtual:site";
 import configJson from "../../world.json";
@@ -39,6 +40,8 @@ interface TestHooks {
   seating?: () => { place: { seat: number; place: number } | null; going: boolean; drop: number };
   /** A trial's: a kit bench at (x, z) facing `facing`, `length` long (`ctx.bench`), with its own words if given. Its seat's index. */
   addSeat?: (x: number, z: number, facing: number, says?: string, length?: number) => number;
+  /** A trial's: words asked for as a scene asks (`ctx.ask`). */
+  askFor?: SceneContext["ask"];
   /** A trial's: a plain figure at (x, z) that talks this conversation (`ctx.talk`), as a scene would make one; its talk. */
   addTalk?: (x: number, z: number, conversation: import("nswp-sdk/dialogue").Conversation, name?: string) => Talk;
   /** Each character that talks here (`ctx.talk`), in the order made: its panel, and whether its face is speaking (null: no face, or one that doesn't say). */
@@ -551,7 +554,18 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const monitor = createPerformanceMonitor(renderer, scene, {
     blocked: () => !!ctx.editingBlocked?.(true) || !!ctx.crossingActive?.(),
   });
+  // Words the scene asks the visitor for (`ctx.ask`), and the console's own rows: one way, on the kit's keyboard in a
+  // headset and in a box on a flat screen (ask.ts).
+  const words = createAsk({ keyboard: () => (inputReady ? (panels?.keyboard ?? null) : null), presenting: () => renderer.xr.isPresenting, here: () => inputReady && crossing.state === "none" });
+  // The headset taken off, or VR left: nobody is there to finish the words.
+  renderer.xr.addEventListener("sessionstart", () => {
+    const session = renderer.xr.getSession();
+    session?.addEventListener("visibilitychange", () => void (session.visibilityState === "hidden" && words.cancel()));
+  });
+  hooks.askFor = (asked) => words.ask(asked);
+  renderer.xr.addEventListener("sessionend", words.cancel);
   const ctx: SceneContext = {
+    ask: (asked) => words.ask(asked),
     monitor,
     // For a world with an editor of its own: the same five as the kit's own worlds hand theirs (NSWP sites/shared/world.ts).
     editorCovered: () => !inputReady || renderer.xr.isPresenting || hud.open || !!panels?.keyboard.open || crossing.holding,
@@ -939,7 +953,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // worlds: the panels make it, further down.
   const palette = (section: string) => !!section && controls.menuOf === "world" && section === handle.editorPalette?.();
   const paletteOpen = (): boolean => xrConsole.open && palette(xrConsole.section);
-  const xrConsole: XrConsole = createConsole(controls, { renderer, rig, keepWrist: palette, ask: (o) => panels?.keyboard.ask(o) ?? Promise.resolve(null) });
+  const xrConsole: XrConsole = createConsole(controls, { renderer, rig, keepWrist: palette, ask: words.row });
   keptInSight.push(xrConsole.group);
   scene.add(xrConsole.group);
   hooks.console = xrConsole;
@@ -1223,7 +1237,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     if (press.does === "panel") return void panels!.press(onPanel!);
     if (press.does === "person") roomPresence?.pressAt(raycaster);
   };
-  fps = createFps({ freeCursor: handle.freeCursor, mayAsk: () => !above.has, dom: renderer.domElement, camera, rig, controls, hud, canStand, presenting: () => renderer.xr.isPresenting, onUse: use, onBlocked: () => sounds.bump(), arrived: context?.moving === "intense" && !context.immersive });
+  fps = createFps({ freeCursor: () => words.onPage || !!handle.freeCursor?.(), mayAsk: () => !above.has, dom: renderer.domElement, camera, rig, controls, hud, canStand, presenting: () => renderer.xr.isPresenting, onUse: use, onBlocked: () => sounds.bump(), arrived: context?.moving === "intense" && !context.immersive });
   hooks.fps = fps;
   renderer.domElement.addEventListener("pointerdown", (e) => {
     if (gameControls()) return;
@@ -2138,6 +2152,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       const busy = panels!.keyboard.open || panels!.library.showing;
       if (busy && !wasBusy) xrConsole.setOpen(false);
       wasBusy = busy;
+      words.tend();
     });
     guard("the crossing", () => crossing.update(t, dt));
     let panelAimed = null as string | null;
