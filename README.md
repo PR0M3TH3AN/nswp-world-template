@@ -470,6 +470,15 @@ Until you commit, a second `npm run update` knows the first one's changes as
 its own and goes on over them. Anything else changed in what the template owns
 stops it, and it says how to commit or put back each file.
 
+Your world can be a folder of a bigger repository (`worlds/playground`, say):
+run `npm run update` in that folder, and it takes the template's files into
+the folder and stages them there. Keep one world to a repository, though.
+Which update a world last took is kept in the repository's own git settings,
+which every folder in it shares, so with two worlds each update would read the
+other's uncommitted changes as yours and stop. Commit one world's update
+before you run the other's. GitHub runs the weekly job below only from the
+repository's top, so in a folder you run the update yourself.
+
 For a script, `node scripts/update.mjs --check --exit-code` exits 10 where
 there is something to take in, and 0 where there is not. `npm run update --
 --check` always exits 0, as npm would wrap any other exit in an error.
