@@ -302,3 +302,67 @@ describe("an update after one that isn't committed yet, and what it says", () =>
     assert.deepEqual(rulesNotes(true, "same", []), []);
   });
 });
+
+describe("a world in a folder of a bigger repository", () => {
+  // The Agent Playground is worlds/playground in nswp-agents (2026-12-21): its update stopped at its first
+  // `git checkout FETCH_HEAD -- RULES.md`, which looked for worlds/playground/RULES.md in the template.
+  const T = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"];
+  const scripts = { "scripts/update.mjs": readFileSync(join(here, "update.mjs"), "utf8"), "scripts/record-shipped.mjs": readFileSync(join(here, "record-shipped.mjs"), "utf8") };
+  const run = (dir, from, args = []) => spawnSync(process.execPath, [join(dir, "scripts", "update.mjs"), ...args], { encoding: "utf8", env: { ...process.env, NSWP_TEMPLATE: from, NSWP_TEMPLATE_BRANCH: "main" } });
+
+  it("takes the template's files into the folder, stages them there, says it is up to date after, and goes on over its own output", () => {
+    const from = repo(`tpl3-${Math.random().toString(36).slice(2)}`, {
+      "RULES.md": "# The kit's rules\n\nEvery way out is a portal.\n",
+      "vendor/nswp/nswp-core.js": 'const KIT_VERSION = "0.170.1";\n',
+      "src/plumbing/run.js": "export const run = 1;\n",
+      "items/README.md": "# Items\n",
+      ...scripts,
+      "package.json": JSON.stringify({ name: "t", scripts: {} }),
+    });
+    const big = repo(`big-${Math.random().toString(36).slice(2)}`, {
+      "README.md": "# A bigger project\n",
+      "worlds/playground/RULES.md": "# old rules\n",
+      "worlds/playground/vendor/nswp/nswp-core.js": 'const KIT_VERSION = "0.170.0";\n',
+      "worlds/playground/vendor/nswp/gone.js": "// the template has no such file any more\n",
+      ...Object.fromEntries(Object.entries(scripts).map(([path, text]) => [`worlds/playground/${path}`, text])),
+      "worlds/playground/package.json": JSON.stringify({ name: "playground", scripts: {} }),
+    });
+    const mine = join(big, "worlds", "playground");
+
+    const first = run(mine, from);
+    assert.equal(first.status, 0, first.stderr);
+    assert.match(first.stdout, /The kit: 0\.170\.0 → 0\.170\.1/);
+    assert.equal(readFileSync(join(mine, "RULES.md"), "utf8"), "# The kit's rules\n\nEvery way out is a portal.\n");
+    assert.equal(readFileSync(join(mine, "src/plumbing/run.js"), "utf8"), "export const run = 1;\n");
+    assert.equal(readFileSync(join(mine, "items/README.md"), "utf8"), "# Items\n");
+    assert.ok(!existsSync(join(mine, "vendor/nswp/gone.js")), "what the template no longer has is gone");
+    // Nothing at the bigger repository's top, and every change staged in the folder.
+    for (const path of ["RULES.md", "vendor", "src", "items", "scripts"]) assert.ok(!existsSync(join(big, path)), `${path} at the top`);
+    const status = git(big, "status", "--porcelain").split("\n").filter(Boolean);
+    assert.ok(status.length > 0);
+    for (const line of status) assert.match(line, /^[AMDR]  worlds\/playground\//, line);
+
+    // Straight after, not committed: up to date.
+    const check = run(mine, from, ["--check"]);
+    assert.equal(check.status, 0, check.stderr);
+    assert.match(check.stdout, /Up to date: this world has kit 0\.170\.1/);
+
+    // The template moves on; the uncommitted update is known as its own, and gone over.
+    writeFileSync(join(from, "vendor/nswp/nswp-core.js"), 'const KIT_VERSION = "0.171.0";\n');
+    git(from, ...T, "commit", "-q", "-am", "newer");
+    const second = run(mine, from);
+    assert.equal(second.status, 0, second.stderr);
+    assert.match(second.stdout, /The kit: 0\.170\.1 → 0\.171\.0/);
+    assert.equal(readFileSync(join(mine, "vendor/nswp/nswp-core.js"), "utf8"), 'const KIT_VERSION = "0.171.0";\n');
+
+    // Committed, then a change of the world's own to what the template owns still stops it.
+    git(big, ...T, "commit", "-q", "-m", "kit");
+    assert.match(run(mine, from, ["--check"]).stdout, /Up to date/);
+    writeFileSync(join(mine, "RULES.md"), "# mine\n");
+    writeFileSync(join(from, "RULES.md"), "# The kit's rules, newer\n");
+    git(from, ...T, "commit", "-q", "-am", "newer rules");
+    const stopped = run(mine, from);
+    assert.equal(stopped.status, 1);
+    assert.match(stopped.stderr, /These would be replaced/);
+  });
+});
