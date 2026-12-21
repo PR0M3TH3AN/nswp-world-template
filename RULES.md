@@ -392,11 +392,15 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   later, or add it at the start and set `gate.group.visible = false` until
   then.
 - **Casual and intense.** There are two ways to move, and the menu calls
-  them the same thing at a desk and in a headset. Casual is what a visitor
-  gets. Intense at a desk: the mouse looks, W A S D walk, Shift runs, F or a
-  click uses what is in the middle of the view, Escape brings up the menu.
-  Intense in a headset: walking and turning smoothly. The plumbing does both,
-  and adds Fullscreen. While the desk's intense way is on, the mouse pointer
+  them the same thing at a desk and in a headset. Intense is what a visitor
+  gets on both. At a desk: the mouse looks, W A S D walk, Shift runs, F or a
+  click uses what is in the middle of the view, a doorway is walked into and
+  never clicked, Escape brings up the menu. In a headset: walking and turning
+  smoothly, and the first time, the menu comes up at a note saying so, with
+  "Move in steps instead" (the kit's `MOVE_NOTE`). Casual is one press away in
+  the menu: at a desk, click where you want to stand and drag to look round;
+  in a headset, stepping. Keep both working in your scene. The plumbing does
+  both, and adds Fullscreen. While the desk's intense way is on, the mouse pointer
   is hidden and has no position: if your scene reacts to clicks, aim from the
   middle of the view, not from where the mouse is.
 - **Moving around.** The plumbing gives every visitor two ways to move:

@@ -26,9 +26,11 @@ npm install
 npm run dev
 ```
 
-Open the address it prints. Drag to look around, walk with W, A, S, D, and
-click a portal to go through it. Add `?xr=emulate` to the address to try VR
-with a pretend headset.
+Open the address it prints. Click the view once and the mouse looks round:
+walk with W, A, S, D, and walk into a doorway to go through it. Escape brings
+up the menu, where **Moving** has the casual way too (click where you want to
+stand, drag to look). On a phone, tap where you want to stand. Add
+`?xr=emulate` to the address to try VR with a pretend headset.
 
 ### On your own phone and headset, before it is online
 
@@ -764,11 +766,13 @@ WebAssembly is off (then only the stand-in voices sing).
 
 ## Working on it from inside it
 
-**It moves the way people expect.** Casual, which a visitor gets: click
-where you want to stand and drag to look round. Or intense, chosen in the
-menu, for people who play games: the mouse looks, W A S D walk, Shift runs,
-F uses, Escape is the menu. A headset has the same two, as stepping and
-walking smoothly. Fullscreen is in the menu too. Running and jumping work
+**It moves the way people expect.** A visitor with a mouse starts in intense,
+the way games move: the mouse looks, W A S D walk, Shift runs, F or a click
+uses, a doorway is walked into, and Escape is the menu. Casual is in the menu,
+under Moving: click where you want to stand and drag to look round. On a phone
+a tap walks there. A headset has the same two, as walking smoothly, which a
+visitor gets, and stepping: the first time, the menu says so, with one press
+for steps instead. Fullscreen is in the menu too. Running and jumping work
 whichever way a visitor moves: Shift or two taps run, and Space, the Jump
 control or a headset's A button jumps.
 
