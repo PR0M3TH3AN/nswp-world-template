@@ -138,6 +138,13 @@ owner's key they are how other places refer to this world.
   then commit what it changed with the command it gives (its changes are
   staged and not committed). Read any rules it names as new or changed in
   this file before going on.
+- **A change of this world's own to a file the template owns** (in
+  `scripts/`, `src/plumbing/` or `vendor/`): give that file a comment line
+  starting `// world:` that says what the change is for. `npm run update`
+  then keeps the change, merged with the template's newest. Without that
+  line, the next update replaces the file and the change is lost unseen.
+  Where an update stops because the template changed the same lines, take
+  your lines out, commit, update, and put them back.
 
 ## How to work
 

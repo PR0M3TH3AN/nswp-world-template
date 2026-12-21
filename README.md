@@ -449,7 +449,13 @@ npm run update
 ```
 
 It replaces what the template owns (`RULES.md`, `vendor/`, `src/plumbing/`,
-`scripts/`). Of yours:
+`scripts/`). If you change one of those files, mark the change with a comment
+line starting `// world:` anywhere in that file: the update then keeps your
+changes to it, merged with the template's newest, and a file of your own
+there with such a line is kept as it is. It tells you which files it kept.
+Where it can't merge them, because the template changed the same lines, it
+stops and changes nothing. A file changed without a `// world:` line is
+replaced. Of yours:
 
 - `package.json`: the tools the template needs are brought up to its versions,
   and a command the template has that yours lacks is added. A command you have

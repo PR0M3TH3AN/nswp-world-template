@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
-import { claudeChange, gitignoreMissing, OWNED, rulesChanged, rulesNotes, shippedChange, TEMPLATE_CLAUDE, UPDATE_TOOK } from "./update.mjs";
+import { claudeChange, gitignoreMissing, OWN_LINE, OWNED, ownLinesFate, rulesChanged, rulesNotes, shippedChange, TEMPLATE_CLAUDE, UPDATE_TOOK } from "./update.mjs";
 import { blobOf, SHIPPED_FILES } from "./record-shipped.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -364,5 +364,104 @@ describe("a world in a folder of a bigger repository", () => {
     const stopped = run(mine, from);
     assert.equal(stopped.status, 1);
     assert.match(stopped.stderr, /These would be replaced/);
+  });
+});
+
+describe("a world's own lines in the template's files, marked // world:", () => {
+  // The Agent Playground (2026-12-21): an update replaced scripts/ whole, and its own lines in scripts/lib.mjs (its build
+  // hooks) went with it. npm run check passed; only its deploy check saw the build was wrong.
+  const T = ["-c", "user.name=t", "-c", "user.email=t@example.invalid"];
+  const scripts = { "scripts/update.mjs": readFileSync(join(here, "update.mjs"), "utf8"), "scripts/record-shipped.mjs": readFileSync(join(here, "record-shipped.mjs"), "utf8") };
+  const run = (dir, from, args = []) => spawnSync(process.execPath, [join(dir, "scripts", "update.mjs"), ...args], { encoding: "utf8", env: { ...process.env, NSWP_TEMPLATE: from, NSWP_TEMPLATE_BRANCH: "main" } });
+  const LIB = "// Shared by the scripts.\nimport { build } from \"esbuild\";\n\nfunction options(dev) {\n  return {\n    bundle: true,\n  };\n}\n\nexport const done = 1;\n";
+  const MINE = "// world: this world's own additions to the build.\nimport { own } from \"../own-build.mjs\";\n// Shared by the scripts.\nimport { build } from \"esbuild\";\n\nfunction options(dev) {\n  // world: its own aliases.\n  return own({\n    bundle: true,\n  });\n}\n\nexport const done = 1;\n";
+  const commit = (dir, message) => {
+    git(dir, ...T, "add", "-A");
+    git(dir, ...T, "commit", "-q", "-m", message);
+  };
+  const files = (kit, lib) => ({ "RULES.md": "# The kit's rules\n", "vendor/nswp/nswp-core.js": `const KIT_VERSION = "${kit}";\n`, "scripts/lib.mjs": lib, ...scripts, "package.json": JSON.stringify({ name: "t", scripts: {} }) });
+  /** A template, and a world that took it and then added its own lines (at the top, or in `folder` of a bigger repository). */
+  const setUp = (folder = "") => {
+    const from = repo(`tpl4-${Math.random().toString(36).slice(2)}`, files("0.170.1", LIB));
+    const big = repo(`own-${Math.random().toString(36).slice(2)}`, Object.fromEntries(Object.entries({ ...files("0.170.1", LIB), "package.json": JSON.stringify({ name: "mine", scripts: {} }) }).map(([p, text]) => [`${folder}${p}`, text])));
+    const mine = join(big, folder);
+    writeFileSync(join(mine, "scripts/lib.mjs"), MINE);
+    writeFileSync(join(mine, "scripts/own-check.mjs"), "// world: a check of this world's own.\nexport const mine = true;\n");
+    commit(big, "Its own lines");
+    return { from, big, mine };
+  };
+  const newer = (from, kit, lib) => {
+    writeFileSync(join(from, "vendor/nswp/nswp-core.js"), `const KIT_VERSION = "${kit}";\n`);
+    writeFileSync(join(from, "scripts/lib.mjs"), lib);
+    commit(from, "newer");
+  };
+
+  for (const folder of ["", "worlds/playground/"]) {
+    it(`keeps them, merged with the template's newest${folder ? ", in a folder of a bigger repository" : ""}; a file of its own too; and is up to date after`, () => {
+      const { from, big, mine } = setUp(folder);
+      newer(from, "0.171.0", LIB.replace("export const done = 1;", "export const done = 2;"));
+      const out = run(mine, from);
+      assert.equal(out.status, 0, out.stderr);
+      assert.match(out.stdout, /The kit: 0\.170\.1 → 0\.171\.0/);
+      assert.match(out.stdout, /Your own lines \(marked `\/\/ world:`\) were kept in `scripts\/lib\.mjs`, `scripts\/own-check\.mjs`, merged with the template's newest\./);
+      assert.equal(readFileSync(join(mine, "scripts/lib.mjs"), "utf8"), MINE.replace("export const done = 1;", "export const done = 2;"));
+      assert.equal(readFileSync(join(mine, "scripts/own-check.mjs"), "utf8"), "// world: a check of this world's own.\nexport const mine = true;\n");
+      assert.equal(readFileSync(join(mine, "vendor/nswp/nswp-core.js"), "utf8"), 'const KIT_VERSION = "0.171.0";\n');
+      // All of it staged, nothing left unstaged.
+      for (const line of git(big, "status", "--porcelain").split("\n").filter(Boolean)) assert.match(line, /^[AMD]  /, line);
+      // Not committed, then committed: up to date both times, and an update then changes nothing.
+      assert.match(run(mine, from, ["--check"]).stdout, /Up to date/);
+      commit(big, "Kit 0.171.0");
+      assert.match(run(mine, from, ["--check"]).stdout, /Up to date/);
+      const again = run(mine, from);
+      assert.equal(again.status, 0, again.stderr);
+      assert.equal(git(big, "status", "--porcelain"), "");
+    });
+  }
+
+  it("goes on over its own output, not committed yet, carrying the lines again", () => {
+    const { from, mine } = setUp();
+    newer(from, "0.171.0", LIB.replace("export const done = 1;", "export const done = 2;"));
+    assert.equal(run(mine, from).status, 0);
+    newer(from, "0.172.0", LIB.replace("export const done = 1;", "export const done = 3;"));
+    const second = run(mine, from);
+    assert.equal(second.status, 0, second.stderr);
+    assert.equal(readFileSync(join(mine, "scripts/lib.mjs"), "utf8"), MINE.replace("export const done = 1;", "export const done = 3;"));
+  });
+
+  it("stops, changing nothing, where the template changed the same lines, and says what to do", () => {
+    const { from, big, mine } = setUp();
+    newer(from, "0.171.0", LIB.replace("    bundle: true,\n  };", "    bundle: true,\n    splitting: true,\n  };"));
+    const out = run(mine, from);
+    assert.equal(out.status, 1);
+    assert.match(out.stderr, /lines of your own \(marked \/\/ world:\) that this update can't carry over by itself, so it changed nothing:\n  scripts\/lib\.mjs: the template changed the same lines\n/);
+    assert.match(out.stderr, /Take your lines out of them and commit, run this again, then put your lines back/);
+    assert.equal(git(big, "status", "--porcelain"), "");
+    assert.equal(readFileSync(join(mine, "scripts/lib.mjs"), "utf8"), MINE);
+  });
+
+  it("stops where there is no copy of the template's from before the lines, and --check says there is something to take in", () => {
+    const from = repo(`tpl5-${Math.random().toString(36).slice(2)}`, files("0.170.1", LIB));
+    const mine = repo(`own5-${Math.random().toString(36).slice(2)}`, { ...files("0.170.1", MINE), "package.json": JSON.stringify({ name: "mine", scripts: {} }) });
+    newer(from, "0.170.1", LIB.replace("export const done = 1;", "export const done = 2;"));
+    assert.match(run(mine, from, ["--check"]).stdout, /The template has changes to its own files/);
+    const out = run(mine, from);
+    assert.equal(out.status, 1);
+    assert.match(out.stderr, /scripts\/lib\.mjs: there is no copy of the template's from before your lines to tell them apart by/);
+    assert.equal(git(mine, "status", "--porcelain"), "");
+  });
+
+  it("knows a marked line, and decides each file", () => {
+    assert.ok(OWN_LINE.test("a\n  // world: mine\nb"));
+    assert.ok(OWN_LINE.test("//world: mine"));
+    assert.ok(!OWN_LINE.test("const s = \"// world: not a comment\";"));
+    assert.ok(!OWN_LINE.test("// the world: a comment of the template's"));
+    const merge = (ours, before, theirs) => (before === "b" ? `${ours}+${theirs}` : null);
+    assert.deepEqual(ownLinesFate("o", null, null, merge), { keep: "o", how: "yours" });
+    assert.deepEqual(ownLinesFate("o", "b", null, merge), { problem: "the template no longer has this file" });
+    assert.deepEqual(ownLinesFate("o", null, "t", merge), { problem: "there is no copy of the template's from before your lines to tell them apart by" });
+    assert.deepEqual(ownLinesFate("o", "t", "t", merge), { keep: "o", how: "same" });
+    assert.deepEqual(ownLinesFate("o", "b", "t", merge), { keep: "o+t", how: "merged" });
+    assert.deepEqual(ownLinesFate("o", "x", "t", merge), { problem: "the template changed the same lines" });
   });
 });
