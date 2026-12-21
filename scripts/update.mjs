@@ -34,8 +34,8 @@
 // It needs git, and this folder to be a git repository. To take the kit from
 // somewhere other than the template's own repository (a fork you trust), set
 // NSWP_TEMPLATE to its address.
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -46,6 +46,25 @@ const UPSTREAM = process.env.NSWP_TEMPLATE || "https://github.com/PR0M3TH3AN/nsw
 const BRANCH = process.env.NSWP_TEMPLATE_BRANCH || "main";
 /** What the template owns. Everything else in the folder is the world's own. */
 export const OWNED = ["RULES.md", "vendor", "src/plumbing", "scripts", ".github/workflows/update-kit.yml"];
+/**
+ * A line of the world's own in a file the template owns: `// world:` at its start, as a comment. A file with one keeps
+ * the world's changes through an update: they are merged with the template's newest (the Agent Playground,
+ * 2026-12-21: an update replaced scripts/ whole, and its build hooks in scripts/lib.mjs went with it, unseen).
+ */
+export const OWN_LINE = /^[ \t]*\/\/[ \t]*world:/m;
+/**
+ * What an update does with a file of the template's that has lines of the world's own (`OWN_LINE`), given the world's
+ * copy, the template's from before those lines (`before`, or null where none is known), the template's newest
+ * (`theirs`, or null where it has none), and a three-way merge (`merge(ours, before, theirs)`, the merged text or null
+ * where the same lines changed on both sides). Says `{ keep }`, the text to keep, or `{ problem }`, why it can't.
+ */
+export function ownLinesFate(ours, before, theirs, merge) {
+  if (theirs === null) return before === null ? { keep: ours, how: "yours" } : { problem: "the template no longer has this file" };
+  if (before === null) return { problem: "there is no copy of the template's from before your lines to tell them apart by" };
+  if (theirs === before) return { keep: ours, how: "same" };
+  const merged = merge(ours, before, theirs);
+  return merged === null ? { problem: "the template changed the same lines" } : { keep: merged, how: merged === ours ? "same" : "merged" };
+}
 /**
  * Every CLAUDE.md the template has shipped, word for word: one of these is still the template's, and an update may
  * replace it with the newest. Anything else is the owner's, and is left as it is.
@@ -182,20 +201,20 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
    * and compared with the folder, and a file tracked here that the template hasn't is a difference too, as there.
    */
   const differsFromTemplate = () => {
-    if (!prefix) return tryGit("diff", "--quiet", "FETCH_HEAD", "--", ...OWNED) === null;
+    if (!prefix) return tryGit("diff", "--quiet", "FETCH_HEAD", "--", ...OWNED, ...notMarked) === null;
     const scratch = mkdtempSync(join(tmpdir(), "nswp-update-"));
     const env = { ...process.env, GIT_INDEX_FILE: join(scratch, "index") };
     const theirs = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env }).trim();
     try {
       theirs("read-tree", `--prefix=${prefix}`, "FETCH_HEAD");
-      if (theirs("ls-files", "--", ...OWNED) !== git("ls-files", "--", ...OWNED)) return true;
+      if (theirs("ls-files", "--", ...OWNED, ...notMarked) !== git("ls-files", "--", ...OWNED, ...notMarked)) return true;
       try {
         theirs("update-index", "-q", "--refresh");
       } catch {
         /* some differ: said below */
       }
       try {
-        theirs("diff", "--quiet", "--", ...OWNED);
+        theirs("diff", "--quiet", "--", ...OWNED, ...notMarked);
         return false;
       } catch {
         return true;
@@ -203,6 +222,49 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     } finally {
       rmSync(scratch, { recursive: true, force: true });
     }
+  };
+
+  // The files of the template's with lines of this world's own (`OWN_LINE`), as committed or staged here.
+  const marked = git("ls-files", "-z", "--", ...OWNED)
+    .split("\0")
+    .filter(Boolean)
+    .filter((path) => {
+      const at = join(root, path);
+      return existsSync(at) && statSync(at).isFile() && statSync(at).size < 4 << 20 && OWN_LINE.test(readFileSync(at, "utf8"));
+    });
+  const notMarked = marked.map((path) => `:(exclude)${path}`);
+  /** A file's text at `spec` (`<commit>:<path>`), untrimmed, or null where there is none. */
+  const textAt = (spec) => {
+    const r = spawnSync("git", ["-C", root, "show", spec], { encoding: "utf8", maxBuffer: 64 << 20 });
+    return r.status === 0 ? r.stdout : null;
+  };
+  /** Three texts merged as git does (`git merge-file`): the merged text, or null where the same lines changed on both sides. */
+  const merge3 = (ours, before, theirs) => {
+    const scratch = mkdtempSync(join(tmpdir(), "nswp-update-"));
+    try {
+      const [a, b, c] = ["ours", "before", "theirs"].map((name, i) => {
+        writeFileSync(join(scratch, name), [ours, before, theirs][i]);
+        return join(scratch, name);
+      });
+      const r = spawnSync("git", ["merge-file", "-p", "-L", "yours", "-L", "before", "-L", "template", a, b, c], { encoding: "utf8", maxBuffer: 64 << 20 });
+      return r.status === 0 ? r.stdout : null;
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  };
+  /**
+   * The template's copy of a marked file from before this world's lines: the template commit the last update took, or
+   * else the newest copy in this repository's own history with none of the world's lines in it (a world's lines added
+   * after an update, as the playground's were).
+   */
+  const before = (path, took) => {
+    const fromTook = took ? textAt(`${took}:${path}`) : null;
+    if (fromTook !== null && !OWN_LINE.test(fromTook)) return fromTook;
+    for (const commit of (tryGit("log", "--format=%H", "-n", "50", "--", path) ?? "").split("\n").filter(Boolean)) {
+      const text = textAt(`${commit}:${prefix}${path}`);
+      if (text !== null && !OWN_LINE.test(text)) return text;
+    }
+    return null;
   };
 
   /** Whether a file has nothing unstaged in it (or isn't there). */
@@ -219,7 +281,17 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     if (tryGit("ls-files", "--others", "--exclude-standard", "--", ...OWNED)) return false;
     if (tryGit("cat-file", "-e", `${took}^{commit}`) === null && tryGit("fetch", "--quiet", "--depth", "1", UPSTREAM, took) === null) return false;
     const staged = tryGit("write-tree");
-    return !!staged && OWNED.every((path) => tryGit("rev-parse", "--verify", "--quiet", `${staged}:${prefix}${path}`) === tryGit("rev-parse", "--verify", "--quiet", `${took}:${path}`));
+    if (!staged) return false;
+    // This folder's staged files beside the template's, from the repository's top, where both trees' paths start. A
+    // file with the world's own lines is left out: it is merged again, whatever it is.
+    const top = tryGit("rev-parse", "--show-toplevel");
+    const folder = prefix ? `${staged}:${prefix.slice(0, -1)}` : staged;
+    try {
+      execFileSync("git", ["-C", top, "diff", "--quiet", took, folder, "--", ...OWNED, ...notMarked], { stdio: "ignore" });
+      return true;
+    } catch {
+      return false;
+    }
   })();
 
   // The newest template, fetched and not merged: nothing of this world's changes until the files are copied below.
@@ -234,7 +306,10 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // The same files already, as they are in this folder (committed or not)? Then there is nothing to take, whatever the
   // versions say. Compared with the folder, not the last commit: straight after an update that isn't committed yet,
   // the template and the world are the same, and nothing reads as newer (the stranger's walk, stage B, stop 3).
-  const differs = differsFromTemplate();
+  // Each file with this world's own lines: what this update would keep of it.
+  const took = tryGit("config", "--get", UPDATE_TOOK);
+  const kept = marked.map((path) => ({ path, ...ownLinesFate(readFileSync(join(root, path), "utf8"), before(path, /^[0-9a-f]{40}$/.test(took ?? "") ? took : null), textAt(`FETCH_HEAD:${path}`), merge3) }));
+  const differs = differsFromTemplate() || kept.some((k) => k.problem || k.how === "merged");
 
   /**
    * The files a world gets from the template once, and its .gitignore: brought on every update, the kit's files
@@ -293,6 +368,16 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // the last update left it could not be updated again).
   const dirty = git("status", "--porcelain", "--", ...OWNED);
   if (dirty && !ownLastOutput) stop(`These would be replaced, and have changes that aren't committed:\n${dirty}\nCommit them (git commit), or put them back as they were last committed (git checkout HEAD -- <path>), then run this again.`);
+  // Lines of the world's own that this update can't carry over by itself: nothing is written, and it says which.
+  const lost = kept.filter((k) => k.problem);
+  if (lost.length)
+    stop(
+      [
+        "These files have lines of your own (marked // world:) that this update can't carry over by itself, so it changed nothing:",
+        ...lost.map((k) => `  ${k.path}: ${k.problem}`),
+        "Take your lines out of them and commit, run this again, then put your lines back (marked // world:) and commit.",
+      ].join("\n"),
+    );
 
   // Whether the kit's rules were here before: a world from before RULES.md is told once what it is; one that had them
   // is told which of them are new or changed.
@@ -304,6 +389,12 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   for (const path of OWNED) {
     tryGit("rm", "-r", "-q", "--ignore-unmatch", "--", path);
     if (tryGit("cat-file", "-e", `FETCH_HEAD:${path}`) !== null) take(path);
+  }
+  // The files with the world's own lines: the template's newest with them merged in, or the world's own file kept.
+  for (const k of kept) {
+    mkdirSync(dirname(join(root, k.path)), { recursive: true });
+    writeFileSync(join(root, k.path), k.keep);
+    git("add", "--", k.path);
   }
   // CLAUDE.md, only while it is still the template's own word for word. Read untrimmed: a file's last line counts.
   const claudeAt = join(root, "CLAUDE.md");
@@ -338,6 +429,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     `- The kit: ${said(mineKit)} → ${said(theirKit)}`,
     "- Replaced: `RULES.md` (the kit's rules), `vendor/`, `src/plumbing/`, `scripts/` and the update job. Nothing of the world's own was touched.",
     ...rulesNotes(hadRules, claude, rulesNew),
+    ...(kept.length ? [`- Your own lines (marked \`// world:\`) were kept in ${kept.map((k) => `\`${k.path}\``).join(", ")}${kept.some((k) => k.how === "merged") ? ", merged with the template's newest" : ""}. Look them over.`] : []),
     ...once,
     ...tools.map(([, name, from, to]) => `- A tool the template needs: \`${name}\` ${from ?? "(new)"} → ${to}`),
     ...commands.map(([name]) => `- A new command: \`npm run ${name}\``),
