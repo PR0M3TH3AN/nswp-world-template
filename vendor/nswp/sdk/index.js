@@ -32,13 +32,14 @@ import {
   setFilesAnywhere,
   setOwnHostsOnly,
   signerForPage,
+  signerRetry,
   somethingBrought,
   takeBrought,
   underBitPortal,
   watchBrought
-} from "./shared-EEYYVNIZ.js";
+} from "./shared-D4N2SWCP.js";
 import "./shared-BLLATBJB.js";
-import "./shared-HI6TMXI6.js";
+import "./shared-YXKIA6N6.js";
 import {
   mayFetchUnasked
 } from "./shared-W7K55XR5.js";
@@ -91,6 +92,7 @@ export {
   setFilesAnywhere,
   setOwnHostsOnly,
   signerForPage,
+  signerRetry,
   somethingBrought,
   startingForm,
   takeBrought,
