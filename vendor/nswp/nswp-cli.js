@@ -2983,7 +2983,7 @@ var VISITOR_DEFAULTS = Object.freeze({
   notificationSounds: false
 });
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.171.0";
+var KIT_VERSION = "0.172.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -5758,6 +5758,7 @@ var FILE_LIMITS = {
   /** The most characters in its name. */
   name: 120
 };
+var FILE_BATCH = { files: 200, bytes: 200 * 1024 * 1024, title: 120 };
 
 // packages/core/dist/vr-way.js
 var VR_CONFIRM = {
