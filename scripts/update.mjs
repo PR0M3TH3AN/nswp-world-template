@@ -35,7 +35,8 @@
 // somewhere other than the template's own repository (a fork you trust), set
 // NSWP_TEMPLATE to its address.
 import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { blobOf, SHIPPED_FILES } from "./record-shipped.mjs";
@@ -158,6 +159,52 @@ export function newCommands(mine, theirs) {
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if (tryGit("rev-parse", "--is-inside-work-tree") !== "true") stop("This folder isn't a git repository, so there is nothing to compare a newer kit with.\nRun: git init && git add -A && git commit -m \"My world\"   and try again.");
 
+  // Where this world is in its git repository: "" at the top, or a folder of a bigger one ("worlds/playground/" in
+  // nswp-agents). The template's paths start at its own top, and this folder's at the world, so in a folder each of the
+  // template's files is taken to its place here (the Agent Playground, 2026-12-21: `git checkout FETCH_HEAD -- RULES.md`
+  // looked for worlds/playground/RULES.md in the template, and stopped).
+  const prefix = tryGit("rev-parse", "--show-prefix") ?? "";
+  /** The template's file or folder at `path`, written here and staged: what `git checkout FETCH_HEAD -- path` does at the top. */
+  const take = (path) => {
+    if (!prefix) return void git("checkout", "FETCH_HEAD", "--", path);
+    const entries = git("ls-tree", "-r", "-z", "--full-tree", "FETCH_HEAD", "--", path).split("\0").filter(Boolean);
+    const info = entries.map((line) => {
+      const [about, at] = line.split("\t");
+      const [mode, , object] = about.split(" ");
+      return `${mode} ${object}\t${prefix}${at}\0`;
+    });
+    execFileSync("git", ["-C", root, "update-index", "-z", "--index-info"], { input: info.join(""), stdio: ["pipe", "pipe", "pipe"] });
+    git("checkout", "--", path);
+  };
+  /**
+   * Whether this folder's copies of what the template owns differ from the template's, committed or not. At the top,
+   * `git diff FETCH_HEAD`. In a folder, the template's files are laid at this folder's place in an index of their own
+   * and compared with the folder, and a file tracked here that the template hasn't is a difference too, as there.
+   */
+  const differsFromTemplate = () => {
+    if (!prefix) return tryGit("diff", "--quiet", "FETCH_HEAD", "--", ...OWNED) === null;
+    const scratch = mkdtempSync(join(tmpdir(), "nswp-update-"));
+    const env = { ...process.env, GIT_INDEX_FILE: join(scratch, "index") };
+    const theirs = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], env }).trim();
+    try {
+      theirs("read-tree", `--prefix=${prefix}`, "FETCH_HEAD");
+      if (theirs("ls-files", "--", ...OWNED) !== git("ls-files", "--", ...OWNED)) return true;
+      try {
+        theirs("update-index", "-q", "--refresh");
+      } catch {
+        /* some differ: said below */
+      }
+      try {
+        theirs("diff", "--quiet", "--", ...OWNED);
+        return false;
+      } catch {
+        return true;
+      }
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
+  };
+
   /** Whether a file has nothing unstaged in it (or isn't there). */
   const quiet = (path) => tryGit("diff", "--quiet", "--", path) !== null;
   /**
@@ -172,7 +219,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     if (tryGit("ls-files", "--others", "--exclude-standard", "--", ...OWNED)) return false;
     if (tryGit("cat-file", "-e", `${took}^{commit}`) === null && tryGit("fetch", "--quiet", "--depth", "1", UPSTREAM, took) === null) return false;
     const staged = tryGit("write-tree");
-    return !!staged && OWNED.every((path) => tryGit("rev-parse", "--verify", "--quiet", `${staged}:${path}`) === tryGit("rev-parse", "--verify", "--quiet", `${took}:${path}`));
+    return !!staged && OWNED.every((path) => tryGit("rev-parse", "--verify", "--quiet", `${staged}:${prefix}${path}`) === tryGit("rev-parse", "--verify", "--quiet", `${took}:${path}`));
   })();
 
   // The newest template, fetched and not merged: nothing of this world's changes until the files are copied below.
@@ -187,7 +234,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   // The same files already, as they are in this folder (committed or not)? Then there is nothing to take, whatever the
   // versions say. Compared with the folder, not the last commit: straight after an update that isn't committed yet,
   // the template and the world are the same, and nothing reads as newer (the stranger's walk, stage B, stop 3).
-  const differs = tryGit("diff", "--quiet", "FETCH_HEAD", "--", ...OWNED) === null;
+  const differs = differsFromTemplate();
 
   /**
    * The files a world gets from the template once, and its .gitignore: brought on every update, the kit's files
@@ -206,7 +253,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     const shippedChanges = {};
     for (const path of SHIPPED_FILES) {
       const change = shippedChange(blobOf(path, root), tryGit("rev-parse", `FETCH_HEAD:${path}`), shipped[path], { addIfMissing: path === "items/README.md" });
-      if (change === "replaced" || change === "added") git("checkout", "FETCH_HEAD", "--", path);
+      if (change === "replaced" || change === "added") take(path);
       shippedChanges[path] = change;
     }
     // .gitignore: the template's lines this world lacks, added at its end. None of the world's is taken away.
@@ -256,7 +303,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const stageOwn = ["CLAUDE.md", ".gitignore", "package.json"].filter(quiet);
   for (const path of OWNED) {
     tryGit("rm", "-r", "-q", "--ignore-unmatch", "--", path);
-    if (tryGit("cat-file", "-e", `FETCH_HEAD:${path}`) !== null) git("checkout", "FETCH_HEAD", "--", path);
+    if (tryGit("cat-file", "-e", `FETCH_HEAD:${path}`) !== null) take(path);
   }
   // CLAUDE.md, only while it is still the template's own word for word. Read untrimmed: a file's last line counts.
   const claudeAt = join(root, "CLAUDE.md");
