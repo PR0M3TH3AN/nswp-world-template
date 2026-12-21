@@ -15,7 +15,7 @@
 // What is replaced is what the template owns, and you were never meant to edit:
 //
 //   RULES.md                         the kit's rules, which an assistant reads first (AGENTS.md is yours)
-//   vendor/                          the NSWP library, SDK and command-line tool
+//   vendor/                          the NSWP library, SDK and command-line tool, and the guide's pages
 //   src/plumbing/                    what reads the arrival, draws the controls and runs the doors
 //   scripts/                         these tools
 //   .github/workflows/update-kit.yml the job that runs this for you

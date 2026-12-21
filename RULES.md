@@ -32,6 +32,7 @@ disagree, the documents are right and this file has a bug.
 | `src/plumbing/` | The protocol's plumbing | Avoid. Change only if the task can't be done otherwise, and say that you did |
 | `scripts/` | Build and publishing commands | Avoid |
 | `vendor/` | The vendored NSWP library | Never edit. `npm run check` fails if it changes |
+| `vendor/guide/` | The guide for whoever owns this world: scene, items, hosting, being found | Read the page you need. Never edit: an update replaces it |
 | `signed/`, `previews/` | Generated, and public | Never edit by hand. `npm run sign` and `npm run preview` write them |
 | `doors/` | The pictures the doors show. Generated, and public | Never edit by hand. `npm run doors` fetches them |
 | `dist/` | Build output | Never edit |
