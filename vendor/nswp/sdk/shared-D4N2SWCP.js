@@ -4,7 +4,7 @@ import {
 } from "./shared-BLLATBJB.js";
 import {
   resumeFullscreen
-} from "./shared-HI6TMXI6.js";
+} from "./shared-YXKIA6N6.js";
 import {
   CLIENT_WORD_MS,
   arriveAs,
@@ -4166,7 +4166,9 @@ var defaultSigner;
 var defaultMain;
 var trustedClients = [];
 var cached;
+var signerRetry = "reload";
 function configure(opts) {
+  if (opts.signerRetry !== void 0) signerRetry = opts.signerRetry;
   if (opts.defaultAirlock !== void 0) {
     const chk = checkDestination(opts.defaultAirlock);
     if (!chk.ok) throw new Error(`nswp-sdk: defaultAirlock must be an https URL (${chk.error.code})`);
@@ -4713,6 +4715,7 @@ export {
   createLeadHand,
   DOOR_CARD,
   doorCard,
+  signerRetry,
   configure,
   namedHere,
   arrival,

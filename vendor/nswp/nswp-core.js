@@ -14,7 +14,7 @@ var VISITOR_DEFAULTS = Object.freeze({
   notificationSounds: false
 });
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.170.1";
+var KIT_VERSION = "0.171.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -11837,7 +11837,7 @@ function isFollowAsked(signed, o) {
 
 // packages/core/src/agents.ts
 var AGENTS_KIND = 24140;
-var AGENTS_COMMANDS = ["list", "send", "wake", "start", "stop", "attach", "detach", "answer"];
+var AGENTS_COMMANDS = ["list", "send", "wake", "start", "stop", "attach", "detach", "answer", "download"];
 var AGENTS_REPLIES = ["state", "result", "turn"];
 var AGENTS_VERSION = "1";
 var AGENTS_LIMITS = {
