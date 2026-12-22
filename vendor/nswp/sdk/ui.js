@@ -10,7 +10,7 @@ import {
   pigments,
   signInHere,
   vouchedWords
-} from "./shared-TWRBUGBF.js";
+} from "./shared-DNMHMQWU.js";
 import {
   askWell,
   foundRelays,
@@ -20,16 +20,16 @@ import {
   relayBackup,
   relaysWell,
   sendWell
-} from "./shared-CMVA7KW6.js";
+} from "./shared-ZYUFTGV2.js";
 import {
   mountHud,
   mountMenu,
   portHere
-} from "./shared-PHH3C47L.js";
+} from "./shared-TYURNDCC.js";
 import {
   markSvg
 } from "./shared-OIWMLG4Q.js";
-import "./shared-6J6WL2C3.js";
+import "./shared-6X6Q4KSA.js";
 import "./shared-36B4AUSG.js";
 import {
   CHAT_KEY,
@@ -58,7 +58,7 @@ import {
   setShowsPictures,
   showsChat,
   showsPictures
-} from "./shared-4UMEHNFQ.js";
+} from "./shared-JCQS65UP.js";
 import {
   DEFAULT_THEME,
   LOOK_CONTRAST,
@@ -72,7 +72,7 @@ import {
 import {
   mayFetchUnasked
 } from "./shared-W7K55XR5.js";
-import "./shared-GC2AYNBX.js";
+import "./shared-OIEKMC3G.js";
 import "./shared-QLSLERQ3.js";
 export {
   CHAT_KEY,

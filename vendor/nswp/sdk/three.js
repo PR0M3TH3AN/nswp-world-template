@@ -12,7 +12,6 @@ import {
   DEFAULT_COMFORT,
   DETAILS,
   DOOR_STAYED,
-  DebugLog,
   ENDED_STAYS_S,
   FRAME_GUARD_SAYS,
   FROM_YOUR_PHONE,
@@ -41,7 +40,9 @@ import {
   LOOK_BESIDE_GAP,
   MAIN_DOOR_ROOM,
   MAIN_DOOR_SPOTS,
+  ONE_MOMENT,
   OPENING_MS,
+  OTHER_SAVES,
   OWN_PAGE_WORDS,
   PAD_SIZES,
   PANEL_LIMITS,
@@ -53,6 +54,7 @@ import {
   PORTAL_WATER,
   PRESS_POINTER,
   RUN_PAST,
+  SAVE_NEWS,
   SIGN,
   SITE_CHECK_KEPT_MS,
   STICK_REST,
@@ -77,6 +79,7 @@ import {
   addMessagingControls,
   addPanelControls,
   addRoomControls,
+  addSavesControls,
   addScoreControls,
   addTalk,
   addViewControls,
@@ -88,7 +91,6 @@ import {
   capturePanorama,
   centrepieceSetting,
   checkHallDoor,
-  checkSchema,
   clearParts,
   costWords,
   createAchievements,
@@ -134,7 +136,6 @@ import {
   createWorldSigner,
   createXrInput,
   decodePanorama,
-  describe,
   detailsAt,
   detailsFacts,
   detailsFlatPlace,
@@ -208,10 +209,10 @@ import {
   priceWords,
   publishItem,
   publishLook,
-  readKept,
   readPad,
   readProfile,
   recordClip,
+  refusedForNow,
   refusedWords,
   ripplePortal,
   runInBox,
@@ -258,7 +259,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-7UIFN7ZS.js";
+} from "./shared-PRVUJBBC.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -269,18 +270,18 @@ import {
   sessionInit,
   takeArrival,
   whenSessionGranted
-} from "./shared-7JWTIUSR.js";
+} from "./shared-JVU3CCT4.js";
 import "./shared-DJYMCBLA.js";
 import {
   LEAD_HAND,
   createLeadHand,
   noteWorld
-} from "./shared-RYZC4KSS.js";
+} from "./shared-3ZW5GYJL.js";
 import "./shared-KZVZT63N.js";
 import {
   addDoorControls,
   vouchedWords
-} from "./shared-TWRBUGBF.js";
+} from "./shared-DNMHMQWU.js";
 import {
   askOwn,
   askSoon,
@@ -292,30 +293,36 @@ import {
   relayBackup,
   relaysWell,
   sendWell
-} from "./shared-CMVA7KW6.js";
+} from "./shared-ZYUFTGV2.js";
 import {
   CUES,
+  DebugLog,
   WAVLAKE,
   WAVLAKE_PREVIEW_SAID,
   addSoundControls,
   addWavlakeControls,
+  checkReport,
+  checkSchema,
   cleanRelease,
   cleanTrack,
   createSounds,
   createWavlake,
+  describe,
+  forgetKept,
+  readKept,
   releaseTracks,
   saveFile,
   searchWavlake,
   wavlakeMatch,
   wavlakeSong
-} from "./shared-3KJ353KJ.js";
+} from "./shared-UDNWYUHO.js";
 import "./shared-OIWMLG4Q.js";
 import {
   fullscreenState,
   fullscreenWaiting,
   prefersFullscreen,
   resumeFullscreen
-} from "./shared-6J6WL2C3.js";
+} from "./shared-6X6Q4KSA.js";
 import {
   CROUCH_DROP,
   CROUCH_EASE_S,
@@ -356,7 +363,7 @@ import {
   takingMouse,
   visitorFov,
   watchFov
-} from "./shared-W4ZDLLUI.js";
+} from "./shared-2W26XODF.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -372,7 +379,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-4UMEHNFQ.js";
+} from "./shared-JCQS65UP.js";
 import "./shared-MHG6CCPB.js";
 import "./shared-W7K55XR5.js";
 import {
@@ -389,7 +396,7 @@ import {
   reportSettings,
   startingForm,
   usedForm
-} from "./shared-GC2AYNBX.js";
+} from "./shared-OIEKMC3G.js";
 import {
   STAY_BACK_SEC,
   browserVoice,
@@ -505,7 +512,9 @@ export {
   MEANT_THINGS_MOST,
   MEAN_REACH,
   OFFER_WORDS,
+  ONE_MOMENT,
   OPENING_MS,
+  OTHER_SAVES,
   OWN_PAGE_WORDS,
   PAD_SIZES,
   PANEL_LIMITS,
@@ -522,6 +531,7 @@ export {
   PRESS_POINTER,
   RUN,
   RUN_PAST,
+  SAVE_NEWS,
   SIGN,
   SITE_CHECK_KEPT_MS,
   SPRINT,
@@ -556,6 +566,7 @@ export {
   addMessagingControls,
   addPanelControls,
   addRoomControls,
+  addSavesControls,
   addScoreControls,
   addSoundControls,
   addTalk,
@@ -579,6 +590,7 @@ export {
   capturePanorama,
   centrepieceSetting,
   checkHallDoor,
+  checkReport,
   checkSchema,
   cleanRelease,
   cleanTrack,
@@ -666,6 +678,7 @@ export {
   fitToSize,
   floorIsClear,
   followHall,
+  forgetKept,
   formFor,
   foundRelays,
   freshAction,
@@ -754,6 +767,7 @@ export {
   readProfile,
   recordClip,
   recordVoice,
+  refusedForNow,
   refusedWords,
   relayBackup,
   relaysWell,

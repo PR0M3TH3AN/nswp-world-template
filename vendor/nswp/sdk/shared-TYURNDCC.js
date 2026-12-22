@@ -17,7 +17,7 @@ import {
   fullscreenButton,
   leaveFullscreen,
   onBrowserLeftFullscreen
-} from "./shared-6J6WL2C3.js";
+} from "./shared-6X6Q4KSA.js";
 import {
   barWheel,
   overWorld
@@ -36,7 +36,7 @@ import {
   sayStays,
   sayWhole,
   viewCovers
-} from "./shared-4UMEHNFQ.js";
+} from "./shared-JCQS65UP.js";
 import {
   rgb
 } from "./shared-MHG6CCPB.js";
@@ -44,7 +44,7 @@ import {
   onClientSignIn,
   setMenuPlace,
   startingForm
-} from "./shared-GC2AYNBX.js";
+} from "./shared-OIEKMC3G.js";
 
 // packages/sdk/src/ui/port.ts
 function portHere(controls) {
@@ -1383,6 +1383,7 @@ function mountMenu(port, opts = {}) {
   let chatState = "closed";
   let dockTab = "room";
   let chatDrawn = "";
+  let putBack = "";
   let chatNewest = "";
   let peekTimer;
   let goingTimer;
@@ -1449,6 +1450,8 @@ function mountMenu(port, opts = {}) {
     if (showing === "feed") {
       feedLead.textContent = f.lead;
       feedSaid.textContent = f.said;
+      if (f.unsent && f.unsent !== putBack && !chatField.value) chatField.value = f.unsent;
+      putBack = f.unsent;
       const nowSec = Math.floor(Date.now() / 1e3);
       chatLines.replaceChildren(
         ...f.posts.map((p) => {
@@ -1559,6 +1562,7 @@ function mountMenu(port, opts = {}) {
     const trouble = dockTab === "feed" ? controls.feed.send(text) : dockTab === "letters" ? controls.letters.send(text) : controls.chat.send(text);
     chatHint.textContent = trouble ?? "";
     if (!trouble) chatField.value = "";
+    if (!trouble && dockTab === "feed") putBack = "";
     if (!trouble && dockTab === "feed") chatLines.scrollTop = 0;
     chatField.focus({ preventScroll: true });
   });

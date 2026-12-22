@@ -2983,7 +2983,7 @@ var VISITOR_DEFAULTS = Object.freeze({
   notificationSounds: false
 });
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.173.2";
+var KIT_VERSION = "0.174.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -5471,8 +5471,26 @@ function parsePortal(input) {
 }
 
 // packages/core/dist/relay.js
-var DEFAULT_RELAYS = ["wss://nos.lol", "wss://relay.primal.net", "wss://relay.snort.social", "wss://nostr.mom"];
-var ROOM_RELAYS = [...DEFAULT_RELAYS, "wss://offchain.pub", "wss://relay.nostr.net", "wss://nostr.bitcoiner.social", "wss://nostr.oxtr.dev"];
+var BITRELAY = "wss://relay.bitblocks.network";
+var LIVE_RELAYS = ["wss://nos.lol", "wss://relay.primal.net", "wss://relay.snort.social", "wss://nostr.mom"];
+var DEFAULT_RELAYS = [BITRELAY, ...LIVE_RELAYS];
+var ROOM_RELAYS = [...LIVE_RELAYS, "wss://offchain.pub", "wss://relay.nostr.net", "wss://nostr.bitcoiner.social", "wss://nostr.oxtr.dev"];
+function cleanRelayUrl(url) {
+  if (typeof url !== "string" || url.length > 200)
+    return "";
+  try {
+    const u = new URL(url.trim());
+    const host = u.hostname;
+    if (u.protocol !== "wss:" || u.username || u.password)
+      return "";
+    if (!host.includes(".") || host.startsWith("[") || /^[0-9.]+$/.test(host) || /\.(local|localhost|internal|lan|home)$/i.test(host))
+      return "";
+    u.hash = "";
+    return u.href.replace(/\/$/, "");
+  } catch {
+    return "";
+  }
+}
 var RELAY_PICK = {
   /** A person's own relays are used up to this many. */
   most: 6,
@@ -5517,11 +5535,57 @@ var RELAY_PICK = {
    * The same, where what comes later still replaces what was shown first (`queryRelays`, `soonMs` with `onRest`): a
    * name, a score, what is for sale. Short, as nothing is lost by it.
    */
-  soonMs: 300
+  soonMs: 300,
+  /** BitRelay is one relay more: once every other has finished and one has answered, it is waited for this much longer. */
+  oneMoreMs: 500
+};
+var allButOneMore = async (urls, all, status, answer) => {
+  const others = all.filter((_, i) => cleanRelayUrl(urls[i]) !== BITRELAY);
+  const whole = Promise.all(all).then(() => ({ left: false }));
+  if (!others.length || others.length === all.length)
+    return whole;
+  let timer;
+  const without = Promise.all(others).then(() => new Promise((resolve2) => {
+    if (Object.entries(status).some(([url, said2]) => said2 === answer && cleanRelayUrl(url) !== BITRELAY))
+      timer = setTimeout(() => resolve2({ left: true }), RELAY_PICK.oneMoreMs);
+  }));
+  return Promise.race([whole, without]).finally(() => clearTimeout(timer));
 };
 var RELAY_ANSWER_MS = 1500;
 var RELAY_KEEP_MS = 3e4;
 var RELAY_SUBS_PER_SOCKET = 8;
+var RELAY_ASK_MOST = { tagValues: 100, authors: 500, filters: 8 };
+function relayQuestions(filters) {
+  const mostOf = (key) => key.startsWith("#") ? RELAY_ASK_MOST.tagValues : key === "authors" ? RELAY_ASK_MOST.authors : Infinity;
+  const small = [];
+  const cut = (f) => {
+    for (const [key, list] of Object.entries(f)) {
+      const most = mostOf(key);
+      if (!Array.isArray(list) || list.length <= most)
+        continue;
+      for (let i = 0; i < list.length; i += most)
+        cut({ ...f, [key]: list.slice(i, i + most) });
+      return;
+    }
+    small.push(f);
+  };
+  filters.forEach(cut);
+  const questions = [];
+  let held = {};
+  for (const f of small) {
+    const sizes = Object.entries(f).flatMap(([key, list]) => Array.isArray(list) && mostOf(key) < Infinity ? [[key, list.length]] : []);
+    const last = questions.at(-1);
+    if (last && last.length < RELAY_ASK_MOST.filters && sizes.every(([key, n]) => (held[key] ?? 0) + n <= mostOf(key)))
+      last.push(f);
+    else {
+      questions.push([f]);
+      held = {};
+    }
+    for (const [key, n] of sizes)
+      held[key] = (held[key] ?? 0) + n;
+  }
+  return questions;
+}
 var AUTH_KIND = 22242;
 var RELAY_AUTH_MS = 4e3;
 function isRelayAuthFor(event, relay, challenge2) {
@@ -5674,6 +5738,7 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
   const filters = Array.isArray(filter) ? filter : [filter];
   if (!filters.length)
     return { events: [], relays: {} };
+  const parts2 = relayQuestions(filters);
   const byId = /* @__PURE__ */ new Map();
   const status = {};
   let soon;
@@ -5684,8 +5749,12 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
     if (early && soon === void 0 && byId.size && Object.values(status).includes("eose"))
       soon = setTimeout(answerSoon, o.soonMs);
   };
-  const all = Promise.all([...new Set(relays)].map((url) => new Promise((resolve2) => {
-    const subId = `nswp-${Math.random().toString(36).slice(2, 10)}`;
+  const urls = [...new Set(relays)];
+  let left = false;
+  const all = allButOneMore(urls, urls.map((url) => new Promise((resolve2) => {
+    const name = `nswp-${Math.random().toString(36).slice(2, 10)}`;
+    let part = 0;
+    let subId = name;
     let conn = null;
     let asked = false;
     const joinedAt = Date.now();
@@ -5698,6 +5767,8 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
       if (status[url])
         return;
       status[url] = s;
+      if (left)
+        o.onLate?.({ [url]: s });
       clearTimeout(timer);
       const c = conn;
       if (c && !c.ended) {
@@ -5714,9 +5785,9 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
       resolve2();
     };
     const due = () => {
-      const left = deadline - Date.now();
-      if (left > 1)
-        timer = setTimeout(due, left);
+      const left2 = deadline - Date.now();
+      if (left2 > 1)
+        timer = setTimeout(due, left2);
       else
         done("timeout");
     };
@@ -5726,7 +5797,7 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
         if (status[url] || asked || !conn)
           return;
         asked = true;
-        conn.ws.send(JSON.stringify(["REQ", subId, ...filters]));
+        conn.ws.send(JSON.stringify(["REQ", subId, ...parts2[part]]));
         const now = Date.now();
         hardest = now + timeoutMs + fair;
         if (now + fair > deadline) {
@@ -5751,9 +5822,14 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
             }
           }
           deadline = Math.max(deadline, Math.min(Date.now() + fair, hardest));
-        } else if (data[0] === "EOSE")
-          done("eose");
-        else if (data[0] === "CLOSED") {
+        } else if (data[0] === "EOSE") {
+          if (part + 1 >= parts2.length || !conn)
+            return done("eose");
+          conn.ws.send(JSON.stringify(["CLOSE", subId]));
+          subId = `${name}-${++part}`;
+          deadline = Math.max(deadline, Math.min(Date.now() + fair, hardest));
+          conn.ws.send(JSON.stringify(["REQ", subId, ...parts2[part]]));
+        } else if (data[0] === "CLOSED") {
           const c = conn;
           if (!o.auth || signing || !c || !wantsAuth(data[2]))
             return done(`closed: ${String(data[2] ?? "")}`);
@@ -5766,7 +5842,7 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
             if (!ok || c.ended)
               return done(refused);
             try {
-              c.ws.send(JSON.stringify(["REQ", subId, ...filters]));
+              c.ws.send(JSON.stringify(["REQ", subId, ...parts2[part]]));
             } catch {
               return done(refused);
             }
@@ -5786,7 +5862,7 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
     heardBefore = joined.heard;
     if (joined.open)
       user.opened();
-  }))).then(() => (clearTimeout(soon), "whole"));
+  })), status, "eose").then((got) => (left = got.left, clearTimeout(soon), "whole"));
   const so = () => ({ events: [...byId.values()], relays: { ...status } });
   if (!early || await Promise.race([all, early]) === "whole") {
     await all;
@@ -5813,7 +5889,9 @@ function latestAddressable(events) {
 }
 async function publishEvent(relays, event, timeoutMs = 6e3, o = {}) {
   const status = {};
-  await Promise.all([...new Set(relays)].map((url) => new Promise((resolve2) => {
+  const urls = [...new Set(relays)];
+  let left = false;
+  const got = await allButOneMore(urls, urls.map((url) => new Promise((resolve2) => {
     let conn = null;
     let sent = false;
     let signing = false;
@@ -5821,6 +5899,8 @@ async function publishEvent(relays, event, timeoutMs = 6e3, o = {}) {
       if (status[url])
         return;
       status[url] = s;
+      if (left)
+        o.onLate?.({ [url]: s });
       clearTimeout(timer);
       if (conn && !conn.ended)
         leaveRelay(conn, user);
@@ -5867,8 +5947,9 @@ async function publishEvent(relays, event, timeoutMs = 6e3, o = {}) {
     conn = joined;
     if (joined.open)
       user.opened();
-  })));
-  return { relays: status };
+  })), status, "ok");
+  left = got.left;
+  return { relays: { ...status } };
 }
 
 // packages/core/dist/relay-discovery.js
@@ -7078,7 +7159,10 @@ var MENU_LIMITS = {
   /** Characters in a message of a conversation a client lends a world (`clientTab.letters`): a session's 8,000. */
   letter: 8e3,
   /** Lines of that conversation, the newest: older ones stay with the client. */
-  letterLines: 60
+  letterLines: 60,
+  /** Reports in a client's answer with its fault log, and characters in all of it as JSON. */
+  logParts: 3,
+  log: 65536
 };
 var UNSEEN_BUT_LINES = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/;
 var UNSEEN_BUT_LINES_ALL = new RegExp(UNSEEN_BUT_LINES.source, "g");
@@ -8686,7 +8770,7 @@ async function check(url) {
     out(`      ${discoveryOf(w.value) === "doors" ? "found only through doors: left out of search, feeds and other people's lists (the maker's wish, not secrecy)" : "found everywhere"}`);
     if (v && !v.verified) for (const c of v.checks.filter((x) => !x.ok)) out(`      ${BAD} ${c.message}`);
     printIssues([], w.warnings, "      ");
-    const naddr = encodeNaddr({ kind: WORLD_KIND, pubkey: e.pubkey, identifier: w.value.d, relays: relays.slice(0, 2) });
+    const naddr = encodeNaddr({ kind: WORLD_KIND, pubkey: e.pubkey, identifier: w.value.d, relays: relays.slice(0, 3) });
     out(dim(`      ${naddr}`));
     const airlock = m.manifest?.worlds[w.value.d]?.airlock;
     if (v?.verified && airlock && !seeDoor) seeDoor = `${airlock}#to=${naddr}`;
@@ -8736,7 +8820,7 @@ function validateFile(path) {
   return r.ok ? 0 : 1;
 }
 function addressLines(kind, pubkey, d) {
-  return [`  coordinate ${kind}:${pubkey}:${d}`, `  address    ${encodeNaddr({ kind, pubkey, identifier: d, relays: relaysArg().slice(0, 2) })}`];
+  return [`  coordinate ${kind}:${pubkey}:${d}`, `  address    ${encodeNaddr({ kind, pubkey, identifier: d, relays: relaysArg().slice(0, 3) })}`];
 }
 function validateItemInput(input) {
   const { errors, warnings } = itemProblems(input);
@@ -9120,7 +9204,7 @@ function signList(inputPath) {
     writeFileSync3(outPath, text2);
     console.log(`${OK} Signed "${r.value.title}" (${r.value.worlds.length} world${r.value.worlds.length === 1 ? "" : "s"}) \u2192 ${outPath}`);
     console.log(`  Once published, this is the address people follow it by:`);
-    console.log(`  ${encodeNaddr({ kind: CURATION_SET_KIND, pubkey: event.pubkey, identifier: input.d, relays: relaysArg().slice(0, 2) })}`);
+    console.log(`  ${encodeNaddr({ kind: CURATION_SET_KIND, pubkey: event.pubkey, identifier: input.d, relays: relaysArg().slice(0, 3) })}`);
   } else process.stdout.write(text2);
   printIssues([], r.warnings);
   return 0;
@@ -9180,7 +9264,7 @@ async function worlds() {
       const m = await fetchManifest(w.value.url);
       verified2 = m.manifest ? verifyOrigin(w.value, m.manifest, m.url).verified : false;
     }
-    const naddr = encodeNaddr({ kind: WORLD_KIND, pubkey: e.pubkey, identifier: w.value.d, relays: relays.slice(0, 2) });
+    const naddr = encodeNaddr({ kind: WORLD_KIND, pubkey: e.pubkey, identifier: w.value.d, relays: relays.slice(0, 3) });
     rows.push({ coordinate: w.value.coordinate, title: w.value.title, url: w.value.url, announced: new Date(e.created_at * 1e3).toISOString().slice(0, 10), verified: verified2, naddr });
     if (!json) {
       const mark = verified2 === null ? " " : verified2 ? OK : WARN;
