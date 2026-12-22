@@ -233,6 +233,8 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   // ctx.rig: move this to move the visitor. Never move the camera itself.
   // ctx.layout: home.json, parsed. ctx.config: world.json. ctx.arrival: how they arrived, or null.
   // ctx.panel(content, place?): hang a note, a picture or a video of the world's own, for every visitor.
+  // ctx.readable(board): name a sign, a lectern or a wall of text of your own that is read close by, so that nothing
+  //   the kit says in a headset comes up over it. ctx.panel's need no naming. Returns how to stop.
   // ctx.offerItem(thing, item): a thing in the world that offers an item world.json's items_offered lists; a click or a
   //   tap on it puts it in the visitor's hand and their bag at once. ctx.offerItem(thing, "") takes it away.
   // ctx.play: items in play (where a shot came to rest, supply, the world's own bodies), or null.

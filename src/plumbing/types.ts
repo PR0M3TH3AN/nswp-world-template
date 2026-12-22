@@ -333,6 +333,12 @@ export interface SceneContext {
    */
   grabbable(object: THREE.Object3D, options?: GrabOptions): void;
   /**
+   * Name a board of your own that people read close by: a lectern, a sign, a wall of text. In a headset, what the kit
+   * says comes up low ahead of the eyes, where such a board stands; named, it comes over the board's top edge instead.
+   * The kit's own panels (`ctx.panel`) and keyboard need no naming. Returns how to stop, for a board you take away.
+   */
+  readable(object: THREE.Object3D): () => void;
+  /**
    * Hold a thing of your world's own as a Bag item is held: `ctx.hold(blaster, howHeld({ size, colliders: [], carry:
    * "aimed", muzzle }), { use: "Fire", second: "Reload", onSecond: reload, onSide })`. In a headset the kit puts it in
    * the holding hand's palm by its grip, aimed along that hand's ray, and closes the hand round it; the free hand's

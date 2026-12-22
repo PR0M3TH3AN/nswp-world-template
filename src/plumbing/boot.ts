@@ -373,6 +373,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // Hands in a headset are set up further down, once there is something to point with.
   let input: XrInput | null = null;
   const toHold: [THREE.Object3D, GrabOptions | undefined][] = [];
+  /** The scene's own boards that people read (`ctx.readable`): nothing said in a headset comes up over one. */
+  const readables = new Set<THREE.Object3D>();
   /** A scene's `ctx.hold` asked for before the room's presence was made: held once it is. */
   let holdLater: (() => void) | null = null;
   // ctx.heard asked for before the room's presence is made: taken up once it is (below).
@@ -679,6 +681,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     grabbable(object, options) {
       if (input) input.grabbable(object, options);
       else toHold.push([object, options]);
+    },
+    readable(object) {
+      readables.add(object);
+      return () => void readables.delete(object);
     },
     hold(thing, how, does) {
       // Held as soon as the room's presence is made: a scene built before it holds on its first frame there.
@@ -998,7 +1004,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // worlds: the panels make it, further down.
   const palette = (section: string) => !!section && controls.menuOf === "world" && section === handle.editorPalette?.();
   const paletteOpen = (): boolean => xrConsole.open && palette(xrConsole.section);
-  const xrConsole: XrConsole = createConsole(controls, { renderer, rig, keepWrist: palette, ask: words.row });
+  const xrConsole: XrConsole = createConsole(controls, { renderer, rig, keepWrist: palette, ask: words.row, reading: () => readables });
   keptInSight.push(xrConsole.group);
   scene.add(xrConsole.group);
   hooks.console = xrConsole;
