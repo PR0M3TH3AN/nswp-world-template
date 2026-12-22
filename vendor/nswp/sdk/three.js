@@ -51,6 +51,7 @@ import {
   PORTAL_PICTURE_FADE_S,
   PORTAL_SOFT_WATER,
   PORTAL_WATER,
+  PRESS_POINTER,
   RUN_PAST,
   SIGN,
   SITE_CHECK_KEPT_MS,
@@ -123,6 +124,7 @@ import {
   createPortalWalk,
   createPortalWindow,
   createPresence,
+  createPressPointer,
   createProfiles,
   createRoomIds,
   createSaves,
@@ -175,6 +177,7 @@ import {
   keepStill,
   keyIn,
   labelAtlas,
+  lastHit,
   layDetails,
   laySign,
   leadsToMainPlace,
@@ -187,6 +190,7 @@ import {
   mainDoorTries,
   markdownToText,
   mayHold,
+  noteHit,
   offerItemFor,
   onBoughtChange,
   onHereAs,
@@ -198,6 +202,7 @@ import {
   panoramaTexture,
   partOnView,
   pictureAverage,
+  pointsTo,
   portalPictureShown,
   portalWindowNow,
   priceWords,
@@ -253,7 +258,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-VZO4H7WS.js";
+} from "./shared-7UIFN7ZS.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -270,7 +275,7 @@ import {
   LEAD_HAND,
   createLeadHand,
   noteWorld
-} from "./shared-M3QCCY7Y.js";
+} from "./shared-RYZC4KSS.js";
 import "./shared-KZVZT63N.js";
 import {
   addDoorControls,
@@ -514,6 +519,7 @@ export {
   PORTAL_PICTURE_FADE_S,
   PORTAL_SOFT_WATER,
   PORTAL_WATER,
+  PRESS_POINTER,
   RUN,
   RUN_PAST,
   SIGN,
@@ -620,6 +626,7 @@ export {
   createPortalWalk,
   createPortalWindow,
   createPresence,
+  createPressPointer,
   createProfiles,
   createRoomIds,
   createSaves,
@@ -693,6 +700,7 @@ export {
   keepStill,
   keyIn,
   labelAtlas,
+  lastHit,
   layDetails,
   laySign,
   leadsToMainPlace,
@@ -713,6 +721,7 @@ export {
   markdownToText,
   mayHold,
   mirroredGrip,
+  noteHit,
   noteWorld,
   offerItemFor,
   onBoughtChange,
@@ -730,6 +739,7 @@ export {
   panoramaTexture,
   partOnView,
   pictureAverage,
+  pointsTo,
   portalPictureShown,
   portalWindowNow,
   prefersFullscreen,
