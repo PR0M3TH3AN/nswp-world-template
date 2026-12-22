@@ -14,8 +14,14 @@ export interface WorldConfig {
   /**
    * False where this world wants no door to the visitor's main place by itself. Left out, a visitor whose client names
    * one (Cyberspace, under BitPortal) finds it near the main entrance, unless one of the scene's own doors leads there.
+   * `{ "at": [x, z] }` stands it there instead, with `facing` in degrees where it shouldn't face the main entrance.
    */
-  mainDoor?: boolean;
+  mainDoor?: boolean | { at: [number, number]; facing?: number };
+  /**
+   * What this world is about, on the floor: where its middle is (x, z), and half its width in metres (1 if left out).
+   * The door to the main place never stands in front of it.
+   */
+  centrepiece?: { at: [number, number]; half?: number };
   /**
    * The owner's own public key: the identity they sign in with (npub1…), not the key this folder signs with.
    * Naming it here lets the site admit it, which is how the owner shows this world is theirs (NSWP-07).
@@ -113,6 +119,8 @@ export interface PortalOptions {
 export interface SceneContext {
   /** The View tab's local XR meter. Set monitor.options.detail to supply scene counters. */
   monitor?: PerformanceMonitor;
+  /** When the frame being drawn began, on `performance.now()`'s clock: for a scene that times its own work. */
+  readonly frameAt?: number;
   /** Is the editor's own non-modal wrist workspace up? */
   editorPaletteOpen?(): boolean;
   /**
