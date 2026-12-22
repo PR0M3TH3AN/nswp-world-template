@@ -84,6 +84,9 @@ run(esbuild, [
   `--outdir=${join(out, "sdk")}`,
 ]);
 run(tsc, ["-p", "packages/sdk", "--noEmit", "false", "--emitDeclarationOnly", "--declaration", "--rootDir", "packages/sdk/src", "--outDir", join(out, "sdk-types")]);
+// Each entry's types beside its script, so that the page can name an entry by its file (src/plumbing/boot.ts).
+for (const name of readdirSync(join(out, "sdk")).filter((f) => f.endsWith(".js") && !f.startsWith("shared-")))
+  writeFileSync(join(out, "sdk", name.replace(/\.js$/, ".d.ts")), `export * from "../sdk-types/${name}";\n`);
 // The command-line tool, for `check` and `publish`.
 run(esbuild, ["packages/cli/src/index.ts", ...common, "--platform=node", `--outfile=${join(out, "nswp-cli.js")}`]);
 

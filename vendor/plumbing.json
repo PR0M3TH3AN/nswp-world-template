@@ -1,9 +1,8 @@
 {
   "ask.ts": "20a4eeee041e5d24a19d4bc65669db45a3a4775c78495e0cf9a162d3d209c38f",
-  "boot.ts": "216d79dcdb8e4223214df42a8057a0637214e8053df6e5bf3364840b04cfe3f0",
+  "boot.ts": "c56ae15c076fc6daa804cb7056a2f79f4dacdff68ba0cbb7e8fe0db6d5e873f3",
   "client-names.json": "87c03feaa75ecffb9bdee6ea96a04e5700a21990ff91ce91d179111d7ac8734a",
-  "kit-entries.d.ts": "d9cfd34013ef8a694af39f07e7119b6b2eff750cbb822f8dda59d2d9715fd34c",
   "site.d.ts": "8e285a4c57f3f683ce48b37b9038019529a222a08b2ee7967757ba6c6bacbf0c",
-  "types.ts": "7b0dff59c3e29c0968b8e920d728bdfdadbf7f6c085cd63f3e4476273da0f08a",
+  "types.ts": "a89419b2bae56dfb9611fcab43e1e741679a6cc8ece71a4e102e327c51aa92ad",
   "wrist.ts": "8e2cf1402c0b26982209433680518ebcb905aaf272d4960ffd051f15ad4e7967"
 }

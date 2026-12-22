@@ -25,6 +25,7 @@
 // while each is still the template's own, word for word (scripts/shipped.json lists every one the template has
 // shipped): one you changed is yours, and the update says where the newest is. items/README.md is added where
 // there is none. Lines the template's .gitignore has and yours doesn't are added at its end; none is taken away.
+// tsconfig.json is yours: an entry of the kit it doesn't name yet gets its line, so a scene can import it.
 // package.json is yours too: only the versions of the tools the template needs are brought up to the template's.
 //
 // It leaves its changes in the folder, staged and not committed: commit them once `npm run check` passes. It
@@ -101,6 +102,21 @@ export function shippedNotes(changes, upstream = "https://github.com/PR0M3TH3AN/
 export function gitignoreMissing(mine, theirs) {
   const have = new Set((mine ?? "").split("\n").map((l) => l.trim()));
   return (theirs ?? "").split("\n").map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && !have.has(l));
+}
+/**
+ * This world's tsconfig.json with a line for every entry of the kit the template's names and it doesn't, after the last
+ * one it has, so that a scene may import it: `{ text, added }`. Nothing else in it changes, and where its lines aren't
+ * as the template wrote them, nothing does. The page itself doesn't need them.
+ */
+export function kitPathsAdded(mine, theirs) {
+  const line = /^([ \t]*)"(nswp-sdk\/[a-z-]+)"[ \t]*:[ \t]*(\[[^\]\n]*\])[ \t]*,?[ \t]*$/gm;
+  const have = [...(mine ?? "").matchAll(line)];
+  const added = [...(theirs ?? "").matchAll(line)].filter(([, , name]) => !(mine ?? "").includes(`"${name}"`));
+  if (!have.length || !added.length) return { text: mine, added: [] };
+  const last = have.at(-1);
+  const comma = /,\s*$/.test(last[0]);
+  const lines = [last[0].replace(/[\s,]*$/, ""), ...added.map(([, , name, at]) => `${last[1]}"${name}": ${at}`)].join(",\n") + (comma ? "," : "");
+  return { text: mine.slice(0, last.index) + lines + mine.slice(last.index + last[0].length), added: added.map(([, , name]) => name) };
 }
 /**
  * The parts of the kit's rules that are new or changed, by their headings, in the new file's order: a heading of two
@@ -385,7 +401,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const oldRules = hadRules ? readFileSync(join(root, "RULES.md"), "utf8") : "";
   // What this update writes itself is staged with the rest, where nothing of the owner's waits unstaged in it: asked
   // before anything is written.
-  const stageOwn = ["CLAUDE.md", ".gitignore", "package.json"].filter(quiet);
+  const stageOwn = ["CLAUDE.md", ".gitignore", "package.json", "tsconfig.json"].filter(quiet);
   for (const path of OWNED) {
     tryGit("rm", "-r", "-q", "--ignore-unmatch", "--", path);
     if (tryGit("cat-file", "-e", `FETCH_HEAD:${path}`) !== null) take(path);
@@ -418,6 +434,9 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   for (const [group, name, , version] of tools) (mine[group] ??= {})[name] = version;
   for (const [name, command] of commands) (mine.scripts ??= {})[name] = command;
   if (tools.length || commands.length) writeFileSync(pkgPath, `${JSON.stringify(mine, null, 2)}\n`);
+  const typesAt = join(root, "tsconfig.json");
+  const names = kitPathsAdded(existsSync(typesAt) ? readFileSync(typesAt, "utf8") : null, tryGit("show", "FETCH_HEAD:tsconfig.json"));
+  if (names.added.length) writeFileSync(typesAt, names.text);
   for (const path of stageOwn) if (existsSync(join(root, path))) tryGit("add", "--", path);
   // Which of the template's commits this was: the next update knows its own output by it.
   tryGit("config", UPDATE_TOOK, theirs);
@@ -432,6 +451,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     ...(kept.length ? [`- Your own lines (marked \`// world:\`) were kept in ${kept.map((k) => `\`${k.path}\``).join(", ")}${kept.some((k) => k.how === "merged") ? ", merged with the template's newest" : ""}. Look them over.`] : []),
     ...once,
     ...tools.map(([, name, from, to]) => `- A tool the template needs: \`${name}\` ${from ?? "(new)"} → ${to}`),
+    ...(names.added.length ? [`- \`tsconfig.json\`: ${names.added.map((n) => `\`${n}\``).join(", ")} named, so your scenes can import ${names.added.length === 1 ? "it" : "them"}. Nothing else in it changed.`] : []),
     ...commands.map(([name]) => `- A new command: \`npm run ${name}\``),
     "",
     "What changed in each version is in the protocol's changelog: https://github.com/PR0M3TH3AN/Nostr-Spatial-Web-Protocol--NSWP-/blob/main/CHANGELOG.md",
