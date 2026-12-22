@@ -2983,7 +2983,7 @@ var VISITOR_DEFAULTS = Object.freeze({
   notificationSounds: false
 });
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.174.0";
+var KIT_VERSION = "0.175.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -5026,450 +5026,6 @@ function gathered(things, through, worldOf = (t) => t) {
   return things.filter((t) => findable(worldOf(t), through));
 }
 
-// packages/core/dist/owner-lists.js
-var LIST_KIND = 30078;
-var LIST_NAMESPACE = "nswp";
-var OWNER_LIST_LIMITS = { read: 2e3, write: 500, ahead: 600, root: 4 };
-var NAMESPACE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-var D = /^([^:]*):governance:([^:]*):v([^:]*):([\s\S]*)$/;
-var HEX = (n) => new RegExp(`^[0-9a-f]{${n}}$`);
-var HEX1282 = HEX(128);
-var no = (reason) => ({ ok: false, reason });
-function isListSubject(subject) {
-  if (typeof subject !== "string")
-    return false;
-  const m = /^(0|[1-9][0-9]{0,4}):([0-9a-f]{64}):([\s\S]*)$/.exec(subject);
-  if (!m || Number(m[1]) > 65535)
-    return false;
-  const name = m[3];
-  if (!name || new TextEncoder().encode(name).length > 512)
-    return false;
-  return !/[\u0000-\u001f\u007f]/.test(name);
-}
-function listD(scope, subject, namespace = LIST_NAMESPACE) {
-  return `${namespace}:governance:${scope}:v1:${subject}`;
-}
-function cleanRoot(root) {
-  const keys = Array.isArray(root) ? root : [root];
-  if (keys.length < 1 || keys.length > OWNER_LIST_LIMITS.root || !keys.every(isHex64))
-    return null;
-  return [...new Set(keys)];
-}
-var shaped = (e) => {
-  const v = e;
-  return !!v && typeof v === "object" && isHex64(v.id) && isHex64(v.pubkey) && typeof v.sig === "string" && HEX1282.test(v.sig) && Number.isInteger(v.kind) && Number.isInteger(v.created_at) && typeof v.content === "string" && Array.isArray(v.tags) && v.tags.every((t) => Array.isArray(t) && t.every((x) => typeof x === "string"));
-};
-function readOwnerList(event, o = {}) {
-  const now = o.now ?? Math.floor(Date.now() / 1e3);
-  if (!shaped(event))
-    return no("not_an_event");
-  const e = event;
-  if (e.kind !== LIST_KIND)
-    return no("wrong_kind");
-  const ds = e.tags.filter((t) => t[0] === "d");
-  const m = ds.length === 1 ? D.exec(ds[0][1] ?? "") : null;
-  if (!m || !NAMESPACE.test(m[1]) || !/^[0-9]+$/.test(m[3]))
-    return no("bad_d");
-  const [, , scope, version, subject] = m;
-  if (version !== "1")
-    return no("unsupported_version");
-  if (scope !== "user-allow" && scope !== "user-deny")
-    return no("unsupported_scope");
-  if (!isListSubject(subject))
-    return no("bad_subject");
-  const one = (name, value) => {
-    const found = e.tags.filter((t) => t[0] === name);
-    return found.length === 1 && found[0][1] === value;
-  };
-  if (!one("v", version) || !one("scope", scope) || !one("subject", subject))
-    return no("tag_mismatch");
-  const root = o.root === void 0 ? [subject.slice(subject.indexOf(":") + 1, subject.indexOf(":") + 65)] : cleanRoot(o.root);
-  if (!root || !root.includes(e.pubkey))
-    return no("wrong_signer");
-  if (e.content !== "")
-    return no("content_not_empty");
-  const people = e.tags.filter((t) => t[0] === "p");
-  if (people.length > OWNER_LIST_LIMITS.read)
-    return no("too_many_entries");
-  if (e.created_at > now + OWNER_LIST_LIMITS.ahead)
-    return no("from_the_future");
-  let signed = false;
-  try {
-    signed = verifyEvent({ ...e, tags: e.tags.map((t) => [...t]) });
-  } catch {
-    signed = false;
-  }
-  if (!signed)
-    return no("bad_signature");
-  const entries = [];
-  let skipped = 0;
-  for (const t of people) {
-    const key = t[1];
-    if (!isHex64(key))
-      skipped++;
-    else if (!entries.includes(key))
-      entries.push(key);
-  }
-  entries.sort();
-  return { ok: true, scope, subject, signer: e.pubkey, entries, skipped };
-}
-function ownerListTemplate(o) {
-  const people = [...new Set(o.people)].sort();
-  if (!isListSubject(o.subject) || people.length > OWNER_LIST_LIMITS.write || !people.every(isHex64))
-    return null;
-  return {
-    kind: LIST_KIND,
-    created_at: o.createdAt,
-    content: "",
-    tags: [["d", listD(o.scope, o.subject, o.namespace)], ["v", "1"], ["scope", o.scope], ["subject", o.subject], ...people.map((p) => ["p", p])]
-  };
-}
-var NOT_READ = ["client", ...SITE_MARKS];
-
-// packages/core/dist/manifest.js
-var KEEPERS_MOST = OWNER_LIST_LIMITS.root;
-var stringArray = (v) => Array.isArray(v) && v.every((x) => typeof x === "string");
-var ENTRY_POINT = /^[A-Za-z0-9._-]{1,128}$/;
-function wellKnownUrl(urlOrOrigin) {
-  return new URL(WELL_KNOWN_PATH, new URL(urlOrOrigin).origin).href;
-}
-function parseManifest(input, opts = {}) {
-  const c = new Collector();
-  if (opts.byteLength !== void 0 && opts.byteLength > LIMITS.manifestBytes) {
-    c.error("manifest_too_large", "", `Manifests are limited to ${LIMITS.manifestBytes} bytes.`);
-  }
-  if (!isPlainObject(input)) {
-    c.error("not_an_object", "", "The manifest must be a JSON object.");
-    return c.result(null);
-  }
-  const schema = input.schema;
-  if (typeof schema !== "string" || !schema.startsWith("nswp/manifest/")) {
-    c.error("schema_mismatch", "schema", `schema must be "${SCHEMAS.manifest}".`);
-  } else if (schema !== SCHEMAS.manifest) {
-    c.warn("schema_version", "schema", `Manifest declares ${schema}; this library implements ${SCHEMAS.manifest}.`);
-  }
-  let listing = "allow";
-  if (input.listing !== void 0) {
-    if (input.listing === "allow" || input.listing === "deny")
-      listing = input.listing;
-    else
-      c.warn("unknown_value", "listing", 'listing must be "allow" or "deny"; treating as "allow".');
-  }
-  const publishers = {};
-  if (!isPlainObject(input.publishers)) {
-    c.error("missing_field", "publishers", "publishers must be an object keyed by hex pubkey.");
-  } else {
-    for (const [pk, v] of Object.entries(input.publishers)) {
-      if (!isHex64(pk)) {
-        c.error("invalid_pubkey", `publishers.${pk}`, "Publisher keys must be 64 lowercase hex characters.");
-        continue;
-      }
-      if (!isPlainObject(v) || !stringArray(v.worlds)) {
-        c.error("invalid_field", `publishers.${pk}.worlds`, "Each publisher needs a worlds array of world IDs.");
-        continue;
-      }
-      publishers[pk] = { worlds: v.worlds };
-    }
-  }
-  const worlds2 = {};
-  if (!isPlainObject(input.worlds)) {
-    c.error("missing_field", "worlds", "worlds must be an object keyed by world ID.");
-  } else {
-    for (const [id, raw] of Object.entries(input.worlds)) {
-      const p = `worlds.${id}`;
-      if (!isPlainObject(raw) || !isPlainObject(raw.entry) || !isHttpsUrl(raw.entry.url)) {
-        c.error("invalid_entry", `${p}.entry.url`, "Each world needs entry.url as an https URL.");
-        continue;
-      }
-      const modes = stringArray(raw.entry.modes) ? raw.entry.modes : [];
-      for (const m of modes)
-        if (!MODES.includes(m))
-          c.warn("unknown_value", `${p}.entry.modes`, `Unknown mode "${m}".`);
-      const w = {
-        entry: { url: normalizeUrl(raw.entry.url), modes },
-        entryPoints: [],
-        capabilities: stringArray(raw.capabilities) ? raw.capabilities : []
-      };
-      if (raw.entry_points !== void 0) {
-        if (!stringArray(raw.entry_points))
-          c.warn("invalid_field", `${p}.entry_points`, "entry_points must be an array of strings.");
-        else {
-          for (const ep of raw.entry_points) {
-            if (ENTRY_POINT.test(ep))
-              w.entryPoints.push(ep);
-            else
-              c.warn("invalid_entry_point", `${p}.entry_points`, `Entry point "${ep}" may only use letters, digits, ".", "_" and "-".`);
-          }
-        }
-      }
-      if (isPlainObject(raw.avatar)) {
-        const a = raw.avatar;
-        w.avatar = { formats: stringArray(a.formats) ? a.formats : [] };
-        if (typeof a.max_file_size_mb === "number")
-          w.avatar.maxFileSizeMb = a.max_file_size_mb;
-        if (typeof a.max_triangles === "number")
-          w.avatar.maxTriangles = a.max_triangles;
-        if (Array.isArray(a.height) && a.height.length === 2 && a.height.every((n) => typeof n === "number" && Number.isFinite(n) && n > 0) && a.height[0] <= a.height[1])
-          w.avatar.height = [a.height[0], a.height[1]];
-        else if (a.height !== void 0)
-          c.warn("invalid_field", `${p}.avatar.height`, "avatar.height must be [least, most] in metres; ignored.");
-        if (a.dress === "own")
-          w.avatar.dress = "own";
-        else if (a.dress !== void 0)
-          c.warn("invalid_field", `${p}.avatar.dress`, 'avatar.dress may only be "own"; ignored.');
-      }
-      if (raw.multiplayer !== void 0) {
-        if (isPlainObject(raw.multiplayer) && isWssUrl(raw.multiplayer.endpoint)) {
-          w.multiplayer = { endpoint: raw.multiplayer.endpoint };
-          if (typeof raw.multiplayer.auth === "string")
-            w.multiplayer.auth = raw.multiplayer.auth;
-        } else
-          c.warn("invalid_field", `${p}.multiplayer.endpoint`, "multiplayer.endpoint must be a wss URL; ignored.");
-      }
-      if (isPlainObject(raw.budgets) && typeof raw.budgets.initial_download_mb === "number") {
-        w.budgets = { initialDownloadMb: raw.budgets.initial_download_mb };
-      }
-      if (raw.airlock !== void 0) {
-        if (isHttpsUrl(raw.airlock))
-          w.airlock = raw.airlock;
-        else
-          c.warn("url_not_https", `${p}.airlock`, "airlock must be an https URL; ignored.");
-      }
-      if (raw.access !== void 0) {
-        if (!stringArray(raw.access))
-          c.warn("invalid_field", `${p}.access`, "access must be an array of listing coordinates; ignored.");
-        else {
-          const access = [];
-          for (const said2 of raw.access) {
-            const listing2 = cleanListing(said2);
-            if (!listing2)
-              c.warn("invalid_listing", `${p}.access`, "Ignoring an access entry that is not a listing's coordinate (30078:<pubkey>:<name>).");
-            else if (!publishers[listingSeller(listing2)]?.worlds.includes(id))
-              c.warn("access_not_own", `${p}.access`, "Ignoring an access listing sold by a key that isn't a publisher of this world.");
-            else if (access.includes(listing2))
-              continue;
-            else if (access.length >= ACCESS_MOST)
-              c.warn("too_many_listings", `${p}.access`, `Only the first ${ACCESS_MOST} access listings are used.`);
-            else
-              access.push(listing2);
-          }
-          if (access.length)
-            w.access = access;
-        }
-      }
-      if (raw.keepers !== void 0) {
-        const said2 = Array.isArray(raw.keepers) ? raw.keepers : [];
-        const keepers = [...new Set(said2.filter(isHex64))];
-        if (!Array.isArray(raw.keepers) || keepers.length !== said2.length)
-          c.warn("invalid_keeper", `${p}.keepers`, "keepers must be a list of 64 lowercase hex keys; anything else is left out.");
-        if (keepers.length > KEEPERS_MOST)
-          c.warn("too_many_keepers", `${p}.keepers`, `Only the first ${KEEPERS_MOST} keepers are used.`);
-        if (keepers.length)
-          w.keepers = keepers.slice(0, KEEPERS_MOST);
-      }
-      if (raw.by_invitation !== void 0) {
-        if (raw.by_invitation === true)
-          w.byInvitation = true;
-        else if (raw.by_invitation !== false)
-          c.warn("invalid_field", `${p}.by_invitation`, "by_invitation must be true or false; ignored.");
-      }
-      if (raw.guest_items !== void 0) {
-        if (raw.guest_items === false)
-          w.guestItems = false;
-        else if (raw.guest_items !== true)
-          c.warn("invalid_field", `${p}.guest_items`, "guest_items must be true or false; ignored.");
-      }
-      if (raw.guests !== void 0) {
-        if (raw.guests === false)
-          w.guests = false;
-        else if (raw.guests !== true)
-          c.warn("invalid_field", `${p}.guests`, "guests must be true or false; ignored.");
-      }
-      if (raw.named_only !== void 0) {
-        if (raw.named_only === true)
-          w.namedOnly = true;
-        else if (raw.named_only !== false)
-          c.warn("invalid_field", `${p}.named_only`, "named_only must be true or false; ignored.");
-      }
-      worlds2[id] = w;
-    }
-  }
-  const relays = [];
-  if (input.relays !== void 0) {
-    if (!stringArray(input.relays))
-      c.warn("invalid_field", "relays", "relays must be an array of wss URLs.");
-    else
-      for (const r of input.relays)
-        isWssUrl(r) ? relays.push(r) : c.warn("invalid_relay", "relays", `Ignoring relay "${r}" (not wss).`);
-  }
-  let kit;
-  if (input.kit !== void 0) {
-    if (parseKitVersion(input.kit))
-      kit = input.kit;
-    else
-      c.warn("invalid_field", "kit", 'kit must be a version such as "0.21.0"; ignoring it.');
-  }
-  if (input.items_offered !== void 0 && !Array.isArray(input.items_offered))
-    c.warn("invalid_field", "items_offered", "items_offered must be an array of item coordinates or naddrs.");
-  const offered = itemsOffered(input);
-  return c.result({ schema: typeof schema === "string" ? schema : SCHEMAS.manifest, listing, publishers, worlds: worlds2, relays, ...kit ? { kit } : {}, ...offered.length ? { itemsOffered: offered } : {} });
-}
-function verifyOrigin(world, manifest, manifestUrl) {
-  const checks = [];
-  let entryOrigin = null;
-  try {
-    entryOrigin = new URL(world.url).origin;
-  } catch {
-  }
-  const fetchedFrom = (() => {
-    try {
-      return new URL(manifestUrl);
-    } catch {
-      return null;
-    }
-  })();
-  const sameOrigin = !!entryOrigin && !!fetchedFrom && fetchedFrom.origin === entryOrigin && fetchedFrom.pathname === WELL_KNOWN_PATH;
-  checks.push({
-    name: "same_origin",
-    ok: sameOrigin,
-    message: sameOrigin ? `Manifest fetched from ${entryOrigin}${WELL_KNOWN_PATH}.` : "The manifest was not fetched from the world's own well-known path."
-  });
-  const pub = world.pubkey ? manifest.publishers[world.pubkey] : void 0;
-  checks.push({
-    name: "publisher_listed",
-    ok: !!pub,
-    message: pub ? "The origin lists this publisher key." : "The origin does not list this publisher key."
-  });
-  const listed = !!pub && pub.worlds.includes(world.d);
-  checks.push({
-    name: "world_listed",
-    ok: listed,
-    message: listed ? `World "${world.d}" is listed for this publisher.` : `World "${world.d}" is not listed for this publisher.`
-  });
-  const mw = manifest.worlds[world.d];
-  const urlMatch = !!mw && normalizeUrl(mw.entry.url) === normalizeUrl(world.url);
-  checks.push({
-    name: "entry_url_matches",
-    ok: urlMatch,
-    message: urlMatch ? "Entry URL matches the manifest." : "The announcement's entry URL differs from the manifest's."
-  });
-  return { verified: checks.every((ch) => ch.ok), checks };
-}
-async function fetchManifest(urlOrOrigin, fetchImpl = fetch, timeoutMs = 8e3) {
-  const url = wellKnownUrl(urlOrOrigin);
-  const issues = [];
-  const issue = (code, message) => issues.push({ code, path: "manifest", message });
-  if (!url.startsWith("https://")) {
-    issue("url_not_https", "Manifests are only fetched over https.");
-    return { url, issues, warnings: [] };
-  }
-  const ctl = new AbortController();
-  const timer = setTimeout(() => ctl.abort(), timeoutMs);
-  try {
-    const res = await fetchImpl(url, { redirect: "error", signal: ctl.signal, headers: { accept: "application/json" }, credentials: "omit" });
-    const corsHeader = res.headers.get("access-control-allow-origin");
-    if (!res.ok) {
-      issue(res.status === 404 ? "manifest_not_found" : "manifest_http_error", `The manifest request returned HTTP ${res.status}.`);
-      return { url, issues, warnings: [], corsHeader };
-    }
-    if (res.type === "opaqueredirect" || res.redirected) {
-      issue("manifest_redirected", "The manifest URL redirected; redirects are not followed.");
-      return { url, issues, warnings: [], corsHeader };
-    }
-    const text2 = await res.text();
-    const byteLength = new TextEncoder().encode(text2).length;
-    let json;
-    try {
-      json = JSON.parse(text2);
-    } catch {
-      issue("manifest_not_json", "The manifest is not valid JSON.");
-      return { url, issues, warnings: [], corsHeader };
-    }
-    const parsed = parseManifest(json, { byteLength });
-    if (!parsed.ok)
-      return { url, issues: [...issues, ...parsed.errors], warnings: parsed.warnings, corsHeader };
-    const warnings = [...parsed.warnings];
-    if (corsHeader !== null && corsHeader !== "*") {
-      warnings.push({ code: "cors_restricted", path: "manifest", message: `Access-Control-Allow-Origin is "${corsHeader}"; it should be "*".` });
-    }
-    return { url, manifest: parsed.value, issues, warnings, corsHeader };
-  } catch (err) {
-    const aborted = err instanceof Error && err.name === "AbortError";
-    issue(aborted ? "manifest_timeout" : "manifest_unreachable", aborted ? "The manifest request timed out." : "The manifest could not be fetched (offline, redirected, or missing Access-Control-Allow-Origin: *).");
-    return { url, issues, warnings: [] };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-// packages/core/dist/avatar.js
-var LOOK_PARTS = {
-  build: ["medium", "slight", "broad"],
-  head: ["round", "square", "tall", "wedge", "flat", "faceted"],
-  face: ["band", "split", "dots", "tee", "slit", "wide"],
-  accessory: ["none", "antenna", "halo", "hat", "crest", "fins"],
-  body: ["cloak", "coat", "plate", "robe"],
-  shoulders: ["none", "pads", "mantle", "collar"],
-  pattern: ["plain", "halves", "stripe", "bands", "yoke"],
-  finish: ["matte", "gloss", "sheen"]
-};
-var LOOK_COLORS = ["color", "accent", "light"];
-var LOOK_FIELDS = [...LOOK_COLORS, ...Object.keys(LOOK_PARTS), "eye", "chest"];
-
-// packages/core/dist/arrival.js
-var decoder2 = new TextDecoder();
-
-// packages/core/dist/portal.js
-var ENTRY_POINT2 = /^[A-Za-z0-9._-]{1,128}$/;
-function parsePortal(input) {
-  const c = new Collector();
-  if (!isPlainObject(input)) {
-    c.error("not_an_object", "", "A portal must be a JSON object.");
-    return c.result(null);
-  }
-  if (typeof input.schema !== "string" || !input.schema.startsWith("nswp/portal/"))
-    c.error("schema_mismatch", "schema", `schema must be "${SCHEMAS.portal}".`);
-  if (typeof input.label !== "string" || input.label.trim() === "")
-    c.error("missing_field", "label", "A portal needs a label.");
-  const dest = {};
-  const d = input.destination;
-  if (!isPlainObject(d))
-    c.error("missing_field", "destination", "A portal needs a destination.");
-  else {
-    if (d.naddr !== void 0) {
-      try {
-        const p = decodeNaddr(String(d.naddr));
-        if (p.kind !== WORLD_KIND)
-          c.warn("unexpected_kind", "destination.naddr", `naddr points at kind ${p.kind}, not a world (${WORLD_KIND}).`);
-        dest.naddr = String(d.naddr);
-      } catch {
-        c.error("naddr_invalid", "destination.naddr", "destination.naddr is not a valid naddr.");
-      }
-    }
-    if (d.url !== void 0) {
-      const chk = checkDestination(String(d.url));
-      if (chk.ok)
-        dest.url = chk.value.url;
-      else
-        c.error(chk.error.code, "destination.url", chk.error.message);
-    }
-    if (dest.naddr === void 0 && dest.url === void 0 && c.errors.length === 0) {
-      c.error("missing_field", "destination", "destination needs an naddr or a url.");
-    }
-    if (d.entry_point !== void 0) {
-      if (typeof d.entry_point === "string" && ENTRY_POINT2.test(d.entry_point))
-        dest.entryPoint = d.entry_point;
-      else
-        c.warn("invalid_entry_point", "destination.entry_point", "Ignoring an invalid entry point.");
-    }
-  }
-  const portal = { schema: String(input.schema ?? SCHEMAS.portal), label: String(input.label ?? ""), destination: dest };
-  if (isPlainObject(input.transition) && typeof input.transition.preferred_style === "string") {
-    portal.transition = { preferredStyle: input.transition.preferred_style };
-  }
-  return c.result(portal);
-}
-
 // packages/core/dist/relay.js
 var BITRELAY = "wss://relay.bitblocks.network";
 var LIVE_RELAYS = ["wss://nos.lol", "wss://relay.primal.net", "wss://relay.snort.social", "wss://nostr.mom"];
@@ -5950,6 +5506,450 @@ async function publishEvent(relays, event, timeoutMs = 6e3, o = {}) {
   })), status, "ok");
   left = got.left;
   return { relays: { ...status } };
+}
+
+// packages/core/dist/owner-lists.js
+var LIST_KIND = 30078;
+var LIST_NAMESPACE = "nswp";
+var OWNER_LIST_LIMITS = { read: 2e3, write: 500, ahead: 600, root: 4 };
+var NAMESPACE = /^[a-z0-9][a-z0-9._-]{0,63}$/;
+var D = /^([^:]*):governance:([^:]*):v([^:]*):([\s\S]*)$/;
+var HEX = (n) => new RegExp(`^[0-9a-f]{${n}}$`);
+var HEX1282 = HEX(128);
+var no = (reason) => ({ ok: false, reason });
+function isListSubject(subject) {
+  if (typeof subject !== "string")
+    return false;
+  const m = /^(0|[1-9][0-9]{0,4}):([0-9a-f]{64}):([\s\S]*)$/.exec(subject);
+  if (!m || Number(m[1]) > 65535)
+    return false;
+  const name = m[3];
+  if (!name || new TextEncoder().encode(name).length > 512)
+    return false;
+  return !/[\u0000-\u001f\u007f]/.test(name);
+}
+function listD(scope, subject, namespace = LIST_NAMESPACE) {
+  return `${namespace}:governance:${scope}:v1:${subject}`;
+}
+function cleanRoot(root) {
+  const keys = Array.isArray(root) ? root : [root];
+  if (keys.length < 1 || keys.length > OWNER_LIST_LIMITS.root || !keys.every(isHex64))
+    return null;
+  return [...new Set(keys)];
+}
+var shaped = (e) => {
+  const v = e;
+  return !!v && typeof v === "object" && isHex64(v.id) && isHex64(v.pubkey) && typeof v.sig === "string" && HEX1282.test(v.sig) && Number.isInteger(v.kind) && Number.isInteger(v.created_at) && typeof v.content === "string" && Array.isArray(v.tags) && v.tags.every((t) => Array.isArray(t) && t.every((x) => typeof x === "string"));
+};
+function readOwnerList(event, o = {}) {
+  const now = o.now ?? Math.floor(Date.now() / 1e3);
+  if (!shaped(event))
+    return no("not_an_event");
+  const e = event;
+  if (e.kind !== LIST_KIND)
+    return no("wrong_kind");
+  const ds = e.tags.filter((t) => t[0] === "d");
+  const m = ds.length === 1 ? D.exec(ds[0][1] ?? "") : null;
+  if (!m || !NAMESPACE.test(m[1]) || !/^[0-9]+$/.test(m[3]))
+    return no("bad_d");
+  const [, , scope, version, subject] = m;
+  if (version !== "1")
+    return no("unsupported_version");
+  if (scope !== "user-allow" && scope !== "user-deny")
+    return no("unsupported_scope");
+  if (!isListSubject(subject))
+    return no("bad_subject");
+  const one = (name, value) => {
+    const found = e.tags.filter((t) => t[0] === name);
+    return found.length === 1 && found[0][1] === value;
+  };
+  if (!one("v", version) || !one("scope", scope) || !one("subject", subject))
+    return no("tag_mismatch");
+  const root = o.root === void 0 ? [subject.slice(subject.indexOf(":") + 1, subject.indexOf(":") + 65)] : cleanRoot(o.root);
+  if (!root || !root.includes(e.pubkey))
+    return no("wrong_signer");
+  if (e.content !== "")
+    return no("content_not_empty");
+  const people = e.tags.filter((t) => t[0] === "p");
+  if (people.length > OWNER_LIST_LIMITS.read)
+    return no("too_many_entries");
+  if (e.created_at > now + OWNER_LIST_LIMITS.ahead)
+    return no("from_the_future");
+  let signed = false;
+  try {
+    signed = verifyEvent({ ...e, tags: e.tags.map((t) => [...t]) });
+  } catch {
+    signed = false;
+  }
+  if (!signed)
+    return no("bad_signature");
+  const entries = [];
+  let skipped = 0;
+  for (const t of people) {
+    const key = t[1];
+    if (!isHex64(key))
+      skipped++;
+    else if (!entries.includes(key))
+      entries.push(key);
+  }
+  entries.sort();
+  return { ok: true, scope, subject, signer: e.pubkey, entries, skipped };
+}
+function ownerListTemplate(o) {
+  const people = [...new Set(o.people)].sort();
+  if (!isListSubject(o.subject) || people.length > OWNER_LIST_LIMITS.write || !people.every(isHex64))
+    return null;
+  return {
+    kind: LIST_KIND,
+    created_at: o.createdAt,
+    content: "",
+    tags: [["d", listD(o.scope, o.subject, o.namespace)], ["v", "1"], ["scope", o.scope], ["subject", o.subject], ...people.map((p) => ["p", p])]
+  };
+}
+var NOT_READ = ["client", ...SITE_MARKS];
+
+// packages/core/dist/manifest.js
+var KEEPERS_MOST = OWNER_LIST_LIMITS.root;
+var stringArray = (v) => Array.isArray(v) && v.every((x) => typeof x === "string");
+var ENTRY_POINT = /^[A-Za-z0-9._-]{1,128}$/;
+function wellKnownUrl(urlOrOrigin) {
+  return new URL(WELL_KNOWN_PATH, new URL(urlOrOrigin).origin).href;
+}
+function parseManifest(input, opts = {}) {
+  const c = new Collector();
+  if (opts.byteLength !== void 0 && opts.byteLength > LIMITS.manifestBytes) {
+    c.error("manifest_too_large", "", `Manifests are limited to ${LIMITS.manifestBytes} bytes.`);
+  }
+  if (!isPlainObject(input)) {
+    c.error("not_an_object", "", "The manifest must be a JSON object.");
+    return c.result(null);
+  }
+  const schema = input.schema;
+  if (typeof schema !== "string" || !schema.startsWith("nswp/manifest/")) {
+    c.error("schema_mismatch", "schema", `schema must be "${SCHEMAS.manifest}".`);
+  } else if (schema !== SCHEMAS.manifest) {
+    c.warn("schema_version", "schema", `Manifest declares ${schema}; this library implements ${SCHEMAS.manifest}.`);
+  }
+  let listing = "allow";
+  if (input.listing !== void 0) {
+    if (input.listing === "allow" || input.listing === "deny")
+      listing = input.listing;
+    else
+      c.warn("unknown_value", "listing", 'listing must be "allow" or "deny"; treating as "allow".');
+  }
+  const publishers = {};
+  if (!isPlainObject(input.publishers)) {
+    c.error("missing_field", "publishers", "publishers must be an object keyed by hex pubkey.");
+  } else {
+    for (const [pk, v] of Object.entries(input.publishers)) {
+      if (!isHex64(pk)) {
+        c.error("invalid_pubkey", `publishers.${pk}`, "Publisher keys must be 64 lowercase hex characters.");
+        continue;
+      }
+      if (!isPlainObject(v) || !stringArray(v.worlds)) {
+        c.error("invalid_field", `publishers.${pk}.worlds`, "Each publisher needs a worlds array of world IDs.");
+        continue;
+      }
+      publishers[pk] = { worlds: v.worlds };
+    }
+  }
+  const worlds2 = {};
+  if (!isPlainObject(input.worlds)) {
+    c.error("missing_field", "worlds", "worlds must be an object keyed by world ID.");
+  } else {
+    for (const [id, raw] of Object.entries(input.worlds)) {
+      const p = `worlds.${id}`;
+      if (!isPlainObject(raw) || !isPlainObject(raw.entry) || !isHttpsUrl(raw.entry.url)) {
+        c.error("invalid_entry", `${p}.entry.url`, "Each world needs entry.url as an https URL.");
+        continue;
+      }
+      const modes = stringArray(raw.entry.modes) ? raw.entry.modes : [];
+      for (const m of modes)
+        if (!MODES.includes(m))
+          c.warn("unknown_value", `${p}.entry.modes`, `Unknown mode "${m}".`);
+      const w = {
+        entry: { url: normalizeUrl(raw.entry.url), modes },
+        entryPoints: [],
+        capabilities: stringArray(raw.capabilities) ? raw.capabilities : []
+      };
+      if (raw.entry_points !== void 0) {
+        if (!stringArray(raw.entry_points))
+          c.warn("invalid_field", `${p}.entry_points`, "entry_points must be an array of strings.");
+        else {
+          for (const ep of raw.entry_points) {
+            if (ENTRY_POINT.test(ep))
+              w.entryPoints.push(ep);
+            else
+              c.warn("invalid_entry_point", `${p}.entry_points`, `Entry point "${ep}" may only use letters, digits, ".", "_" and "-".`);
+          }
+        }
+      }
+      if (isPlainObject(raw.avatar)) {
+        const a = raw.avatar;
+        w.avatar = { formats: stringArray(a.formats) ? a.formats : [] };
+        if (typeof a.max_file_size_mb === "number")
+          w.avatar.maxFileSizeMb = a.max_file_size_mb;
+        if (typeof a.max_triangles === "number")
+          w.avatar.maxTriangles = a.max_triangles;
+        if (Array.isArray(a.height) && a.height.length === 2 && a.height.every((n) => typeof n === "number" && Number.isFinite(n) && n > 0) && a.height[0] <= a.height[1])
+          w.avatar.height = [a.height[0], a.height[1]];
+        else if (a.height !== void 0)
+          c.warn("invalid_field", `${p}.avatar.height`, "avatar.height must be [least, most] in metres; ignored.");
+        if (a.dress === "own")
+          w.avatar.dress = "own";
+        else if (a.dress !== void 0)
+          c.warn("invalid_field", `${p}.avatar.dress`, 'avatar.dress may only be "own"; ignored.');
+      }
+      if (raw.multiplayer !== void 0) {
+        if (isPlainObject(raw.multiplayer) && isWssUrl(raw.multiplayer.endpoint)) {
+          w.multiplayer = { endpoint: raw.multiplayer.endpoint };
+          if (typeof raw.multiplayer.auth === "string")
+            w.multiplayer.auth = raw.multiplayer.auth;
+        } else
+          c.warn("invalid_field", `${p}.multiplayer.endpoint`, "multiplayer.endpoint must be a wss URL; ignored.");
+      }
+      if (isPlainObject(raw.budgets) && typeof raw.budgets.initial_download_mb === "number") {
+        w.budgets = { initialDownloadMb: raw.budgets.initial_download_mb };
+      }
+      if (raw.airlock !== void 0) {
+        if (isHttpsUrl(raw.airlock))
+          w.airlock = raw.airlock;
+        else
+          c.warn("url_not_https", `${p}.airlock`, "airlock must be an https URL; ignored.");
+      }
+      if (raw.access !== void 0) {
+        if (!stringArray(raw.access))
+          c.warn("invalid_field", `${p}.access`, "access must be an array of listing coordinates; ignored.");
+        else {
+          const access = [];
+          for (const said2 of raw.access) {
+            const listing2 = cleanListing(said2);
+            if (!listing2)
+              c.warn("invalid_listing", `${p}.access`, "Ignoring an access entry that is not a listing's coordinate (30078:<pubkey>:<name>).");
+            else if (!publishers[listingSeller(listing2)]?.worlds.includes(id))
+              c.warn("access_not_own", `${p}.access`, "Ignoring an access listing sold by a key that isn't a publisher of this world.");
+            else if (access.includes(listing2))
+              continue;
+            else if (access.length >= ACCESS_MOST)
+              c.warn("too_many_listings", `${p}.access`, `Only the first ${ACCESS_MOST} access listings are used.`);
+            else
+              access.push(listing2);
+          }
+          if (access.length)
+            w.access = access;
+        }
+      }
+      if (raw.keepers !== void 0) {
+        const said2 = Array.isArray(raw.keepers) ? raw.keepers : [];
+        const keepers = [...new Set(said2.filter(isHex64))];
+        if (!Array.isArray(raw.keepers) || keepers.length !== said2.length)
+          c.warn("invalid_keeper", `${p}.keepers`, "keepers must be a list of 64 lowercase hex keys; anything else is left out.");
+        if (keepers.length > KEEPERS_MOST)
+          c.warn("too_many_keepers", `${p}.keepers`, `Only the first ${KEEPERS_MOST} keepers are used.`);
+        if (keepers.length)
+          w.keepers = keepers.slice(0, KEEPERS_MOST);
+      }
+      if (raw.by_invitation !== void 0) {
+        if (raw.by_invitation === true)
+          w.byInvitation = true;
+        else if (raw.by_invitation !== false)
+          c.warn("invalid_field", `${p}.by_invitation`, "by_invitation must be true or false; ignored.");
+      }
+      if (raw.guest_items !== void 0) {
+        if (raw.guest_items === false)
+          w.guestItems = false;
+        else if (raw.guest_items !== true)
+          c.warn("invalid_field", `${p}.guest_items`, "guest_items must be true or false; ignored.");
+      }
+      if (raw.guests !== void 0) {
+        if (raw.guests === false)
+          w.guests = false;
+        else if (raw.guests !== true)
+          c.warn("invalid_field", `${p}.guests`, "guests must be true or false; ignored.");
+      }
+      if (raw.named_only !== void 0) {
+        if (raw.named_only === true)
+          w.namedOnly = true;
+        else if (raw.named_only !== false)
+          c.warn("invalid_field", `${p}.named_only`, "named_only must be true or false; ignored.");
+      }
+      worlds2[id] = w;
+    }
+  }
+  const relays = [];
+  if (input.relays !== void 0) {
+    if (!stringArray(input.relays))
+      c.warn("invalid_field", "relays", "relays must be an array of wss URLs.");
+    else
+      for (const r of input.relays)
+        isWssUrl(r) ? relays.push(r) : c.warn("invalid_relay", "relays", `Ignoring relay "${r}" (not wss).`);
+  }
+  let kit;
+  if (input.kit !== void 0) {
+    if (parseKitVersion(input.kit))
+      kit = input.kit;
+    else
+      c.warn("invalid_field", "kit", 'kit must be a version such as "0.21.0"; ignoring it.');
+  }
+  if (input.items_offered !== void 0 && !Array.isArray(input.items_offered))
+    c.warn("invalid_field", "items_offered", "items_offered must be an array of item coordinates or naddrs.");
+  const offered = itemsOffered(input);
+  return c.result({ schema: typeof schema === "string" ? schema : SCHEMAS.manifest, listing, publishers, worlds: worlds2, relays, ...kit ? { kit } : {}, ...offered.length ? { itemsOffered: offered } : {} });
+}
+function verifyOrigin(world, manifest, manifestUrl) {
+  const checks = [];
+  let entryOrigin = null;
+  try {
+    entryOrigin = new URL(world.url).origin;
+  } catch {
+  }
+  const fetchedFrom = (() => {
+    try {
+      return new URL(manifestUrl);
+    } catch {
+      return null;
+    }
+  })();
+  const sameOrigin = !!entryOrigin && !!fetchedFrom && fetchedFrom.origin === entryOrigin && fetchedFrom.pathname === WELL_KNOWN_PATH;
+  checks.push({
+    name: "same_origin",
+    ok: sameOrigin,
+    message: sameOrigin ? `Manifest fetched from ${entryOrigin}${WELL_KNOWN_PATH}.` : "The manifest was not fetched from the world's own well-known path."
+  });
+  const pub = world.pubkey ? manifest.publishers[world.pubkey] : void 0;
+  checks.push({
+    name: "publisher_listed",
+    ok: !!pub,
+    message: pub ? "The origin lists this publisher key." : "The origin does not list this publisher key."
+  });
+  const listed = !!pub && pub.worlds.includes(world.d);
+  checks.push({
+    name: "world_listed",
+    ok: listed,
+    message: listed ? `World "${world.d}" is listed for this publisher.` : `World "${world.d}" is not listed for this publisher.`
+  });
+  const mw = manifest.worlds[world.d];
+  const urlMatch = !!mw && normalizeUrl(mw.entry.url) === normalizeUrl(world.url);
+  checks.push({
+    name: "entry_url_matches",
+    ok: urlMatch,
+    message: urlMatch ? "Entry URL matches the manifest." : "The announcement's entry URL differs from the manifest's."
+  });
+  return { verified: checks.every((ch) => ch.ok), checks };
+}
+async function fetchManifest(urlOrOrigin, fetchImpl = fetch, timeoutMs = 8e3) {
+  const url = wellKnownUrl(urlOrOrigin);
+  const issues = [];
+  const issue = (code, message) => issues.push({ code, path: "manifest", message });
+  if (!url.startsWith("https://")) {
+    issue("url_not_https", "Manifests are only fetched over https.");
+    return { url, issues, warnings: [] };
+  }
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetchImpl(url, { redirect: "error", signal: ctl.signal, headers: { accept: "application/json" }, credentials: "omit" });
+    const corsHeader = res.headers.get("access-control-allow-origin");
+    if (!res.ok) {
+      issue(res.status === 404 ? "manifest_not_found" : "manifest_http_error", `The manifest request returned HTTP ${res.status}.`);
+      return { url, issues, warnings: [], corsHeader };
+    }
+    if (res.type === "opaqueredirect" || res.redirected) {
+      issue("manifest_redirected", "The manifest URL redirected; redirects are not followed.");
+      return { url, issues, warnings: [], corsHeader };
+    }
+    const text2 = await res.text();
+    const byteLength = new TextEncoder().encode(text2).length;
+    let json;
+    try {
+      json = JSON.parse(text2);
+    } catch {
+      issue("manifest_not_json", "The manifest is not valid JSON.");
+      return { url, issues, warnings: [], corsHeader };
+    }
+    const parsed = parseManifest(json, { byteLength });
+    if (!parsed.ok)
+      return { url, issues: [...issues, ...parsed.errors], warnings: parsed.warnings, corsHeader };
+    const warnings = [...parsed.warnings];
+    if (corsHeader !== null && corsHeader !== "*") {
+      warnings.push({ code: "cors_restricted", path: "manifest", message: `Access-Control-Allow-Origin is "${corsHeader}"; it should be "*".` });
+    }
+    return { url, manifest: parsed.value, issues, warnings, corsHeader };
+  } catch (err) {
+    const aborted = err instanceof Error && err.name === "AbortError";
+    issue(aborted ? "manifest_timeout" : "manifest_unreachable", aborted ? "The manifest request timed out." : "The manifest could not be fetched (offline, redirected, or missing Access-Control-Allow-Origin: *).");
+    return { url, issues, warnings: [] };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// packages/core/dist/avatar.js
+var LOOK_PARTS = {
+  build: ["medium", "slight", "broad"],
+  head: ["round", "square", "tall", "wedge", "flat", "faceted"],
+  face: ["band", "split", "dots", "tee", "slit", "wide"],
+  accessory: ["none", "antenna", "halo", "hat", "crest", "fins"],
+  body: ["cloak", "coat", "plate", "robe"],
+  shoulders: ["none", "pads", "mantle", "collar"],
+  pattern: ["plain", "halves", "stripe", "bands", "yoke"],
+  finish: ["matte", "gloss", "sheen"]
+};
+var LOOK_COLORS = ["color", "accent", "light"];
+var LOOK_FIELDS = [...LOOK_COLORS, ...Object.keys(LOOK_PARTS), "eye", "chest"];
+
+// packages/core/dist/arrival.js
+var decoder2 = new TextDecoder();
+
+// packages/core/dist/portal.js
+var ENTRY_POINT2 = /^[A-Za-z0-9._-]{1,128}$/;
+function parsePortal(input) {
+  const c = new Collector();
+  if (!isPlainObject(input)) {
+    c.error("not_an_object", "", "A portal must be a JSON object.");
+    return c.result(null);
+  }
+  if (typeof input.schema !== "string" || !input.schema.startsWith("nswp/portal/"))
+    c.error("schema_mismatch", "schema", `schema must be "${SCHEMAS.portal}".`);
+  if (typeof input.label !== "string" || input.label.trim() === "")
+    c.error("missing_field", "label", "A portal needs a label.");
+  const dest = {};
+  const d = input.destination;
+  if (!isPlainObject(d))
+    c.error("missing_field", "destination", "A portal needs a destination.");
+  else {
+    if (d.naddr !== void 0) {
+      try {
+        const p = decodeNaddr(String(d.naddr));
+        if (p.kind !== WORLD_KIND)
+          c.warn("unexpected_kind", "destination.naddr", `naddr points at kind ${p.kind}, not a world (${WORLD_KIND}).`);
+        dest.naddr = String(d.naddr);
+      } catch {
+        c.error("naddr_invalid", "destination.naddr", "destination.naddr is not a valid naddr.");
+      }
+    }
+    if (d.url !== void 0) {
+      const chk = checkDestination(String(d.url));
+      if (chk.ok)
+        dest.url = chk.value.url;
+      else
+        c.error(chk.error.code, "destination.url", chk.error.message);
+    }
+    if (dest.naddr === void 0 && dest.url === void 0 && c.errors.length === 0) {
+      c.error("missing_field", "destination", "destination needs an naddr or a url.");
+    }
+    if (d.entry_point !== void 0) {
+      if (typeof d.entry_point === "string" && ENTRY_POINT2.test(d.entry_point))
+        dest.entryPoint = d.entry_point;
+      else
+        c.warn("invalid_entry_point", "destination.entry_point", "Ignoring an invalid entry point.");
+    }
+  }
+  const portal = { schema: String(input.schema ?? SCHEMAS.portal), label: String(input.label ?? ""), destination: dest };
+  if (isPlainObject(input.transition) && typeof input.transition.preferred_style === "string") {
+    portal.transition = { preferredStyle: input.transition.preferred_style };
+  }
+  return c.result(portal);
 }
 
 // packages/core/dist/relay-discovery.js
