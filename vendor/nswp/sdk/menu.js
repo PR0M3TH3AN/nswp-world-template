@@ -16,12 +16,12 @@ import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-KXU36W76.js";
+} from "./shared-ZGPPDYZO.js";
 import "./shared-OIWMLG4Q.js";
 import {
   fullscreenAction,
   watchEscape
-} from "./shared-YXKIA6N6.js";
+} from "./shared-SEJN5OFZ.js";
 import {
   helpWords
 } from "./shared-EGXGKKYY.js";
@@ -36,7 +36,7 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-YS3GL4BJ.js";
+} from "./shared-ACCMX35V.js";
 import "./shared-36B4AUSG.js";
 import {
   BAR_FIRST,

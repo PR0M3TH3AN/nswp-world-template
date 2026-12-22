@@ -210,6 +210,10 @@ async function leaveFullscreen() {
     leaving = false;
   }
 }
+function fullPlace(o) {
+  if (o.left >= o.from + o.gap && o.right <= o.to - o.gap) return "middle";
+  return o.to - o.from >= o.tile + 2 * o.gap ? "beside" : "under";
+}
 var presentingNow = () => false;
 var fullscreenButton = {
   shown() {
@@ -244,5 +248,6 @@ export {
   escapeHeld,
   escapeDoes,
   leaveFullscreen,
+  fullPlace,
   fullscreenButton
 };

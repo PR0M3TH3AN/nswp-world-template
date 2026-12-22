@@ -1,10 +1,10 @@
 import {
   askOwn,
-  askWell
-} from "./shared-BLLATBJB.js";
+  askSoon
+} from "./shared-CMVA7KW6.js";
 import {
   resumeFullscreen
-} from "./shared-YXKIA6N6.js";
+} from "./shared-SEJN5OFZ.js";
 import {
   CLIENT_WORD_MS,
   arriveAs,
@@ -124,9 +124,37 @@ function devicesOut() {
 
 // packages/sdk/src/leaving.ts
 var onPurposeUntil = 0;
+var LAST_WORDS_MS = 1e3;
+var lastWords = /* @__PURE__ */ new Set();
+function beforeLeaving(send) {
+  lastWords.add(send);
+  return () => void lastWords.delete(send);
+}
+function sendLastWords() {
+  if (!lastWords.size) return null;
+  return new Promise((done) => {
+    const timer = setTimeout(done, LAST_WORDS_MS);
+    void Promise.allSettled([...lastWords].map(async (send) => send())).then(() => {
+      clearTimeout(timer);
+      done();
+    });
+  });
+}
 function leavingOnPurpose() {
   onPurposeUntil = Date.now() + 5e3;
 }
+
+// packages/sdk/src/noted.ts
+var noteTaker = null;
+function takeNotes(taker) {
+  noteTaker = taker;
+}
+var noteWorld = (event, values) => {
+  try {
+    noteTaker?.(event, values);
+  } catch {
+  }
+};
 
 // packages/sdk/src/signer-site.ts
 var BITLOGIN = "https://bitlogin.network";
@@ -152,6 +180,21 @@ function pageHost() {
   } catch {
     return "";
   }
+}
+
+// packages/sdk/src/why-stayed.ts
+function whyStayed(error) {
+  try {
+    return error?.name === "NetworkError" ? "unreachable" : "failed";
+  } catch {
+    return "failed";
+  }
+}
+function stayedLine(why, what = "door") {
+  if (why === "dealt") return null;
+  if (why === "unreachable") return "That world couldn't be reached. Try again in a moment.";
+  if (what === "link") return "That link didn't open. Press it again to try.";
+  return what === "row" ? "That didn't open. Press it again to try." : "That door didn't open. Walk in or press it to try again.";
 }
 
 // packages/sdk/src/file-hosts.ts
@@ -657,14 +700,18 @@ function learnFileHosts(pubkey, opts = {}) {
     return Promise.resolve([]);
   }
   if (own?.pubkey === pubkey) return own.asked;
+  let heard = false;
   const mine = {
     pubkey,
     hosts: [],
-    asked: askWell({ kinds: [FILE_HOST_LIST_KIND], authors: [pubkey], limit: 4 }, { own: [], usual: opts.relays ?? DEFAULT_RELAYS2, ...opts.query ? { query: opts.query } : {}, timeoutMs: 4e3, ...opts.now ? { now: opts.now } : {} }).then((got) => parseFileHostList(got.events, pubkey)).catch(() => []).then((hosts) => {
+    // Used as soon as a relay has given it; a newer one from a slower relay takes its place.
+    asked: askSoon({ kinds: [FILE_HOST_LIST_KIND], authors: [pubkey], limit: 4 }, { own: [], usual: opts.relays ?? DEFAULT_RELAYS2, ...opts.query ? { query: opts.query } : {}, timeoutMs: 4e3, ...opts.now ? { now: opts.now } : {} }, (got) => {
+      const hosts = parseFileHostList(got?.events ?? [], pubkey);
+      const same = heard && hosts.join() === mine.hosts.join();
+      heard = true;
       mine.hosts = hosts;
-      if (own === mine) for (const fn of watchers) fn();
-      return hosts;
-    })
+      if (own === mine && !same) for (const fn of watchers) fn();
+    }).then(() => mine.hosts)
   };
   own = mine;
   return mine.asked;
@@ -2824,6 +2871,7 @@ var RoomSession = class {
   setStatus(s) {
     if (this.status === s) return;
     this.status = s;
+    noteWorld("room", { state: s, people: this.peers.size, ms: Date.now() - this.joinedAt * 1e3 });
     this.emit("status", s);
   }
   connectRelay(url) {
@@ -2916,7 +2964,10 @@ var RoomSession = class {
           return;
         case "full":
           if (!this.mayMoveOn()) return;
-          if (this.heardHello.has(from)) return this.moveOn(this.lobby + 1);
+          if (this.heardHello.has(from)) {
+            noteWorld("room", { state: "full", people: this.peers.size });
+            return this.moveOn(this.lobby + 1);
+          }
           if (this.fullBefore.size < 50) this.fullBefore.add(from);
           return;
       }
@@ -4421,28 +4472,43 @@ var carried = (opts, immersive) => ({
   settings: currentSettings()
 });
 var GO_UNANSWERED_S = 10;
-var listenForStaying = (answer, stayed, session2) => {
+var noteDoor = (how) => {
+  const began = performance.now();
+  let told = false;
+  return (result) => {
+    if (told) return;
+    told = true;
+    const word = result === "dealt" ? "stayed" : result === "refused" ? "failed" : result;
+    noteWorld("door", { ...how ? { how } : {}, result: word, ms: performance.now() - began });
+  };
+};
+var listenForStaying = (answer, stayed, session2, saysWhy, went) => {
   let over = false;
   let timer;
   const stop = () => {
     over = true;
     if (timer !== void 0) clearInterval(timer);
-    removeEventListener("pagehide", stop);
+    removeEventListener("pagehide", gone);
   };
+  const no = saysWhy ? "dealt" : "refused";
   const once = (why) => {
     if (over) return;
     stop();
     stayed(why);
   };
-  addEventListener("pagehide", stop);
+  const gone = () => {
+    if (!over) went();
+    stop();
+  };
+  addEventListener("pagehide", gone);
   if (answer === false) {
-    once("refused");
+    once(no);
     return;
   }
   if (answer && typeof answer.then === "function") {
     answer.then(
-      (opened) => opened === false && once("refused"),
-      () => once("refused")
+      (opened) => opened === false && once(no),
+      (error) => once(whyStayed(error))
     );
     return;
   }
@@ -4467,17 +4533,30 @@ var portal = {
       if (!chk.ok) throw new Error(`nswp-sdk: refusing portal destination (${chk.error.code})`);
     }
     const immersive = opts.immersive ?? !!opts.xrSession;
+    const lastWords2 = sendLastWords();
     const browser = window.nswp;
+    const note = noteDoor(opts.ask ? "link" : void 0);
+    const stay = (why) => {
+      note(why);
+      opts.stayed?.(why);
+    };
     if (typeof browser?.navigate === "function") {
       const handed = carried(opts, immersive);
       await new Promise((done) => setTimeout(done, 0));
       let answer;
       try {
         answer = opts.card ? browser.navigate(dest, handed, opts.card) : browser.navigate(dest, handed);
-      } catch {
-        answer = false;
+      } catch (error) {
+        answer = Promise.reject(error);
+        answer.catch(() => {
+        });
       }
-      if (opts.stayed) listenForStaying(answer, opts.stayed, opts.xrSession ?? null);
+      let saysWhy = false;
+      try {
+        saysWhy = browser.can?.("navigateReason") === true;
+      } catch {
+      }
+      listenForStaying(answer, stay, opts.xrSession ?? null, saysWhy, () => note("went"));
       if (answer === void 0) opts.unanswered?.();
       return;
     }
@@ -4490,11 +4569,13 @@ var portal = {
     const airlock = portal.airlockFor(opts);
     if (airlock) {
       const to = await toLocal(buildAirlockUrl(airlock, dest, carried(opts, immersive)));
+      if (lastWords2) await lastWords2;
+      note("went");
       leavingOnPurpose();
       location.assign(to);
       return;
     }
-    showFallback(dest, opts.stayed);
+    showFallback(dest, stay);
   },
   /**
    * Take the visitor back to their own client's start place (spec §6.3): the
@@ -4512,6 +4593,8 @@ var portal = {
       }
     }
     const way = await toLocal(buildWayUrl(airlock, carried(opts, immersive)));
+    await sendLastWords();
+    noteDoor("home")("went");
     leavingOnPurpose();
     location.assign(way);
     return true;
@@ -4531,6 +4614,8 @@ var portal = {
       }
     }
     const way = await toLocal(buildWayUrl(main.url, carried(opts, immersive)));
+    await sendLastWords();
+    noteDoor("main")("went");
     leavingOnPurpose();
     location.assign(way);
     return true;
@@ -4584,7 +4669,8 @@ var portal = {
     const airlock = portal.airlockFor(opts);
     if (!airlock || !opts.airlock && !namedHere(airlock)) return false;
     const immersive = opts.immersive ?? !!opts.xrSession;
-    const here = await portal.here();
+    const item = cached?.context?.item;
+    const here = { ...await portal.here(), ...item ? { item } : {} };
     if (opts.xrSession) {
       try {
         await opts.xrSession.end();
@@ -4592,6 +4678,7 @@ var portal = {
       }
     }
     const to = await toLocal(buildAirlockUrl(airlock, here, { ...carried(opts, immersive), who: what === "identity" ? true : what }));
+    await sendLastWords();
     leavingOnPurpose();
     location.assign(to);
     return true;
@@ -4613,6 +4700,7 @@ var portal = {
       }
     }
     const doors = await toLocal(buildWayUrl(airlock, { ...carried(opts, immersive), doors: true }));
+    await sendLastWords();
     leavingOnPurpose();
     location.assign(doors);
     return true;
@@ -4653,12 +4741,12 @@ function showFallback(dest, stayed) {
     cancelled = true;
     cancel.onclick = null;
     host.remove();
-    stayed?.("refused");
+    stayed?.("dealt");
   };
   go.onclick = () => {
     if (!chk?.ok || go.disabled || cancelled) return;
     go.disabled = true;
-    void toLocal(buildArrivalUrl(chk.value.url, dest.entryPoint ? { entry: dest.entryPoint } : {})).then((to) => {
+    void toLocal(buildArrivalUrl(chk.value.url, { ...dest.entryPoint ? { entry: dest.entryPoint } : {}, ...dest.item ? { item: dest.item } : {} })).then((to) => {
       if (cancelled) return;
       leavingOnPurpose();
       location.assign(to);
@@ -4677,11 +4765,16 @@ export {
   DEVICES_OUT_EVERY_MS,
   createDevicesOut,
   devicesOut,
+  beforeLeaving,
   leavingOnPurpose,
+  takeNotes,
+  noteWorld,
   BITLOGIN,
   BITLOGIN_ON_BITPORTAL,
   underBitPortal,
   signerForPage,
+  whyStayed,
+  stayedLine,
   bytesToHex,
   sha256,
   ownHostsOnly,

@@ -1500,7 +1500,7 @@ function mod(a, b) {
   const result = a % b;
   return result >= _0n2 ? result : b + result;
 }
-function pow(num3, power, modulo) {
+function pow(num4, power, modulo) {
   if (modulo <= _1n2)
     throw new Error("pow: expected modulus > 1, got " + modulo);
   if (typeof power !== "bigint")
@@ -1510,8 +1510,8 @@ function pow(num3, power, modulo) {
   if (power === _0n2)
     return _1n2;
   if (power === _1n2)
-    return num3;
-  let d = num3 % modulo;
+    return num4;
+  let d = num4 % modulo;
   if (d < _0n2)
     d += modulo;
   if (power < POW_WINDOWED_MIN) {
@@ -1727,18 +1727,18 @@ function FpInvertBatch(Fp, nums, passZero = false) {
   abool(passZero, "passZero");
   const F = Fp;
   const inverted = new Array(nums.length).fill(passZero ? F.ZERO : void 0);
-  const multipliedAcc = nums.reduce((acc, num3, i) => {
-    if (F.is0(num3))
+  const multipliedAcc = nums.reduce((acc, num4, i) => {
+    if (F.is0(num4))
       return acc;
     inverted[i] = acc;
-    return F.mul(acc, num3);
+    return F.mul(acc, num4);
   }, F.ONE);
   const invertedAcc = F.inv(multipliedAcc);
-  nums.reduceRight((acc, num3, i) => {
-    if (F.is0(num3))
+  nums.reduceRight((acc, num4, i) => {
+    if (F.is0(num4))
       return acc;
     inverted[i] = F.mul(acc, inverted[i]);
-    return F.mul(acc, num3);
+    return F.mul(acc, num4);
   }, invertedAcc);
   return inverted;
 }
@@ -1804,32 +1804,32 @@ var _Field = class {
     this.BYTES = nByteLength;
     Object.freeze(this);
   }
-  create(num3) {
-    return mod(num3, this.ORDER);
+  create(num4) {
+    return mod(num4, this.ORDER);
   }
-  isValid(num3) {
-    if (typeof num3 !== "bigint")
-      throw new TypeError("invalid field element: expected bigint, got " + typeof num3);
-    return _0n2 <= num3 && num3 < this.ORDER;
+  isValid(num4) {
+    if (typeof num4 !== "bigint")
+      throw new TypeError("invalid field element: expected bigint, got " + typeof num4);
+    return _0n2 <= num4 && num4 < this.ORDER;
   }
-  is0(num3) {
-    return num3 === _0n2;
+  is0(num4) {
+    return num4 === _0n2;
   }
   // is valid and invertible
-  isValidNot0(num3) {
-    return !this.is0(num3) && this.isValid(num3);
+  isValidNot0(num4) {
+    return !this.is0(num4) && this.isValid(num4);
   }
-  isOdd(num3) {
-    return (num3 & _1n2) === _1n2;
+  isOdd(num4) {
+    return (num4 & _1n2) === _1n2;
   }
-  neg(num3) {
-    return mod(-num3, this.ORDER);
+  neg(num4) {
+    return mod(-num4, this.ORDER);
   }
   eql(lhs, rhs) {
     return lhs === rhs;
   }
-  sqr(num3) {
-    return mod(num3 * num3, this.ORDER);
+  sqr(num4) {
+    return mod(num4 * num4, this.ORDER);
   }
   add(lhs, rhs) {
     return mod(lhs + rhs, this.ORDER);
@@ -1840,15 +1840,15 @@ var _Field = class {
   mul(lhs, rhs) {
     return mod(lhs * rhs, this.ORDER);
   }
-  pow(num3, power) {
-    return pow(num3, power, this.ORDER);
+  pow(num4, power) {
+    return pow(num4, power, this.ORDER);
   }
   div(lhs, rhs) {
     return mod(lhs * invert(rhs, this.ORDER), this.ORDER);
   }
   // Same as above, but doesn't normalize
-  sqrN(num3) {
-    return num3 * num3;
+  sqrN(num4) {
+    return num4 * num4;
   }
   addN(lhs, rhs) {
     return lhs + rhs;
@@ -1859,17 +1859,17 @@ var _Field = class {
   mulN(lhs, rhs) {
     return lhs * rhs;
   }
-  inv(num3) {
-    return invert(num3, this.ORDER);
+  inv(num4) {
+    return invert(num4, this.ORDER);
   }
-  sqrt(num3) {
+  sqrt(num4) {
     let sqrt = FIELD_SQRT.get(this);
     if (!sqrt)
       FIELD_SQRT.set(this, sqrt = FpSqrt(this.ORDER));
-    return sqrt(this, num3);
+    return sqrt(this, num4);
   }
-  toBytes(num3) {
-    return this.isLE ? numberToBytesLE(num3, this.BYTES) : numberToBytesBE(num3, this.BYTES);
+  toBytes(num4) {
+    return this.isLE ? numberToBytesLE(num4, this.BYTES) : numberToBytesBE(num4, this.BYTES);
   }
   fromBytes(bytes, skipValidation = false) {
     abytes2(bytes);
@@ -1927,8 +1927,8 @@ function mapHashToField(key, fieldOrder, isLE = false) {
   const minLen = Math.max(getMinHashLength(fieldOrder), 16);
   if (len < minLen || len > 1024)
     throw new Error("expected " + minLen + "-1024 bytes of input, got " + len);
-  const num3 = isLE ? bytesToNumberLE(key) : bytesToNumberBE(key);
-  const reduced = mod(num3, fieldOrder - _1n2) + _1n2;
+  const num4 = isLE ? bytesToNumberLE(key) : bytesToNumberBE(key);
+  const reduced = mod(num4, fieldOrder - _1n2) + _1n2;
   return isLE ? numberToBytesLE(reduced, fieldLen) : numberToBytesBE(reduced, fieldLen);
 }
 
@@ -2322,7 +2322,7 @@ function createKeygen(randomSecretKey, getPublicKey2) {
 
 // node_modules/@noble/curves/abstract/weierstrass.js
 /*! noble-curves - MIT License (c) 2022 Paul Miller (paulmillr.com) */
-var divNearest = (num3, den) => (num3 + (num3 >= 0 ? den : -den) / _2n2) / den;
+var divNearest = (num4, den) => (num4 + (num4 >= 0 ? den : -den) / _2n2) / den;
 function _splitEndoScalar(k, basis, n) {
   aInRange("scalar", k, _0n4, n);
   const [[a1, b1], [a2, b2]] = basis;
@@ -2983,7 +2983,7 @@ var VISITOR_DEFAULTS = Object.freeze({
   notificationSounds: false
 });
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.172.0";
+var KIT_VERSION = "0.173.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -3907,7 +3907,11 @@ function readThingForSale(event, coordinate2, o = {}) {
 }
 
 // packages/core/dist/layout.js
+var HOME_LAYOUT_KIND = 37302;
 var ITEM_KIND = 37303;
+var ROOM_TEMPLATES = ["hall", "open"];
+var BUILTIN_ITEMS = ["frame", "portal", "note", "plant", "lamp", "bench", "table", "plinth"];
+var LAYOUT_ACCESS = ["open", "invite", "list", "follows", "ticket"];
 var LAYOUT_LIMITS = {
   placements: 64,
   publishedItems: 16,
@@ -3917,6 +3921,141 @@ var LAYOUT_LIMITS = {
   /** A picture in a frame (spec §10.1). */
   pictureBytes: 1024 * 1024
 };
+var DEFAULT_ROOM = { template: "hall", color: "#101217", accent: "#3fc584" };
+var HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+var num2 = (n) => String(Math.round(n * 1e3) / 1e3);
+function buildLayoutEvent(l) {
+  const room = { ...DEFAULT_ROOM, ...l.room };
+  const tags = [["d", l.d]];
+  if (l.title)
+    tags.push(["title", l.title]);
+  tags.push(["room", room.template, room.color, room.accent]);
+  for (const item of l.items ?? []) {
+    tags.push(["item", item.type, item.position.map(num2).join(" "), num2(item.rotation ?? 0), ...item.args ?? []]);
+  }
+  if (l.access)
+    tags.push(["access", l.access]);
+  if (l.contentWarning !== void 0)
+    tags.push(["content-warning", l.contentWarning]);
+  tags.push(["alt", `Home layout${l.title ? `: ${l.title}` : ""}`]);
+  return { kind: HOME_LAYOUT_KIND, created_at: l.createdAt ?? Math.floor(Date.now() / 1e3), tags, content: "" };
+}
+function parsePosition(text2) {
+  const parts2 = (text2 ?? "").trim().split(/\s+/).map(Number);
+  if (parts2.length !== 3 || parts2.some((n) => !Number.isFinite(n) || Math.abs(n) > LAYOUT_LIMITS.reach))
+    return null;
+  return parts2;
+}
+function portalTarget(arg) {
+  if (!arg)
+    return null;
+  const c = parseCoordinate(arg);
+  if (c)
+    return c.kind === WORLD_KIND ? { coordinate: arg, pubkey: c.pubkey, d: c.identifier } : null;
+  const chk = checkDestination(arg);
+  return chk.ok ? { url: chk.value.url } : null;
+}
+function parseLayoutEvent(input) {
+  const c = new Collector();
+  if (!isPlainObject(input) || !Array.isArray(input.tags)) {
+    c.error("invalid_event", "", "A layout must be an event object with tags.");
+    return c.result(void 0);
+  }
+  if (input.kind !== HOME_LAYOUT_KIND)
+    c.error("wrong_kind", "kind", `A layout is kind ${HOME_LAYOUT_KIND}.`);
+  const tags = input.tags.filter((t) => Array.isArray(t) && t.every((v) => typeof v === "string"));
+  const event = { tags };
+  const d = getTagValue(event, "d");
+  if (!d)
+    c.error("missing_tag", "tags.d", "A layout needs a `d` tag naming the place.");
+  if (c.errors.length > 0)
+    return c.result(void 0);
+  const room = { ...DEFAULT_ROOM };
+  const roomTag = tags.find((t) => t[0] === "room");
+  if (roomTag) {
+    if (ROOM_TEMPLATES.includes(roomTag[1] ?? ""))
+      room.template = roomTag[1];
+    else
+      c.warn("unknown_value", "tags.room", `Unknown room template "${roomTag[1] ?? ""}"; using "${room.template}".`);
+    if (roomTag[2] && HEX_COLOR.test(roomTag[2]))
+      room.color = roomTag[2];
+    if (roomTag[3] && HEX_COLOR.test(roomTag[3]))
+      room.accent = roomTag[3];
+  }
+  const items = [];
+  const published = /* @__PURE__ */ new Set();
+  tags.filter((t) => t[0] === "item").forEach((t, i) => {
+    const path = `tags.item[${i}]`;
+    if (items.length >= LAYOUT_LIMITS.placements) {
+      if (items.length === LAYOUT_LIMITS.placements && i === LAYOUT_LIMITS.placements)
+        c.warn("too_many_items", path, `A layout holds at most ${LAYOUT_LIMITS.placements} placements; the rest were dropped.`);
+      return;
+    }
+    const type = t[1] ?? "";
+    const position = parsePosition(t[2]);
+    const rotation = Number(t[3] ?? "0");
+    if (!position || !Number.isFinite(rotation)) {
+      c.warn("item_position_invalid", path, "A placement needs a position in metres (`x y z`) and a rotation in degrees; it was dropped.");
+      return;
+    }
+    const args = t.slice(4);
+    const coordinate2 = parseCoordinate(type);
+    if (coordinate2) {
+      if (coordinate2.kind !== ITEM_KIND) {
+        c.warn("item_unknown", path, "A placement can name only an item definition; it was dropped.");
+        return;
+      }
+      if (!published.has(type) && published.size >= LAYOUT_LIMITS.publishedItems) {
+        c.warn("too_many_items", path, `A layout uses at most ${LAYOUT_LIMITS.publishedItems} different published items; this one was dropped.`);
+        return;
+      }
+      published.add(type);
+      items.push({ source: "published", type, position, rotation, args });
+      return;
+    }
+    if (!BUILTIN_ITEMS.includes(type)) {
+      c.warn("item_unknown", path, `"${type}" isn't in the built-in catalogue; it was dropped.`);
+      return;
+    }
+    if (type === "frame" && !(checkDestination(args[0] ?? "").ok && isHex64(args[1]))) {
+      c.warn("item_args_invalid", path, "A frame needs an https picture address and its SHA-256; it was dropped.");
+      return;
+    }
+    if (type === "portal" && !portalTarget(args[0])) {
+      c.warn("item_args_invalid", path, "A portal needs a world's coordinate or an https address; it was dropped.");
+      return;
+    }
+    if (type === "note") {
+      if (!args[0]) {
+        c.warn("item_args_invalid", path, "A note needs some text; it was dropped.");
+        return;
+      }
+      if (args[0].length > LAYOUT_LIMITS.noteChars)
+        args[0] = `${args[0].slice(0, LAYOUT_LIMITS.noteChars - 1)}\u2026`;
+    }
+    items.push({ source: "builtin", type, position, rotation, args });
+  });
+  const access = getTagValue(event, "access");
+  if (access !== void 0 && !LAYOUT_ACCESS.includes(access))
+    c.warn("unknown_value", "tags.access", `Unknown access rule "${access}".`);
+  const warning = tags.find((t) => t[0] === "content-warning");
+  const layout = {
+    d,
+    room,
+    items,
+    createdAt: typeof input.created_at === "number" ? input.created_at : 0
+  };
+  const title = getTagValue(event, "title");
+  if (title)
+    layout.title = title;
+  if (access !== void 0 && LAYOUT_ACCESS.includes(access))
+    layout.access = access;
+  if (warning)
+    layout.contentWarning = warning[1] ?? "";
+  if (isHex64(input.pubkey))
+    layout.pubkey = input.pubkey;
+  return c.result(layout);
+}
 
 // packages/core/dist/chat.js
 var UNSEEN = [
@@ -4132,13 +4271,23 @@ var glbU32 = (b, at) => (b[at] | b[at + 1] << 8 | b[at + 2] << 16 | b[at + 3] <<
 function pictureSize(b) {
   if (b.length >= 24 && b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71) {
     const be = (at) => (b[at] << 24 | b[at + 1] << 16 | b[at + 2] << 8 | b[at + 3]) >>> 0;
-    return [be(16), be(20)];
+    return be(12) === 1229472850 ? [be(16), be(20)] : null;
   }
   if (b.length >= 4 && b[0] === 255 && b[1] === 216) {
-    for (let at = 2; at + 9 < b.length; ) {
+    for (let at = 2; at + 9 <= b.length; ) {
       if (b[at] !== 255)
         return null;
       const marker = b[at + 1];
+      if (marker === 255) {
+        at++;
+        continue;
+      }
+      if (marker === 1 || marker >= 208 && marker <= 215) {
+        at += 2;
+        continue;
+      }
+      if (marker >= 216 && marker <= 218)
+        return null;
       const length = b[at + 2] << 8 | b[at + 3];
       if (marker >= 192 && marker <= 207 && marker !== 196 && marker !== 200 && marker !== 204)
         return [b[at + 7] << 8 | b[at + 8], b[at + 5] << 8 | b[at + 6]];
@@ -5363,7 +5512,12 @@ var RELAY_PICK = {
    * before it is taken: a newer one may be on another. Sooner where every relay asked has answered. So one relay
    * that never answers holds nothing up once another has answered with it.
    */
-  graceMs: 1e3
+  graceMs: 1e3,
+  /**
+   * The same, where what comes later still replaces what was shown first (`queryRelays`, `soonMs` with `onRest`): a
+   * name, a score, what is for sale. Short, as nothing is lost by it.
+   */
+  soonMs: 300
 };
 var RELAY_ANSWER_MS = 1500;
 var RELAY_KEEP_MS = 3e4;
@@ -5522,7 +5676,15 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
     return { events: [], relays: {} };
   const byId = /* @__PURE__ */ new Map();
   const status = {};
-  await Promise.all([...new Set(relays)].map((url) => new Promise((resolve2) => {
+  let soon;
+  let answerSoon = () => {
+  };
+  const early = o.soonMs === void 0 ? null : new Promise((resolve2) => answerSoon = () => resolve2("early"));
+  const maybeSoon = () => {
+    if (early && soon === void 0 && byId.size && Object.values(status).includes("eose"))
+      soon = setTimeout(answerSoon, o.soonMs);
+  };
+  const all = Promise.all([...new Set(relays)].map((url) => new Promise((resolve2) => {
     const subId = `nswp-${Math.random().toString(36).slice(2, 10)}`;
     let conn = null;
     let asked = false;
@@ -5548,6 +5710,7 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
           c.stale = true;
         leaveRelay(c, user);
       }
+      maybeSoon();
       resolve2();
     };
     const due = () => {
@@ -5579,6 +5742,7 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
           if (verifyEvent(data[2])) {
             const fresh = !byId.has(data[2].id);
             byId.set(data[2].id, data[2]);
+            maybeSoon();
             if (fresh && o.onEvent) {
               try {
                 o.onEvent(data[2]);
@@ -5622,8 +5786,19 @@ async function queryRelays(relays, filter, timeoutMs = 4e3, o = {}) {
     heardBefore = joined.heard;
     if (joined.open)
       user.opened();
-  })));
-  return { events: [...byId.values()], relays: status };
+  }))).then(() => (clearTimeout(soon), "whole"));
+  const so = () => ({ events: [...byId.values()], relays: { ...status } });
+  if (!early || await Promise.race([all, early]) === "whole") {
+    await all;
+    return so();
+  }
+  void all.then(() => {
+    try {
+      o.onRest?.(so());
+    } catch {
+    }
+  });
+  return { ...so(), early: true };
 }
 function latestAddressable(events) {
   const best = /* @__PURE__ */ new Map();
@@ -5814,6 +5989,56 @@ var MESSAGE_LIMITS = {
   /** No more than this many relays are taken from someone's list. */
   relays: 4
 };
+
+// packages/core/dist/file-hosts.js
+var NOT_PUBLIC = /(^|\.)(local|localhost|internal|test|home\.arpa)$/;
+function publicAddressProblem(url) {
+  if (typeof url !== "string")
+    return "address";
+  let u;
+  try {
+    u = new URL(url);
+  } catch {
+    return "address";
+  }
+  if (u.protocol !== "https:" || u.username || u.password)
+    return "address";
+  const host = u.hostname.toLowerCase();
+  if (host.endsWith(".") || host.startsWith("[") || /^\d+(\.\d+){3}$/.test(host) || !host.includes(".") || NOT_PUBLIC.test(host))
+    return "name";
+  if (u.port !== "")
+    return "port";
+  return null;
+}
+function hintProblem(hint, sha2562) {
+  if (typeof hint !== "string" || /[?#]/.test(hint))
+    return "address";
+  const problem = publicAddressProblem(hint);
+  if (problem === "address")
+    return "address";
+  const last = new URL(hint).pathname.split("/").pop() ?? "";
+  if (!/^[0-9a-f]{64}$/.test(sha2562) || !new RegExp(`^${sha2562}(\\.[a-z0-9]{1,8})?$`, "i").test(last))
+    return "not-hash";
+  return problem;
+}
+
+// packages/core/dist/item-picture.js
+var ITEM_THUMB_MOST = 2e5;
+var ITEM_PICTURE_SIDE = 1024;
+function pictureType(b) {
+  if (b.length > 8 && b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71)
+    return "image/png";
+  if (b.length > 3 && b[0] === 255 && b[1] === 216 && b[2] === 255)
+    return "image/jpeg";
+  if (b.length > 12 && String.fromCharCode(...b.subarray(0, 4)) === "RIFF" && String.fromCharCode(...b.subarray(8, 12)) === "WEBP")
+    return "image/webp";
+  return null;
+}
+function itemPictureSize(bytes) {
+  const type = pictureType(bytes);
+  const size = type && pictureSize(bytes);
+  return size && size[0] > 0 && size[1] > 0 ? { type, width: size[0], height: size[1] } : null;
+}
 
 // packages/core/dist/selling-terms.js
 var PLATFORM_TERMS_KIND = 30078;
@@ -6639,7 +6864,6 @@ var SCRIPT_LIMITS = { bytes: 64e3, silentMs: 3e3 };
 
 // packages/core/dist/make-item.js
 var MADE_KINDS = ["held", "placed", "worn"];
-var ITEM_THUMB_MOST = 2e5;
 var LONGEST_SIDE = 4;
 function modelWhy(why, budget = MODEL_BUDGET) {
   switch (why) {
@@ -6700,15 +6924,6 @@ function heldGuessed(item) {
 function nameFromTitle(title) {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 64).replace(/-+$/, "");
 }
-function pictureType(b) {
-  if (b.length > 8 && b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71)
-    return "image/png";
-  if (b.length > 3 && b[0] === 255 && b[1] === 216 && b[2] === 255)
-    return "image/jpeg";
-  if (b.length > 12 && String.fromCharCode(...b.subarray(0, 4)) === "RIFF" && String.fromCharCode(...b.subarray(8, 12)) === "WEBP")
-    return "image/webp";
-  return null;
-}
 var EXT = { "model/gltf-binary": "glb", "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp", "text/javascript": "js" };
 function itemWithFiles(made, files) {
   const { d, title, summary, ...rest } = made;
@@ -6734,11 +6949,14 @@ function makeItem(glb, o) {
     return no2("over-hat", `It can't be worn: it has ${overHatLimits(glb.length, measured.count)}.`);
   let thumb;
   if (o.thumb) {
-    const type = pictureType(o.thumb.bytes);
-    if (!type || o.thumb.type && o.thumb.type !== type)
+    const size = itemPictureSize(o.thumb.bytes);
+    const type = size?.type;
+    if (!size || !type || o.thumb.type && o.thumb.type !== type)
       return no2("thumb", "Its picture isn't a PNG, JPEG or WebP.");
     if (o.thumb.bytes.length > ITEM_THUMB_MOST)
       return no2("thumb", `Its picture is ${Math.ceil(o.thumb.bytes.length / 1e3)} KB, and a world fetches ${ITEM_THUMB_MOST / 1e3} KB at most of one.`);
+    if (size.width > ITEM_PICTURE_SIDE || size.height > ITEM_PICTURE_SIDE)
+      return no2("thumb", `Its picture is ${size.width} \xD7 ${size.height} pixels, and a world shows one of ${ITEM_PICTURE_SIDE} at most along either side.`);
     thumb = { bytes: o.thumb.bytes, sha256: bytesToHex(sha256(o.thumb.bytes)), type };
   }
   let script;
@@ -6864,38 +7082,6 @@ var MENU_LIMITS = {
 };
 var UNSEEN_BUT_LINES = /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/;
 var UNSEEN_BUT_LINES_ALL = new RegExp(UNSEEN_BUT_LINES.source, "g");
-
-// packages/core/dist/file-hosts.js
-var NOT_PUBLIC = /(^|\.)(local|localhost|internal|test|home\.arpa)$/;
-function publicAddressProblem(url) {
-  if (typeof url !== "string")
-    return "address";
-  let u;
-  try {
-    u = new URL(url);
-  } catch {
-    return "address";
-  }
-  if (u.protocol !== "https:" || u.username || u.password)
-    return "address";
-  const host = u.hostname.toLowerCase();
-  if (host.endsWith(".") || host.startsWith("[") || /^\d+(\.\d+){3}$/.test(host) || !host.includes(".") || NOT_PUBLIC.test(host))
-    return "name";
-  if (u.port !== "")
-    return "port";
-  return null;
-}
-function hintProblem(hint, sha2562) {
-  if (typeof hint !== "string" || /[?#]/.test(hint))
-    return "address";
-  const problem = publicAddressProblem(hint);
-  if (problem === "address")
-    return "address";
-  const last = new URL(hint).pathname.split("/").pop() ?? "";
-  if (!/^[0-9a-f]{64}$/.test(sha2562) || !new RegExp(`^${sha2562}(\\.[a-z0-9]{1,8})?$`, "i").test(last))
-    return "not-hash";
-  return problem;
-}
 
 // packages/core/dist/item-box.js
 var WORKER_HEAD = `"use strict";
@@ -7103,7 +7289,7 @@ function servedFresh(cacheControl) {
 var PERFORMANCE_FORMAT = "nswp-performance/0.1";
 var PERFORMANCE_FORMAT_FIRST = "nswp-agents/performance/0.1";
 var PERFORMANCE_SECONDS_MOST = 4 * 3600;
-var num2 = (v) => typeof v === "number" && Number.isFinite(v);
+var num3 = (v) => typeof v === "number" && Number.isFinite(v);
 var str = (v) => typeof v === "string";
 var KNOWN = {
   performance: ["format", "work", "seconds", "timeline", "parts"],
@@ -7129,17 +7315,17 @@ function parsePerformance(input) {
   else if (format !== PERFORMANCE_FORMAT)
     c.error("format_unknown", "format", `A performance says "format": "${PERFORMANCE_FORMAT}".`);
   const seconds = input.seconds;
-  if (!num2(seconds) || seconds <= 0 || seconds > PERFORMANCE_SECONDS_MOST)
+  if (!num3(seconds) || seconds <= 0 || seconds > PERFORMANCE_SECONDS_MOST)
     c.error("seconds_invalid", "seconds", "Its length is a number of seconds, more than 0 and at most four hours.");
   const w = isPlainObject(input.work) ? input.work : {};
   const credits = Array.isArray(w.credits) ? w.credits.filter(isPlainObject).map((x) => ({ role: str(x.role) ? x.role : "", title: str(x.title) ? x.title : "", license: str(x.license) ? x.license : "" })) : [];
   const work = { id: str(w.id) ? w.id : "", title: str(w.title) ? w.title : "", composer: str(w.composer) ? w.composer : "", credits };
   const tl = isPlainObject(input.timeline) ? input.timeline : null;
-  const tempo = tl && Array.isArray(tl.tempo) ? tl.tempo.filter((x) => Array.isArray(x) && x.length === 3 && x.every(num2) && x[2] > 0) : [];
-  const barStarts = tl && Array.isArray(tl.barStarts) ? tl.barStarts.filter(num2) : [];
+  const tempo = tl && Array.isArray(tl.tempo) ? tl.tempo.filter((x) => Array.isArray(x) && x.length === 3 && x.every(num3) && x[2] > 0) : [];
+  const barStarts = tl && Array.isArray(tl.barStarts) ? tl.barStarts.filter(num3) : [];
   const beatsIn = tl && Array.isArray(tl.barBeats) ? tl.barBeats : null;
-  const barBeats = beatsIn && beatsIn.length === barStarts.length && beatsIn.every((b) => num2(b) && b > 0) && barStarts.every((x, i) => i === 0 || x > barStarts[i - 1]) ? beatsIn : null;
-  const metered = tl !== null && num2(tl.beatsPerBar) && tl.beatsPerBar > 0;
+  const barBeats = beatsIn && beatsIn.length === barStarts.length && beatsIn.every((b) => num3(b) && b > 0) && barStarts.every((x, i) => i === 0 || x > barStarts[i - 1]) ? beatsIn : null;
+  const metered = tl !== null && num3(tl.beatsPerBar) && tl.beatsPerBar > 0;
   if (!tl || !tempo.length || beatsIn !== null && !barBeats || !metered && !(tl.beatsPerBar === null && barBeats))
     c.error("timeline_invalid", "timeline", "A timeline gives its bars' starts, at least one tempo: [beat, second, secondsPerBeat], and beatsPerBar; or, with no fixed bar length, beatsPerBar null and barBeats, the beats in each bar, one to each start, each more than 0.");
   const timeline = { beatsPerBar: metered ? tl.beatsPerBar : tl?.beatsPerBar === null ? null : 0, barStarts, ...barBeats ? { barBeats } : {}, tempo };
@@ -7167,7 +7353,7 @@ function parsePerformance(input) {
       const notes = [];
       let last = -Infinity;
       for (const [k, n] of (Array.isArray(fo.notes) ? fo.notes : []).entries()) {
-        const ok = Array.isArray(n) && n.length === 3 && num2(n[0]) && num2(n[1]) && num2(n[2]) && n[1] > 0 && Number.isInteger(n[2]) && n[2] >= 0 && n[2] <= 127 && n[0] >= last - 1e-6;
+        const ok = Array.isArray(n) && n.length === 3 && num3(n[0]) && num3(n[1]) && num3(n[2]) && n[1] > 0 && Number.isInteger(n[2]) && n[2] >= 0 && n[2] <= 127 && n[0] >= last - 1e-6;
         if (!ok) {
           c.error("note_invalid", `${fp}.notes.${k}`, "A note is [start, length, pitch]: in order of start, a length more than 0, a pitch 0 to 127 (a singer's notes one after another).");
           break;
@@ -7184,7 +7370,7 @@ function parsePerformance(input) {
         const sp = `${fp}.syllables.${k}`;
         const so = isPlainObject(s) ? s : {};
         unknown(so, KNOWN.syllable, sp);
-        if (!str(so.text) || !str(so.vowel) || !num2(so.start) || !num2(so.end) || so.end < so.start || so.start < sylLast - 1e-6) {
+        if (!str(so.text) || !str(so.vowel) || !num3(so.start) || !num3(so.end) || so.end < so.start || so.start < sylLast - 1e-6) {
           c.error("syllable_invalid", sp, "A syllable has its text and vowel, and a start and an end in order, each after the last.");
           break;
         }
@@ -7192,7 +7378,7 @@ function parsePerformance(input) {
         const stress = so.stress === void 0 ? void 0 : so.stress === 0 || so.stress === 1 || so.stress === 2 ? so.stress : (c.warn("stress_invalid", `${sp}.stress`, "A stress is 0, 1 or 2: read as none."), 0);
         syllables.push({ text: so.text, vowel: so.vowel, start: so.start, end: so.end, wordEnd: so.wordEnd === true, phraseEnd: so.phraseEnd === true, ...stress !== void 0 ? { stress } : {} });
       }
-      const seed = num2(fo.seed) ? fo.seed : void 0;
+      const seed = num3(fo.seed) ? fo.seed : void 0;
       const stem = isPlainObject(fo.stem) && str(fo.stem.file) && str(fo.stem.sha256) ? { file: fo.stem.file, sha256: fo.stem.sha256 } : void 0;
       if (fo.rests !== void 0 && fo.rests !== true)
         c.warn("rests_invalid", `${fp}.rests`, 'A performer that rests the whole work says "rests": true: read as not resting.');
@@ -7206,7 +7392,7 @@ function parsePerformance(input) {
       dynamics = [];
       let t = -Infinity;
       for (const [k, d] of (Array.isArray(o.dynamics) ? o.dynamics : []).entries()) {
-        if (!Array.isArray(d) || d.length !== 2 || !num2(d[0]) || !num2(d[1]) || d[1] < 0 || d[1] > 1 || d[0] < t) {
+        if (!Array.isArray(d) || d.length !== 2 || !num3(d[0]) || !num3(d[1]) || d[1] < 0 || d[1] > 1 || d[0] < t) {
           c.warn("dynamics_invalid", `${pp}.dynamics.${k}`, "A dynamics point is [second, level], in order, the level 0 to 1: this one is dropped.");
           continue;
         }
@@ -7216,7 +7402,7 @@ function parsePerformance(input) {
     }
     return { id: str(o.id) ? o.id : "", label: str(o.label) ? o.label : "", kind: kind ?? "singer", sound: str(o.sound) ? o.sound : "", performers, ...dynamics ? { dynamics } : {} };
   });
-  return c.result({ format: PERFORMANCE_FORMAT, work, seconds: num2(seconds) ? seconds : 0, timeline, parts: parts2 });
+  return c.result({ format: PERFORMANCE_FORMAT, work, seconds: num3(seconds) ? seconds : 0, timeline, parts: parts2 });
 }
 function unheardPerformers(perf) {
   const out = [];
@@ -8939,6 +9125,34 @@ function signList(inputPath) {
   printIssues([], r.warnings);
   return 0;
 }
+function signLayout(inputPath) {
+  const keyFile = flag("key-file");
+  if (!keyFile) {
+    console.log(`${BAD} --key-file is required`);
+    return 1;
+  }
+  const input = JSON.parse(readFileSync4(inputPath, "utf8"));
+  if (typeof input.d !== "string" || !input.d || !Array.isArray(input.items)) {
+    console.log(`${BAD} A layout needs "d" and "items" (an array of placements).`);
+    return 1;
+  }
+  const template = buildLayoutEvent(input);
+  const r = parseLayoutEvent(template);
+  if (!r.ok || r.warnings.length || r.value.items.length !== input.items.length) {
+    printIssues(r.ok ? [] : r.errors, r.warnings);
+    console.log(`${BAD} Part of this layout would not be drawn. Nothing was signed.`);
+    return 1;
+  }
+  const event = finalizeEvent(template, readKey(keyFile));
+  const text2 = `${JSON.stringify(event, null, 2)}
+`;
+  const outPath = flag("out");
+  if (outPath) {
+    writeFileSync3(outPath, text2);
+    console.log(`${OK} Signed the layout "${input.title ?? input.d}" (${input.items.length} placement${input.items.length === 1 ? "" : "s"}) \u2192 ${outPath}`);
+  } else process.stdout.write(text2);
+  return 0;
+}
 async function worlds() {
   const json = has("json");
   const relays = relaysArg();
@@ -9080,6 +9294,9 @@ async function main() {
       break;
     case "sign-world-list":
       return signWorldList(arg, positional[2], positional.slice(3));
+    case "sign-layout":
+      if (arg) return signLayout(arg);
+      break;
     case "make-item":
       if (arg) return makeItem2(arg);
       break;
@@ -9098,8 +9315,8 @@ async function main() {
       const work = positional[2];
       if (!work) break;
       const world = flag("world") ?? ".";
-      const num3 = (k) => flag(k) === void 0 ? void 0 : Number(flag(k));
-      const r = arg === "add" ? await musicAdd(work, { world, ...flag("from") ? { from: flag("from") } : {}, update: has("update") }) : arg === "check" ? musicCheckAll(work, world) : arg === "make" && has("repin") ? musicRepin(work, world, flag("kit")) : arg === "make" && has("pieces") ? musicPieces(work, { world }) : arg === "make" ? await musicMake(work, { world, ...flag("kit") ? { kit: flag("kit") } : {}, ...num3("bitrate") !== void 0 ? { bitrate: num3("bitrate") * 1e3 } : {}, ...num3("workers") !== void 0 ? { workers: num3("workers") } : {}, say: (line) => console.log(`  ${line}`) }) : null;
+      const num4 = (k) => flag(k) === void 0 ? void 0 : Number(flag(k));
+      const r = arg === "add" ? await musicAdd(work, { world, ...flag("from") ? { from: flag("from") } : {}, update: has("update") }) : arg === "check" ? musicCheckAll(work, world) : arg === "make" && has("repin") ? musicRepin(work, world, flag("kit")) : arg === "make" && has("pieces") ? musicPieces(work, { world }) : arg === "make" ? await musicMake(work, { world, ...flag("kit") ? { kit: flag("kit") } : {}, ...num4("bitrate") !== void 0 ? { bitrate: num4("bitrate") * 1e3 } : {}, ...num4("workers") !== void 0 ? { workers: num4("workers") } : {}, say: (line) => console.log(`  ${line}`) }) : null;
       if (!r) break;
       for (const line of r.said) console.log(`${r.ok ? OK : BAD} ${line}`);
       return r.ok ? 0 : 1;
@@ -9124,6 +9341,7 @@ async function main() {
   nswp sign-list <input.json> --key-file <f> [--out f]    sign a list of worlds: { "d", "title", "description", "worlds": [addresses] }
   nswp sign-world-list <block|allow> <world> [people...] --key-file <f> [--out f]
                                                           sign a world owner's whole list of who is kept out or let in (anyone can read it)
+  nswp sign-layout <home.json> --key-file <f> [--out f]   sign a home's layout, and nothing beside it
   nswp make-item <model.glb> --title <name> --host <https://\u2026/> [--kind held|placed|worn] [--d name] [--summary words] [--out f] [--files dir]
                  [--price sats --terms f [--days n] [--shop percent]]  sell it through a platform (closed until selling is open)
                                                           describe an item from a model made in any tool (NSWP-17)
