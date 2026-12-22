@@ -657,6 +657,18 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   unseen body standing there (`new THREE.MeshBasicMaterial({ visible: false
   })`: a ray still meets it). Don't open or close it yourself except through
   the talk it returns (`open()`, `close()`, `isOpen`).
+- **Asking for words.** `await ctx.ask({ title, maxLength })` when a visitor
+  presses something of yours that needs their own words: a name, a message, a
+  question to a character. It is the one way that works in a headset, where a
+  text box on the page can't be seen: never make an `<input>` of your own for
+  it. It answers with one line, trimmed and no longer than `maxLength` (280
+  left out, 2000 at most), or `null` where they gave up, wrote nothing, went
+  through a door or took the headset off, so always have something to do with
+  `null`. One at a time: asked while something is being written, it answers
+  `null` at once. You hear no key press and no microphone, only the words. Ask
+  at their own press, never as they arrive, and never for a password or a key.
+  Words you show to other people are a stranger's: draw them as text, never as
+  HTML.
 - **The visitor's position** is `ctx.camera.getWorldPosition(v)`. It works the
   same in VR and on a flat screen.
 - **Your own interactions.** A click on something solid never steps: the

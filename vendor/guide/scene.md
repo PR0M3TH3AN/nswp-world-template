@@ -45,6 +45,11 @@ kept in the visitor's saves, so it can greet them as someone it has met.
 Write the conversation as data, checked by `checkConversation` from
 `nswp-sdk/dialogue`; give it a Docent as `face` and its eye speaks each line.
 See RULES.md, "A character that talks".
+To ask a visitor for words of their own, `const name = await ctx.ask({ title:
+"Name your boat", maxLength: 40 })`. In a headset the kit's keyboard comes up,
+drawn in front of them; on a flat screen it is a box on the page. You get the
+words, or `null` where they changed their mind. See RULES.md, "Asking for
+words".
 Where the place ends, `ctx.glowWalls({ segments, runs, color, height })`
 stands a wall of light rising from the floor and fading to nothing, with
 traces running along it: light only, never in the way of a press, and still

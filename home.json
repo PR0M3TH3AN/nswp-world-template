@@ -4,15 +4,17 @@
   "room": {"template": "hall", "color": "#060b11", "accent": "#3df2a0"},
   "access": "follows",
   "items": [
-    {"type": "note", "position": [0, 2.6, -6], "args": ["Welcome. This room is drawn from home.json."]},
-    {"type": "portal", "position": [-3.4, 0, -5], "rotation": 20, "args": ["37300:546f9f791aba0984777051d93605b66e87ce0dc88fb0053fbe8475eec19aa00c:nswp-reference-world-a"]},
-    {"type": "portal", "position": [3.4, 0, -5], "rotation": -20, "args": ["37300:546f9f791aba0984777051d93605b66e87ce0dc88fb0053fbe8475eec19aa00c:nswp-reference-world-b"]},
-    {"type": "plinth", "position": [0, 0, -5.5]},
-    {"type": "plant", "position": [-6.2, 0, -7.2]},
-    {"type": "plant", "position": [6.2, 0, -7.2]},
-    {"type": "lamp", "position": [-6.6, 0, -2.5]},
-    {"type": "lamp", "position": [6.6, 0, -2.5]},
-    {"type": "bench", "position": [0, 0, -1.5], "rotation": 180},
-    {"type": "table", "position": [5.6, 0, 1.2], "rotation": 90}
+    {"type": "plinth", "position": [0, 0, -4.2]},
+    {"type": "plant", "position": [0, 1, -4.2]},
+    {"type": "note", "position": [0, 3.75, -8.4], "args": ["Welcome. Pick a door."]},
+    {"type": "portal", "position": [-1.85, 0, -6.6], "rotation": 10, "args": ["37300:546f9f791aba0984777051d93605b66e87ce0dc88fb0053fbe8475eec19aa00c:nswp-reference-world-a"]},
+    {"type": "portal", "position": [1.85, 0, -6.6], "rotation": -10, "args": ["37300:546f9f791aba0984777051d93605b66e87ce0dc88fb0053fbe8475eec19aa00c:nswp-reference-world-b"]},
+    {"type": "bench", "position": [-4.4, 0, -3.4], "rotation": 90},
+    {"type": "bench", "position": [4.4, 0, -3.4], "rotation": -90},
+    {"type": "lamp", "position": [-4.4, 0, -5]},
+    {"type": "lamp", "position": [4.4, 0, -5]},
+    {"type": "plant", "position": [-5, 0, -7.6]},
+    {"type": "plant", "position": [5, 0, -7.6]},
+    {"type": "table", "position": [6.4, 0, 0.6], "rotation": 90}
   ]
 }

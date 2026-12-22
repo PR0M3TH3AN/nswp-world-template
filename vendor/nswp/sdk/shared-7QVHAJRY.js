@@ -73,7 +73,7 @@ import {
   setKeptElsewhere,
   sizeSwitch,
   stepsHeard
-} from "./shared-2BQI6B3K.js";
+} from "./shared-3KJ353KJ.js";
 import {
   FAINT_KEY,
   MARK,
@@ -100,9 +100,10 @@ import {
   picturesSwitch,
   setAimScale,
   showsModels,
+  takingMouse,
   unseenSwitch,
   watchFov
-} from "./shared-D4EXKMWC.js";
+} from "./shared-YS3GL4BJ.js";
 import {
   FEED_LIMITS,
   ICONS,
@@ -4682,6 +4683,7 @@ function signingIn() {
 
 // packages/sdk/src/signer.ts
 import { checkDestination, isBagAdded, itemCoordinate, isListSubject, isOwnerListAsked as isOwnerListAsked2, isAchievementAsked, cleanFileBytes, cleanFileName, cleanFileType, cleanInvoice, cleanListing as cleanListing2, cleanThingSold, cleanMessage, cleanTip, readReceipt as readReceipt2, fileUrlNames, cleanMore, cleanWalletUri, PROPOSE_KINDS, provesPayment, cleanOrigin, cleanSlot as cleanSlot2, fitsInSave as fitsInSave2, isFollowAsked as isFollowAsked2, isHex64 as isHex644, isReachAsked, isScoreAsked, isSealAsked, looksLikeWrap, isWhatWasAsked, looksLikeSave, readSignerReply, signerAddresses, signerAt, signerMessage, toLocal, verifyEvent as verifyEvent4, verifyRoomPass, WORLD_TAG } from "@nswp/core";
+import { cleanBatchTitle, fileHash, FILE_BATCH, urlNamesHash } from "@nswp/core";
 import { ITEM_REFUSALS, isItemAsked, itemAskOf } from "@nswp/core";
 import { BAG_ADD_REFUSALS, isLookAsked, isLookAskModel, LOOK_ASK_PARTS, LOOK_REFUSALS, lookAskValue } from "@nswp/core";
 import { VR_CONFIRM as VR_CONFIRM2, VR_TOKEN } from "@nswp/core";
@@ -4730,6 +4732,8 @@ var NONE = {
   wallet: () => Promise.resolve(null),
   pay: () => Promise.resolve(null),
   saveFile: () => Promise.resolve(null),
+  filesAtOnce: false,
+  saveFiles: () => Promise.resolve(null),
   pickFile: () => Promise.resolve(null),
   tip: () => Promise.resolve(false),
   buy: () => Promise.resolve(null),
@@ -4805,6 +4809,7 @@ function createWorldSigner(opts) {
   let vr = [];
   let confirming = null;
   let allowInVr = false;
+  let filesAtOnce = false;
   const answering = /* @__PURE__ */ new Map();
   const wordsHeard = /* @__PURE__ */ new Set();
   const heard = (words) => {
@@ -4922,7 +4927,7 @@ function createWorldSigner(opts) {
       o.unanswered?.();
       done(null);
     }, o.within ?? 8e3);
-    put.set(request.id, { shown: false, finish: (reply) => done(reply ? read(reply) : null), timer: timer2, ...o.drawn ? { drawn: o.drawn } : {} });
+    put.set(request.id, { shown: false, finish: (reply) => done(reply ? read(reply) : null), timer: timer2, ...o.drawn ? { drawn: o.drawn } : {}, ...o.progress ? { progress: o.progress } : {} });
     tell(request);
   });
   const onMessage = (e) => {
@@ -4957,6 +4962,7 @@ function createWorldSigner(opts) {
       if (state === "unlocked" && guest !== true) endSignIn();
       vr = reply.unlocked ? [...reply.vr ?? []] : [];
       allowInVr = reply.allowInVr === true;
+      filesAtOnce = reply.unlocked && reply.supportsFileBatch === true;
       if (confirming && !vr.length && !(allowInVr && confirming.what === "allow")) confirming = null;
       const pressed = reply.id ? answering.get(reply.id) : void 0;
       if (pressed !== void 0) {
@@ -4986,6 +4992,15 @@ function createWorldSigner(opts) {
         }
         personal.finish(answer);
       };
+      if (reply.t === "files-saving" && askedFor === void 0) {
+        clearTimeout(personal.timer);
+        personal.timer = setTimeout(() => end(null), ASK_PERSON_MS);
+        try {
+          personal.progress?.(reply.done, reply.total);
+        } catch {
+        }
+        return;
+      }
       if (reply.t === "confirm" && askedFor === void 0) {
         const { t: _t, id: _id, ...asked } = reply;
         clearTimeout(personal.timer);
@@ -5180,6 +5195,9 @@ function createWorldSigner(opts) {
         return null;
       }
     },
+    get filesAtOnce() {
+      return filesAtOnce;
+    },
     get panel() {
       return !test && clientSignsInAt() === real.origin;
     },
@@ -5316,6 +5334,32 @@ function createWorldSigner(opts) {
           // An address is passed on only for a public file, and only if it names exactly the bytes that were offered.
           reply.t === "file-saved" ? { name: reply.name, size: reply.size, private: reply.private, url: !reply.private && reply.url && fileUrlNames(reply.url, bytes) ? reply.url : null } : null
         )
+      );
+    },
+    saveFiles(batch, progress) {
+      const title = cleanBatchTitle(batch?.title);
+      const asked = Array.isArray(batch?.files) ? batch.files : [];
+      const files = asked.map((f) => ({ name: cleanFileName(f?.name), type: cleanFileType(f?.type), bytes: cleanFileBytes(f?.bytes) }));
+      const sound = files.length > 0 && files.length <= FILE_BATCH.files && files.every((f) => f.name && f.bytes) && files.reduce((sum, f) => sum + f.bytes.length, 0) <= FILE_BATCH.bytes;
+      if (state !== "unlocked" || !frame3 || !filesAtOnce || !title || !sound) return Promise.resolve(null);
+      const given = files;
+      const hashes = given.map((f) => fileHash(f.bytes));
+      const request = { t: "file-save-batch", id: `fb${++n}`, title, files: given, ...batch.post === true ? { post: true } : {} };
+      return putToThem(
+        request,
+        (reply) => {
+          if (reply.t !== "files-saved") return null;
+          const out = given.map(() => null);
+          let stranger = false;
+          for (const f of reply.files) {
+            const at4 = hashes.findIndex((hash, i) => hash === f.sha256 && out[i] === null);
+            if (at4 < 0 || !urlNamesHash(f.url, f.sha256)) stranger = true;
+            else out[at4] = { sha256: f.sha256, url: f.url, size: f.size, already: f.already === true };
+          }
+          const partial = reply.partial === true || out.some((f) => f === null);
+          return { files: out, partial, reason: reply.reason ?? (partial ? stranger || reply.partial !== true ? "not-these-bytes" : null : null) };
+        },
+        progress ? { progress } : {}
       );
     },
     pickFile() {
@@ -21205,7 +21249,7 @@ function createJump(o = {}) {
   };
 }
 function addJump(controls, o) {
-  const jump = createJump({ onJump: () => o.sounds?.jumped ? o.sounds.jumped() : o.sounds?.play("step"), onLand: () => o.sounds?.play("land") });
+  const jump = createJump({ onJump: () => o.sounds?.jumped ? o.sounds.jumped() : o.sounds?.play("step"), onLand: () => o.sounds?.landed ? o.sounds.landed() : o.sounds?.play("land") });
   const typing = (e) => {
     const t = e.composedPath?.()[0] ?? e.target;
     return !!t && (t.isContentEditable || t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT");
@@ -25553,7 +25597,7 @@ function createDetailsPanel(o) {
         aspect: DETAILS.width / DETAILS.height,
         onPress(x, y) {
           const t = detailsAt(layout, x * DETAILS.width, y * DETAILS.height);
-          if (t) handle.press(t);
+          if (t && !((t === "enter" || t === "buy") && takingMouse())) handle.press(t);
         },
         onClose() {
           if (closed) return;
@@ -26433,14 +26477,15 @@ function createPortalProbe() {
   const near = [];
   const input = { previous: new THREE40.Vector3(), current: new THREE40.Vector3(), nearPoints: near, intent: "none", continuous: false, marginM: 0.02 };
   const start = new THREE40.Vector3();
+  const eyeWorld = new THREE40.Matrix4();
   let valid2 = false, still = 0, session = null;
   function reset() {
     valid2 = false;
     still = 0;
   }
-  function view(c, offset) {
-    (near[offset] ??= new THREE40.Vector3()).setFromMatrixPosition(c.matrixWorld);
-    for (let i = 0; i < 4; i++) (near[offset + i + 1] ??= new THREE40.Vector3()).set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, -1).unproject(c);
+  function view(c, world, offset) {
+    (near[offset] ??= new THREE40.Vector3()).setFromMatrixPosition(world);
+    for (let i = 0; i < 4; i++) (near[offset + i + 1] ??= new THREE40.Vector3()).set(i & 1 ? 1 : -1, i & 2 ? 1 : -1, -1).applyMatrix4(c.projectionMatrixInverse).applyMatrix4(world);
   }
   return {
     reset,
@@ -26449,12 +26494,16 @@ function createPortalProbe() {
       const now = xr.isPresenting ? xr.getSession() : null;
       camera.updateWorldMatrix(true, false);
       if (xr.isPresenting) {
-        if (camera.isPerspectiveCamera) xr.updateCamera(camera);
+        const fresh = camera.isPerspectiveCamera, parent = camera.parent;
         const cameras = xr.getCamera().cameras;
-        for (let i = 0; i < cameras.length; i++) view(cameras[i], i * 5);
+        for (let i = 0; i < cameras.length; i++) {
+          const eye2 = cameras[i];
+          if (!fresh) view(eye2, eye2.matrixWorld, i * 5);
+          else view(eye2, parent ? eyeWorld.multiplyMatrices(parent.matrixWorld, eye2.matrix) : eyeWorld.copy(eye2.matrix), i * 5);
+        }
         near.length = cameras.length * 5;
       } else {
-        view(camera, 0);
+        view(camera, camera.matrixWorld, 0);
         near.length = 5;
       }
       input.continuous = valid2 && session === now;
@@ -26516,6 +26565,8 @@ function createPortalWalk() {
       anchor.y = Math.min(anchor.y, rig.position.y + 1);
       const sample = probe.read(camera, renderer, anchor, allowed ? moved ? "move" : "auto" : "none", dt);
       const decision = threshold.sample(list, sample);
+      if (renderer.xr.isPresenting && camera.isPerspectiveCamera && (decision.cover || decision.active !== void 0))
+        renderer.xr.updateCamera(camera);
       result.decision = decision;
       result.index = result.active = -1;
       if (decision.active) {
