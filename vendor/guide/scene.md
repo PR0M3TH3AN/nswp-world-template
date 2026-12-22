@@ -87,7 +87,18 @@ main entrance and in sight of it, on clear floor, clear of your own doors.
 It is also the first row of the Travel tab ("Go to Cyberspace"), in every
 world. Keep a little clear floor in view of the main entrance; if nothing
 near is clear, the door stands on the least blocked spot and the console
-says where. To leave it out, put `"mainDoor": false` in `world.json`.
+says where. Three settings in `world.json` change that:
+
+- `"mainDoor": { "at": [3, -2] }` stands it exactly there, in metres. Add
+  `"facing": 90` if it shouldn't face the main entrance.
+- `"centrepiece": { "at": [0, -6], "half": 2 }` says what your world is about:
+  where its middle is, and half its width. The door never stands in front of it.
+- `"mainDoor": false` leaves the door out.
+
+**Someone sent to see one item.** A link to your world can name an item. If
+your world takes it, it stands on a plinth near where that visitor arrives,
+for them alone, with a card saying what it is. Standing there buys nothing
+and holds nothing: they press it to take it. There is nothing to write.
 
 A door is gone through by a press only from within ten feet; a press on one
 further off walks them towards it. With something in hand that does
@@ -113,6 +124,16 @@ world it is also kept with their account, encrypted so that only they can
 read it, and is there on their next device. Your world can read its own
 saves and nobody else's. (Their sign-in has to support saves for the account
 part; until it does, a save stays on the device, and your code is the same.)
+
+Save as often as you like. The first save goes to their account at once, then
+the newest one at most every five minutes, and again as they leave. The answer
+says where it is: `kept` is `"account"`, `"device"` or `"nowhere"`, and
+`later: true` beside `"device"` means it goes to their account by itself. For a
+Save button the visitor presses, send it at once:
+
+```ts
+await saves.save(text, undefined, { now: true });
+```
 
 ## The controls
 

@@ -33,6 +33,9 @@ up the menu, where **Moving** has the casual way too (click where you want to
 stand, drag to look). On a phone, tap where you want to stand. Add
 `?xr=emulate` to the address to try VR with a pretend headset.
 
+If something doesn't load, open the menu's **Help** and choose **Read the fault
+log**: it says what loaded, what was late and what failed.
+
 ### On your own phone and headset, before it is online
 
 `npm run dev` answers this computer only, over plain http, where no other
