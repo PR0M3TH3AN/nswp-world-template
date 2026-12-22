@@ -11,14 +11,18 @@ import {
   GROUND,
   MAIN_DOOR_ROOM,
   MAIN_DOOR_SPOTS,
+  NOT_SHOWN,
   OFFER_COLUMN_X,
   OFFER_TILE,
   OFFER_TILES_KEPT,
+  REACH_ROOM,
+  REACH_SPOTS,
   SEAT_FRONT_M,
   SEAT_NEAR_M,
   SEAT_PLACE,
   SEAT_TAKEN_M,
   archFrameGeometry,
+  centrepieceSetting,
   cleanFootprint,
   cleanSeat,
   createDoorOffers,
@@ -34,33 +38,37 @@ import {
   freePlace,
   frontOf,
   gateGlowGeometry,
+  halfViewOf,
   inFrame,
+  itemInReach,
   leadsToMainPlace,
   mainDoorCandidates,
+  mainDoorSetting,
   mainDoorSpot,
   mainDoorTries,
   offerTilesInfo,
   offerTilesOf,
   onFootprint,
   placesOf,
+  reachSpot,
   routeTo,
   seatPlaces,
   seatWords,
   taken,
   throughDoorway,
   wireFrameGeometry
-} from "./shared-7QVHAJRY.js";
-import "./shared-U64CV2TL.js";
+} from "./shared-IX4VM3LF.js";
+import "./shared-WIQHOSCJ.js";
 import "./shared-DJYMCBLA.js";
-import "./shared-D4N2SWCP.js";
+import "./shared-IZT7CH7Y.js";
 import {
   OFFER_ICONS
 } from "./shared-BJULDM3D.js";
-import "./shared-BLLATBJB.js";
+import "./shared-CMVA7KW6.js";
 import "./shared-3KJ353KJ.js";
 import "./shared-OIWMLG4Q.js";
-import "./shared-YXKIA6N6.js";
-import "./shared-YS3GL4BJ.js";
+import "./shared-SEJN5OFZ.js";
+import "./shared-ACCMX35V.js";
 import "./shared-XUZ4JBAU.js";
 import "./shared-MHG6CCPB.js";
 import "./shared-W7K55XR5.js";
@@ -119,12 +127,15 @@ export {
   MAIN_DOOR_ROOM,
   MAIN_DOOR_SPOTS,
   MeshBuilder,
+  NOT_SHOWN,
   OFFER_COLUMN_X,
   OFFER_ICONS,
   OFFER_TILE,
   OFFER_TILES_KEPT,
   PORTAL_HEIGHT,
   PORTAL_WIDTH,
+  REACH_ROOM,
+  REACH_SPOTS,
   SEAT_FRONT_M,
   SEAT_NEAR_M,
   SEAT_PLACE,
@@ -147,6 +158,7 @@ export {
   addWall,
   archFrameGeometry,
   bandProfile,
+  centrepieceSetting,
   cleanFootprint,
   cleanSeat,
   createAlloy,
@@ -163,10 +175,13 @@ export {
   freePlace,
   frontOf,
   gateGlowGeometry,
+  halfViewOf,
   inFrame,
+  itemInReach,
   leadsToMainPlace,
   loopFrames,
   mainDoorCandidates,
+  mainDoorSetting,
   mainDoorSpot,
   mainDoorTries,
   metalTone,
@@ -176,6 +191,7 @@ export {
   offerTilesOf,
   onFootprint,
   placesOf,
+  reachSpot,
   routeTo,
   seatPlaces,
   seatWords,
