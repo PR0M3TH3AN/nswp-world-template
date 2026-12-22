@@ -253,7 +253,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-5GGOBLU2.js";
+} from "./shared-VZO4H7WS.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -264,13 +264,14 @@ import {
   sessionInit,
   takeArrival,
   whenSessionGranted
-} from "./shared-WIQHOSCJ.js";
+} from "./shared-7JWTIUSR.js";
 import "./shared-DJYMCBLA.js";
 import {
   LEAD_HAND,
   createLeadHand,
   noteWorld
-} from "./shared-IZT7CH7Y.js";
+} from "./shared-M3QCCY7Y.js";
+import "./shared-KZVZT63N.js";
 import {
   addDoorControls,
   vouchedWords
@@ -309,7 +310,7 @@ import {
   fullscreenWaiting,
   prefersFullscreen,
   resumeFullscreen
-} from "./shared-SEJN5OFZ.js";
+} from "./shared-6J6WL2C3.js";
 import {
   CROUCH_DROP,
   CROUCH_EASE_S,

@@ -17,7 +17,7 @@ import {
   fullscreenButton,
   leaveFullscreen,
   onBrowserLeftFullscreen
-} from "./shared-SEJN5OFZ.js";
+} from "./shared-6J6WL2C3.js";
 import {
   barWheel,
   overWorld

@@ -180,6 +180,16 @@ var listenForKeysLock = () => {
   keysLockListening = true;
   document.addEventListener("fullscreenchange", relockKeys);
 };
+function holdKeys(keys) {
+  const id = /* @__PURE__ */ Symbol("held");
+  keysWanted.set(id, [...keys]);
+  listenForKeysLock();
+  relockKeys();
+  return () => {
+    if (keysWanted.delete(id)) relockKeys();
+  };
+}
+var canHoldKeys = () => typeof keyboard()?.lock === "function";
 function watchEscape() {
   if (watching || typeof document === "undefined") return;
   watching = true;
@@ -244,6 +254,8 @@ export {
   fullscreenWaiting,
   fullscreenAction,
   onBrowserLeftFullscreen,
+  holdKeys,
+  canHoldKeys,
   watchEscape,
   escapeHeld,
   escapeDoes,

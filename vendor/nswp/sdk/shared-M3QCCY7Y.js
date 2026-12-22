@@ -1,10 +1,14 @@
 import {
+  leavingOnPurpose,
+  sendLastWords
+} from "./shared-KZVZT63N.js";
+import {
   askOwn,
   askSoon
 } from "./shared-CMVA7KW6.js";
 import {
   resumeFullscreen
-} from "./shared-SEJN5OFZ.js";
+} from "./shared-6J6WL2C3.js";
 import {
   CLIENT_WORD_MS,
   arriveAs,
@@ -120,28 +124,6 @@ function createDevicesOut(opts = {}) {
 var shared = null;
 function devicesOut() {
   return shared ??= createDevicesOut();
-}
-
-// packages/sdk/src/leaving.ts
-var onPurposeUntil = 0;
-var LAST_WORDS_MS = 1e3;
-var lastWords = /* @__PURE__ */ new Set();
-function beforeLeaving(send) {
-  lastWords.add(send);
-  return () => void lastWords.delete(send);
-}
-function sendLastWords() {
-  if (!lastWords.size) return null;
-  return new Promise((done) => {
-    const timer = setTimeout(done, LAST_WORDS_MS);
-    void Promise.allSettled([...lastWords].map(async (send) => send())).then(() => {
-      clearTimeout(timer);
-      done();
-    });
-  });
-}
-function leavingOnPurpose() {
-  onPurposeUntil = Date.now() + 5e3;
 }
 
 // packages/sdk/src/noted.ts
@@ -4533,7 +4515,7 @@ var portal = {
       if (!chk.ok) throw new Error(`nswp-sdk: refusing portal destination (${chk.error.code})`);
     }
     const immersive = opts.immersive ?? !!opts.xrSession;
-    const lastWords2 = sendLastWords();
+    const lastWords = sendLastWords();
     const browser = window.nswp;
     const note = noteDoor(opts.ask ? "link" : void 0);
     const stay = (why) => {
@@ -4569,7 +4551,7 @@ var portal = {
     const airlock = portal.airlockFor(opts);
     if (airlock) {
       const to = await toLocal(buildAirlockUrl(airlock, dest, carried(opts, immersive)));
-      if (lastWords2) await lastWords2;
+      if (lastWords) await lastWords;
       note("went");
       leavingOnPurpose();
       location.assign(to);
@@ -4765,8 +4747,6 @@ export {
   DEVICES_OUT_EVERY_MS,
   createDevicesOut,
   devicesOut,
-  beforeLeaving,
-  leavingOnPurpose,
   takeNotes,
   noteWorld,
   BITLOGIN,

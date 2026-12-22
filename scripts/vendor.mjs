@@ -73,6 +73,9 @@ run(esbuild, [
   // Characters that talk (the kit's dialogue.ts; `ctx.talk`): a conversation as data, checked by `checkConversation`
   // as it is written, its story kept in the visitor's saves (`savedStories`).
   "dialogue=packages/sdk/src/dialogue.ts",
+  // A game a slip of the fingers can't close: asked about before the page is left while a round is played, its keys
+  // held in full screen, the browser's Ctrl shortcuts for them refused.
+  "keep-open=packages/sdk/src/keep-open.ts",
   ...common,
   "--splitting",
   "--chunk-names=shared-[hash]",

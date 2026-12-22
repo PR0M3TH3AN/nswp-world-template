@@ -320,8 +320,13 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   and `ctx.heard(name, fn)`: the name `<world>:<word>`, the value JSON of 4096
   bytes at most, the latest at most once a second, and a value someone sends
   checked before your world acts on it. A round is yours: `ctx.controls.setPlaying(true)`
-  while it runs. Name `boards` (NSWP-15) or `achievements` (NSWP-16) in
-  `world.json`, with `scores` or `achievements` in its capabilities, and
+  while it runs, and `false` as it ends. While it runs, closing the page asks
+  first, so a slip of the fingers doesn't lose the game; going through a door
+  doesn't ask. `ctx.controls.offer({ pad: true, says })` offers someone on a
+  phone a stick, with Fire, Reload and Crouch for the ones you mean. Where you
+  mean `crouch`, the kit lowers the view and slows the walk while it is held;
+  don't move the camera for it yourself. In a headset they crouch themselves.
+  Name `boards` (NSWP-15) or `achievements` (NSWP-16) in `world.json`, with `scores` or `achievements` in its capabilities, and
   `ctx.scores.record(board, n)` and `ctx.achievements.earn(id)` keep them;
   posting is the visitor's own press. A score is kept against the world's
   own coordinate, so only once the world is signed. The guides:

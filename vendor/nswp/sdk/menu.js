@@ -16,12 +16,12 @@ import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-M7DN4T5U.js";
+} from "./shared-PHH3C47L.js";
 import "./shared-OIWMLG4Q.js";
 import {
   fullscreenAction,
   watchEscape
-} from "./shared-SEJN5OFZ.js";
+} from "./shared-6J6WL2C3.js";
 import {
   helpWords
 } from "./shared-EGXGKKYY.js";
