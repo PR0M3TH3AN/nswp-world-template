@@ -880,7 +880,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     await crossing.leave({ title: "home", address: hostOf(back) });
     if (!wormhole) document.body.classList.add("leaving");
     const watcher = watch();
-    await portal.home({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() }).then((went) => { if (!went) watcher.stayed("failed"); }, (error) => watcher.stayed(whyStayed(error)));
+    await portal.home({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow(), ...watcher }).then((went) => { if (!went) watcher.stayed("failed"); }, (error) => watcher.stayed(whyStayed(error)));
   };
   const goToDoors = async () => {
     const back = arrival.returnAirlock();
@@ -890,7 +890,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     await crossing.leave({ title: "your doors", address: hostOf(back) });
     if (!wormhole) document.body.classList.add("leaving");
     const watcher = watch();
-    await portal.doors({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() }).then((went) => { if (!went) watcher.stayed("failed"); }, (error) => watcher.stayed(whyStayed(error)));
+    await portal.doors({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow(), ...watcher }).then((went) => { if (!went) watcher.stayed("failed"); }, (error) => watcher.stayed(whyStayed(error)));
   };
   // The visitor's main place (Cyberspace, under BitPortal), where their client names one: the Travel tab's first row
   // (the owner, 2026-12-03: "all travel tab UIs need to have it as the top link"), and a door to it near where they
@@ -905,7 +905,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     await crossing.leave({ title: mainPlace.title, address: hostOf(mainPlace.url) });
     if (!wormhole) document.body.classList.add("leaving");
     const watcher = watch(mainDoorGate?.group, contact);
-    await portal.main({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow() }).then((went) => { if (!went) watcher.stayed("failed"); }, (error) => watcher.stayed(whyStayed(error)));
+    await portal.main({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow(), ...watcher }).then((went) => { if (!went) watcher.stayed("failed"); }, (error) => watcher.stayed(whyStayed(error)));
   };
   hooks.goThrough = async (i) => {
     const gate = gates[i];
