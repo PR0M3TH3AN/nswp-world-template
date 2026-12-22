@@ -33,6 +33,8 @@ replaced. Of yours:
   is yours: it is left, and the update says where the template's newest is.
 - `.gitignore`: lines the template's has and yours doesn't are added at its end.
   None of yours is taken away.
+- `tsconfig.json`: a part of the kit it doesn't name yet gets its line, so that
+  a scene of yours can import it. Nothing else in it is changed.
 
 It ends by saying what to do next, in this order: `npm install` (where the
 tools changed), `npm run check`, look at your world, and **commit what it

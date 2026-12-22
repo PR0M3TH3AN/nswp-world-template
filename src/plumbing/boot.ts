@@ -20,14 +20,16 @@ import { arrival, configure, createLeadHand, doorCard, portal, somethingBrought,
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, throughDoorway, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace, leadsToMainPlace, mainDoorTries, centrepieceSetting, mainDoorSetting, halfViewOf, itemInReach } from "nswp-sdk/home";
 import { wristSlider } from "./wrist.js";
 import { createPortalWalk, type Contact, takingMouse, textSprite, createPerformanceMonitor, addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, CROUCH_PACE, createCrouch, createTouchPad, padMeanings, type TouchPad, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms, checkHallDoor } from "nswp-sdk/three";
-import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
+import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "../../vendor/nswp/sdk/ui.js";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
-import { keepOpen, refuseShortcuts } from "nswp-sdk/keep-open";
-import { helpWords, keepMenu, portAbove } from "nswp-sdk/menu-above";
-import { Captions, roomJukeboxChannel, type JukeboxChannel } from "nswp-sdk/music";
+// The kit's entries but the first two are named by their file, here and in types.ts: a name such as `nswp-sdk/music` needs
+// a line in the world's own tsconfig.json, which an older world's may not have, and its check failed after an update.
+import { keepOpen, refuseShortcuts } from "../../vendor/nswp/sdk/keep-open.js";
+import { helpWords, keepMenu, portAbove } from "../../vendor/nswp/sdk/menu-above.js";
+import { Captions, roomJukeboxChannel, type JukeboxChannel } from "../../vendor/nswp/sdk/music.js";
 import { createAsk } from "./ask.js";
-import { savedStories, type StoryStore } from "nswp-sdk/dialogue";
+import { savedStories, type StoryStore } from "../../vendor/nswp/sdk/dialogue.js";
 import site from "virtual:site";
 import configJson from "../../world.json";
 import clientNamesJson from "./client-names.json";
@@ -44,7 +46,7 @@ interface TestHooks {
   /** A trial's: words asked for as a scene asks (`ctx.ask`). */
   askFor?: SceneContext["ask"];
   /** A trial's: a plain figure at (x, z) that talks this conversation (`ctx.talk`), as a scene would make one; its talk. */
-  addTalk?: (x: number, z: number, conversation: import("nswp-sdk/dialogue").Conversation, name?: string) => Talk;
+  addTalk?: (x: number, z: number, conversation: import("../../vendor/nswp/sdk/dialogue.js").Conversation, name?: string) => Talk;
   /** Each character that talks here (`ctx.talk`), in the order made: its panel, and whether its face is speaking (null: no face, or one that doesn't say). */
   talks?: () => (TalkView & { speaking: boolean | null })[];
   /** Where a line of the i-th talk's panel is in the room (its index, or its words), or null. */
@@ -304,7 +306,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   });
   // One menu, never two: this world's own where nobody above has it, none where its client has.
   const hud = keepMenu(controls, above, async (only) => {
-    const { mountMenu, portHere } = await import("nswp-sdk/menu");
+    const { mountMenu, portHere } = await import("../../vendor/nswp/sdk/menu.js");
     return mountMenu(portHere(controls), only ? { only } : {});
   });
   await hud.ready;
@@ -1597,7 +1599,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   for (const [content, place] of toHang) panels.open(content, { ...(place ? { place } : {}), keep: false });
   if (brought) {
     // The terminal's own code is fetched only now, and only for the owner who brought one.
-    const { addBroughtTerminals } = await import("nswp-sdk/terminal");
+    const { addBroughtTerminals } = await import("../../vendor/nswp/sdk/terminal.js");
     hooks.brought = addBroughtTerminals({ brought, controls, panels, presenting: () => renderer.xr.isPresenting, accent: controls.theme.accent });
   }
   state.brought = !!brought;
@@ -2136,7 +2138,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       sounds.play("cross");
       await crossing.leave(to);
       if (!wormhole) document.body.classList.add("leaving");
-      return { ...travelling(), moving: movingNow() };
+      // Still here after all (Stop, or a page that never came): let them go on, as at a door.
+      return { ...travelling(), moving: movingNow(), ...watch() };
     },
   });
   if (!state.vrSupported) offered = false;

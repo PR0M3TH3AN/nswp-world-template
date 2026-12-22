@@ -3,10 +3,10 @@ import type * as THREE from "three";
 import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@nswp/core";
 import type { Footprint, GlowWalls, GlowWallsOptions, MeshBuilder, PortalGate, Seat, V3 } from "nswp-sdk/home";
 import type { PerformanceMonitor, Talk, Achievements, DoorHall, FigureStyle, GrabOptions, HowHeld, OwnHeldDoes, OwnHold, PanelContent, PanelPlace, RoomHead, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
-import type { Controls, Corner, Presence, UiKeys } from "nswp-sdk/ui";
-import type { Captions, JukeboxChannel, Performer } from "nswp-sdk/music";
+import type { Controls, Corner, Presence, UiKeys } from "../../vendor/nswp/sdk/ui.js";
+import type { Captions, JukeboxChannel, Performer } from "../../vendor/nswp/sdk/music.js";
 import type { Asked } from "./ask.js";
-import type { Conversation, DialogueHost } from "nswp-sdk/dialogue";
+import type { Conversation, DialogueHost } from "../../vendor/nswp/sdk/dialogue.js";
 
 /** world.json */
 export interface WorldConfig {

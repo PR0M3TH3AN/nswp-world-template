@@ -20,7 +20,8 @@
       "nswp-sdk/menu": ["./vendor/nswp/sdk-types/menu.d.ts"],
       "nswp-sdk/music": ["./vendor/nswp/sdk-types/music.d.ts"],
       "nswp-sdk/arrive": ["./vendor/nswp/sdk-types/arrive.d.ts"],
-      "nswp-sdk/dialogue": ["./vendor/nswp/sdk-types/dialogue.d.ts"]
+      "nswp-sdk/dialogue": ["./vendor/nswp/sdk-types/dialogue.d.ts"],
+      "nswp-sdk/keep-open": ["./vendor/nswp/sdk-types/keep-open.d.ts"]
     }
   },
   "include": ["src"]
