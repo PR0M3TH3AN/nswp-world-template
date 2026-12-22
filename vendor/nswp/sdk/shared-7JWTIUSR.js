@@ -1,6 +1,6 @@
 import {
   holdFullscreen
-} from "./shared-SEJN5OFZ.js";
+} from "./shared-6J6WL2C3.js";
 import {
   DEFAULT_THEME
 } from "./shared-MHG6CCPB.js";

@@ -19,10 +19,11 @@ import { VISITOR_DEFAULTS, pressOf, doorLit, floorFar, PRESS, type PressHit, typ
 import { arrival, configure, createLeadHand, doorCard, portal, somethingBrought, stayedLine, takeBrought, watchBrought, whyStayed, type StayedWhy } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, throughDoorway, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace, leadsToMainPlace, mainDoorTries, centrepieceSetting, mainDoorSetting, halfViewOf, itemInReach } from "nswp-sdk/home";
 import { wristSlider } from "./wrist.js";
-import { createPortalWalk, type Contact, takingMouse, textSprite, createPerformanceMonitor, addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms, checkHallDoor } from "nswp-sdk/three";
+import { createPortalWalk, type Contact, takingMouse, textSprite, createPerformanceMonitor, addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, CROUCH_PACE, createCrouch, createTouchPad, padMeanings, type TouchPad, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createPanels, createPresence, createStay, createXrInput, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms, checkHallDoor } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "nswp-sdk/ui";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
+import { keepOpen, refuseShortcuts } from "nswp-sdk/keep-open";
 import { helpWords, keepMenu, portAbove } from "nswp-sdk/menu-above";
 import { Captions, roomJukeboxChannel, type JukeboxChannel } from "nswp-sdk/music";
 import { createAsk } from "./ask.js";
@@ -54,6 +55,12 @@ interface TestHooks {
   breakWorldUpdate?: (on: boolean) => void;
   /** A trial's: how many frames have been drawn since the world opened. */
   framesDrawn?: () => number;
+  /** A phone's stick and buttons: what is showing, and where. */
+  touchPad?: () => ReturnType<TouchPad["info"]>;
+  /** The kit's crouch now: down, and how far the eye is down in metres. */
+  crouch?: () => { down: boolean; drop: number };
+  /** Whether this page asks before it is left while a round is played (the top page does), and holds the game's keys now. */
+  keepOpen?: () => { asks: boolean; holding: boolean };
   /** How the visitor plays now, as the controls were told (`controls.moving()`): for a trial. */
   moving?: () => string;
   /** Whether a client above has the menu, so this page draws none. */
@@ -305,6 +312,27 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   hooks.hud = hud;
   hooks.menuAbove = () => above.has;
   hooks.chatPane = () => hud.chatPane;
+  // A game a slip of the fingers can't close (nswp-sdk/keep-open), as in the kit's own worlds: asked about before the
+  // page is left while a round is played (`ctx.controls.setPlaying`), the game's keys held in full screen at a desk,
+  // and the browser's Ctrl shortcuts for them refused while they are in use. Only the top page asks and holds: under a
+  // client, the client's page does both on this world's word, and the refusing alone runs here.
+  const topPage = (() => {
+    try {
+      return window.top === window;
+    } catch {
+      return false;
+    }
+  })();
+  const atDesk = () => controls.moving() === "intense" || controls.moving() === "casual";
+  /** The game's keys are in use: at a desk, while a round is played or this world means something by them. */
+  const keysInUse = () => atDesk() && (controls.view().playing || padMeanings(controls).meant().length > 0);
+  const keptOpen = topPage ? keepOpen({ playing: () => controls.view().playing, keysInUse, atDesk, say: (w) => controls.say(w) }) : null;
+  if (keptOpen) controls.onMoving(() => keptOpen.check());
+  else refuseShortcuts({ keysInUse });
+  hooks.keepOpen = () => ({ asks: !!keptOpen, holding: keptOpen?.holding ?? false });
+  /** The kit's crouch: the view down and a slower walk while a world means crouch and it is held. Never in a headset. */
+  const crouch = createCrouch(controls);
+  hooks.crouch = () => ({ down: crouch.down, drop: crouch.drop });
   // Whether this world has the visitor's name, whether that is a guest account, and where signing in stands.
   const signedInHere = () => signerNamed() && worldSigner().state === "unlocked";
   facts.named = signedInHere;
@@ -1160,6 +1188,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const pace = createStepPace();
   // On a flat screen a tap is a walk at the keys' pace, to a spot a few steps off at most (the kit's stroll).
   const stroll = createStroll({
+    // Crouched, a tap's walk is slower too.
+    crouched: () => crouch.down,
     where: () => {
       camera.getWorldPosition(headAt);
       return [headAt.x, headAt.z];
@@ -1267,7 +1297,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     const meant = meantAt();
     if (meant && meant.thing.name === "nswp-item-in-reach-thing" && farFromThing(meant.thing) <= 4) void pressOffered(cameToSee);
   };
-  fps = createFps({ freeCursor: () => words.onPage || !!handle.freeCursor?.(), mayAsk: () => !above.has, dom: renderer.domElement, camera, rig, controls, hud, canStand, presenting: () => renderer.xr.isPresenting, onUse: use, onBlocked: () => sounds.bump(), arrived: context?.moving === "intense" && !context.immersive });
+  fps = createFps({ freeCursor: () => words.onPage || !!handle.freeCursor?.(), mayAsk: () => !above.has, dom: renderer.domElement, camera, rig, controls, hud, canStand, presenting: () => renderer.xr.isPresenting, onUse: use, onBlocked: () => sounds.bump(), arrived: context?.moving === "intense" && !context.immersive, crouched: () => crouch.down });
   hooks.fps = fps;
   renderer.domElement.addEventListener("pointerdown", (e) => {
     if (gameControls()) return;
@@ -1620,6 +1650,19 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   });
   addEventListener("keyup", (e) => keys.delete(e.code));
   addEventListener("blur", () => keys.clear());
+  /** A touch screen's stick and buttons, up while a place offers them (`ctx.controls.offer({ pad })`) and they are taken. */
+  const touchPad: TouchPad = createTouchPad({
+    fire: (down) => {
+      if (down && playNow?.does?.use) playNow.use();
+      padMeanings(controls).give("fire", down);
+    },
+    reload: () => {
+      if (playNow?.does?.second) playNow.second();
+      padMeanings(controls).give("reload", true);
+    },
+    crouch: (down) => padMeanings(controls).give("crouch", down),
+  });
+  hooks.touchPad = () => touchPad.info();
   const step = new THREE.Vector3();
   const walk = (dt: number) => {
     const forward = (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0);
@@ -1629,14 +1672,20 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       stroll.stop(); // a walk a tap began turns them its own way
       rig.rotation.y += turn * KEY_TURN * dt;
     }
-    if (!forward && !strafe) return;
+    // A touch screen's stick: as far as it is pushed, and pushed right out, a run.
+    const stick = touchPad.up ? touchPad.stick : null;
+    const pushed = !!stick && (stick.x !== 0 || stick.y !== 0);
+    if (!forward && !strafe && !pushed) return;
     // A walk stands a sitter up (and is theirs once they are), and takes over from a walk to a seat.
     sitting.going = null;
     if (sitting.place) return sitting.standUp();
     stroll.stop(); // the keys take over from a walk a tap began
-    // The kit's own walking pace, and Shift runs, moving the casual way as it does the intense way.
-    const pace = WALK_SPEED * (keys.has("ShiftLeft") || keys.has("ShiftRight") ? RUN : 1);
-    step.set(strafe, 0, -forward).normalize().multiplyScalar(pace * dt).applyAxisAngle(THREE.Object3D.DEFAULT_UP, rig.rotation.y);
+    // The kit's own walking pace, and Shift runs, moving the casual way as it does the intense way. Crouched, a slower
+    // walk and no run.
+    const pace = WALK_SPEED * (crouch.down ? CROUCH_PACE : keys.has("ShiftLeft") || keys.has("ShiftRight") || (pushed && stick!.run) ? RUN : 1);
+    if (forward || strafe) step.set(strafe, 0, -forward).normalize();
+    else step.set(stick!.x, 0, -stick!.y).clampLength(0, 1);
+    step.multiplyScalar(pace * dt).applyAxisAngle(THREE.Object3D.DEFAULT_UP, rig.rotation.y);
     camera.getWorldPosition(headAt);
     // Try the whole step, then each direction alone, so a visitor slides along a wall instead of sticking to it.
     if (canStand(headAt.x + step.x, headAt.z + step.z)) rig.position.add(step);
@@ -1694,6 +1743,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   /** Where everyone else in the room stands: nobody, where this world has no room. */
   const othersAt = (): [number, number][] => presenceNow?.heads() ?? [];
   let seatDrop = 0;
+  /** What the touch pad last showed, so it is drawn again only when that changes. */
+  let padShown = "";
   let standing = false;
   const sitOn = (place: SeatPlace) =>
     faded(() => {
@@ -2169,7 +2220,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       // body does it.
       const seatedLow = !!sitting.place && !renderer.xr.isPresenting;
       seatDrop = seatedLow ? Math.min(SEATED_DROP, seatDrop + (SEATED_DROP * dt) / CROUCH_EASE_S) : Math.max(0, seatDrop - (SEATED_DROP * dt) / CROUCH_EASE_S);
-      rig.position.y = floorY + jump.update(dt) - seatDrop;
+      // Crouched there, the eye goes down the same way, while this world means crouch and it is held.
+      rig.position.y = floorY + jump.update(dt) - crouch.update(dt, !renderer.xr.isPresenting) - seatDrop;
     });
     guard("talks", () => {
       for (const talk of talks) talk.update(dt);
@@ -2334,6 +2386,18 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       if (halls.length) {
         camera.getWorldPosition(headAt);
         for (const h of halls) h.hall.update(dt, headAt);
+      }
+    });
+    guard("the touch pad", () => {
+      // Up on a touch screen while this world's pad is taken, out of a headset and with the menu put away.
+      const meant = padMeanings(controls).meant();
+      const does = playNow?.does ?? null;
+      const want = controls.pad && currentForm() === "touch" && !renderer.xr.isPresenting && !hud.open;
+      const buttons = want ? { fire: does?.use || (meant.includes("fire") ? "Fire" : ""), reload: does?.second || (meant.includes("reload") ? "Reload" : ""), crouch: meant.includes("crouch") ? "Crouch" : "" } : null;
+      const showing = buttons ? `${buttons.fire}|${buttons.reload}|${buttons.crouch}|${controls.theme.accent}` : "";
+      if (showing !== padShown) {
+        padShown = showing;
+        touchPad.show(buttons, controls.theme);
       }
     });
     guard("a meaning walked to", () => {

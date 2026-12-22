@@ -4,7 +4,7 @@ import {
   sessionInit,
   takeArrival,
   whenSessionGranted
-} from "./shared-WIQHOSCJ.js";
+} from "./shared-7JWTIUSR.js";
 import {
   DialogueRunner
 } from "./shared-DJYMCBLA.js";
@@ -12,13 +12,11 @@ import {
   VALUE_EVERY_MS,
   VALUE_MEMBERS,
   arrival,
-  beforeLeaving,
   bytesToHex,
   devicesOut,
   fetchAtByHash,
   fetchByHashSaying,
   fileFaultLine,
-  leavingOnPurpose,
   namedHere,
   noteWorld,
   onFileHostsChange,
@@ -33,7 +31,11 @@ import {
   valueJson,
   valueName,
   valueWord
-} from "./shared-IZT7CH7Y.js";
+} from "./shared-M3QCCY7Y.js";
+import {
+  beforeLeaving,
+  leavingOnPurpose
+} from "./shared-KZVZT63N.js";
 import {
   OFFER_ICONS,
   addDoorControls,
@@ -91,7 +93,7 @@ import {
 } from "./shared-OIWMLG4Q.js";
 import {
   fullscreenAction
-} from "./shared-SEJN5OFZ.js";
+} from "./shared-6J6WL2C3.js";
 import {
   RUN,
   addDeskControls,
