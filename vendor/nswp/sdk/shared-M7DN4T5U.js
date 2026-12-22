@@ -29,13 +29,14 @@ import {
   archSwaps,
   chatParts,
   createHoldWatch,
+  headsetBrowser,
   isSummons,
   loadPicture,
   plainPress,
   sayStays,
   sayWhole,
   viewCovers
-} from "./shared-XUZ4JBAU.js";
+} from "./shared-4UMEHNFQ.js";
 import {
   rgb
 } from "./shared-MHG6CCPB.js";
@@ -164,14 +165,20 @@ function createNearing() {
     return nearer;
   };
 }
+function createVrMay(headset, xr) {
+  let may = headset && typeof xr?.isSessionSupported === "function";
+  if (may)
+    void Promise.resolve().then(() => xr.isSessionSupported("immersive-vr")).then((yes) => void (may = yes), () => void (may = false));
+  return (keyOnBar) => keyOnBar || may;
+}
 function createBarStays() {
   let was = false;
   let staying = false;
   let gone = 0;
   let all = 0;
   return {
-    drawn(shown, sincePress) {
-      if (shown) staying = false;
+    drawn(shown, sincePress, vrMay) {
+      if (shown || !vrMay) staying = false;
       else if (was && sincePress > BAR_STAYS.pressed) {
         staying = true;
         gone = all = 0;
@@ -1817,6 +1824,7 @@ function mountMenu(port, opts = {}) {
   for (const type of PRESS_ENDS) addEventListener(type, pressOver, true);
   document.addEventListener("visibilitychange", pressOver);
   const barStays = createBarStays();
+  const vrMay = createVrMay(headsetBrowser(), navigator.xr);
   let lastPress = -Infinity;
   let stayFrame = 0;
   let stayAt = 0;
@@ -1850,7 +1858,7 @@ function mountMenu(port, opts = {}) {
     const view = ofSheet(whole);
     if (up && view.presence !== "quiet") up = false;
     if (up) view.presence = "full";
-    else if (barStays.drawn(view.presence === "full", view.presence === "quiet" && view.hud !== "own" ? performance.now() - lastPress : 0) && view.presence === "quiet") {
+    else if (barStays.drawn(view.presence === "full", view.presence === "quiet" && view.hud !== "own" ? performance.now() - lastPress : 0, vrMay(view.hotbar.some((i) => i.id === "vr"))) && view.presence === "quiet") {
       view.presence = "full";
       if (!stayFrame) stayFrame = requestAnimationFrame(stayOn);
     }

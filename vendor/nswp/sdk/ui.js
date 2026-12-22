@@ -10,7 +10,7 @@ import {
   pigments,
   signInHere,
   vouchedWords
-} from "./shared-BJULDM3D.js";
+} from "./shared-TWRBUGBF.js";
 import {
   askWell,
   foundRelays,
@@ -25,7 +25,7 @@ import {
   mountHud,
   mountMenu,
   portHere
-} from "./shared-ZGPPDYZO.js";
+} from "./shared-M7DN4T5U.js";
 import {
   markSvg
 } from "./shared-OIWMLG4Q.js";
@@ -58,7 +58,7 @@ import {
   setShowsPictures,
   showsChat,
   showsPictures
-} from "./shared-XUZ4JBAU.js";
+} from "./shared-4UMEHNFQ.js";
 import {
   DEFAULT_THEME,
   LOOK_CONTRAST,
