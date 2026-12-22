@@ -329,9 +329,15 @@ export interface SceneContext {
    * grip or a pinch of tracked fingers: `ctx.grabbable(mesh, { release:
    * "return" })`. It moves on their screen only; others in a room don't see
    * it move. Never make picking something up the only way to do anything a
-   * visitor needs: most visitors have no grip.
+   * visitor needs: most visitors have no grip. Returns how to take it back:
+   * after that it can't be picked up, and a hand that has it lets go.
    */
-  grabbable(object: THREE.Object3D, options?: GrabOptions): void;
+  grabbable(object: THREE.Object3D, options?: GrabOptions): () => void;
+  /**
+   * Make whatever hand holds this let go of it now, where it is: something got in the way, or a round ended. Never a
+   * throw, even from a hand in mid-swing. Says whether a hand had it.
+   */
+  letGo(object: THREE.Object3D): boolean;
   /**
    * Name a board of your own that people read close by: a lectern, a sign, a wall of text. In a headset, what the kit
    * says comes up low ahead of the eyes, where such a board stands; named, it comes over the board's top edge instead.

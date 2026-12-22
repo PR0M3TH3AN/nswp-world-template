@@ -300,7 +300,13 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   can choose smooth walking under **Moving**. To let them pick something up,
   call `ctx.grabbable(mesh, { release: "return" })` (`"stay"` leaves it where
   it is put). Give the mesh a `name`. What they hold moves on their screen
-  only. A thing of your own held as a Bag item is (a blaster, a torch):
+  only. A ring shows by itself where a near hand can take it: draw none of
+  your own. `may: () => true` or a few plain words says whether it may be
+  taken now, and `grips` names the places to hold. `ctx.grabbable` returns
+  how to take the thing back (it broke, the round ended), and
+  `ctx.letGo(mesh)` makes a hand drop it where it is, never as a throw. The
+  kit's docs/controls-kit.md, "The ring where a hand can take a thing", has
+  every option. A thing of your own held as a Bag item is (a blaster, a torch):
   `ctx.hold(thing, how, { use, second, onSecond })`, and the kit does its
   hands, its tag, the other hand taking it and the room seeing it. At a desk
   and on a phone it is drawn over the world so a wall never cuts into it, and
@@ -669,6 +675,12 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   unseen body standing there (`new THREE.MeshBasicMaterial({ visible: false
   })`: a ray still meets it). Don't open or close it yourself except through
   the talk it returns (`open()`, `close()`, `isOpen`).
+- **A payment that is open.** While a visitor has a payment, a tip or a
+  purchase to answer, the kit puts nothing else to them: what you asked comes
+  back at once, not asked, with the words to show. If your world opens the
+  sign-in address some way of its own, ask `worldSigner().paymentFirst()` (from
+  `nswp-sdk/three`) at the press, and do nothing where it is true: the visitor
+  is already being told to finish the payment first.
 - **Asking for words.** `await ctx.ask({ title, maxLength })` when a visitor
   presses something of yours that needs their own words: a name, a message, a
   question to a character. It is the one way that works in a headset, where a
@@ -689,6 +701,11 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   `ctx.renderer.xr.getController(0)` and `(1)`. Use only `select`: controllers,
   hand pinches and gaze-and-pinch all send it, so the world works on every
   headset. Don't read controller buttons or thumbsticks for anything essential.
+  In a headset the plumbing already shows what a press would act on: a short
+  line from the hand and a dot on the thing, there only while a press would do
+  something. It knows doors, people, panels, the menu, and everything you name
+  with `ctx.controls.means(…, { things })`. So name your things there rather
+  than listening for `select` yourself, and draw no pointer of your own.
 - **Saves.** `worldSaves()` from `nswp-sdk/three` keeps a visitor's progress: `load(slot?)`, `save(text, slot?)`, `clear(slot?)`. On their device at once, and with their account when they are signed in here: the first at once, then the newest at most every five minutes and as they leave. `save(text, slot, { now: true })` sends a save the visitor pressed for at once. Use it in place of `localStorage` for anything a visitor would want on their next device. Never put a key, a password or anything about another person in a save, and never try to read where one is kept: the visitor's signer decides that.
 - **Text.** `textSprite(text, color, widthInMetres)` from `nswp-sdk/three`.
   Labels cost one draw a page, not one each: `textSprite`, `speechSprite`,

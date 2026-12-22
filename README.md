@@ -66,6 +66,10 @@ Three files hold everything that is yours. The world rebuilds as you save.
 | `src/scene.ts` and `src/scenes/` | The scene itself, in Three.js | Build anything: a game, a gallery, a landscape |
 | `world.json` | The facts about your world: its name, its address, where visitors arrive | Say what your world is and where it lives |
 
+`world.json` also lists the relays your world is announced on and reads from
+(`"relays"`). BitRelay, `wss://relay.bitblocks.network`, comes first, and the
+others after it. Add any you like, or take any out, BitRelay too.
+
 ### The home (`home.json`)
 
 The starting scene draws whatever `home.json` describes. Each item has a
