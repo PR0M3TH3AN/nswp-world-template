@@ -3,7 +3,7 @@ import {
 } from "./shared-EGXGKKYY.js";
 import {
   visitorsOwnRow
-} from "./shared-W4ZDLLUI.js";
+} from "./shared-2W26XODF.js";
 import {
   barWheel,
   overWorld
@@ -16,7 +16,7 @@ import {
   loadPicture,
   plainPress,
   viewCovers
-} from "./shared-4UMEHNFQ.js";
+} from "./shared-JCQS65UP.js";
 import "./shared-MHG6CCPB.js";
 import "./shared-W7K55XR5.js";
 import {
@@ -25,13 +25,14 @@ import {
   framed,
   hearClientMenu,
   heardClientHas,
+  heardClientLog,
   heardClientMic,
   sayToClient,
   setSaver,
   sinceHere,
   speakMenu,
   startingForm
-} from "./shared-GC2AYNBX.js";
+} from "./shared-OIEKMC3G.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/menu-above.ts
@@ -47,8 +48,7 @@ function keepMenu(controls, above, mount) {
   let gone = false;
   const chatIfNeeded = () => {
     if (gone || !above.has || own || chatPane || chatComing) return;
-    const now = controls.view();
-    if (!now.chat.ready && !now.feed.ready && !now.letters.ready) return;
+    if (!controls.chat.view().ready && !controls.feed.view().ready && !controls.letters.view().ready) return;
     chatComing = true;
     void Promise.resolve(mount("chat")).then(
       (pane) => {
@@ -332,6 +332,11 @@ function describeWorld(view, state = {}, help = "", own = false) {
       // Not the visitor's own rows, and not a bar that is moved along: no word of these carries one.
       rows: s.items.filter((i) => !(s.id === "travel" && !own && VISITORS_ROWS.includes(i.id)) && !kits(i.id) && i.kind !== "slider").map((i) => rowOf(i, onBar.has(i.id) && !i.id.startsWith(OFFER_ROW)))
     })).filter((s) => s.rows.length > 0 || s.card || s.id === "help" && about),
+    // That there is a fault log here the client can work, and whether it is open (world-log.ts, `addLogControls`).
+    ...(() => {
+      const help2 = view.sections.find((s) => s.id === "help")?.items ?? [];
+      return help2.some((i) => i.id === "log-on") ? { log: { open: help2.some((i) => i.id === "log-copy") } } : {};
+    })(),
     // The world's own tile beside the client's arch (core `MenuTile`): its name and icon, and its tabs or its press.
     ...view.world ? { tile: { name: view.world.name, ...view.world.icon ? { icon: view.world.icon } : {}, ...view.world.press ? { press: true, ...view.world.toggle ? { toggle: true } : {} } : { tabs: view.world.tabs } } } : {},
     // What is in the visitor's hand does on a press ("Fire", "Reload"): the keys that lead the world's own bar. They
@@ -556,6 +561,7 @@ function portAbove(controls, opts = {}) {
     if (word.what === "playing") return void hearPlaying(word.playing);
     if (word.what === "covers") return void (covers = word.covers);
     if (word.what === "mic") return void heardClientMic(word.mic);
+    if (word.what === "log") return void heardClientLog(word.log);
     if (word.what === "clientTab") return void lent.take(word.tab);
     if (word.what === "tile") return void (controls.view().world?.press && controls.worldTile?.press?.());
     if (word.what === "press") {

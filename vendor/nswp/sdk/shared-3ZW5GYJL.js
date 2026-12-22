@@ -5,10 +5,10 @@ import {
 import {
   askOwn,
   askSoon
-} from "./shared-CMVA7KW6.js";
+} from "./shared-ZYUFTGV2.js";
 import {
   resumeFullscreen
-} from "./shared-6J6WL2C3.js";
+} from "./shared-6X6Q4KSA.js";
 import {
   CLIENT_WORD_MS,
   arriveAs,
@@ -19,7 +19,7 @@ import {
   framed,
   onClientHas,
   reportSettings
-} from "./shared-GC2AYNBX.js";
+} from "./shared-OIEKMC3G.js";
 
 // packages/sdk/src/index.ts
 import {
@@ -2427,6 +2427,7 @@ import {
   createChatGate,
   emojiOnly,
   parseSay,
+  liveRelays,
   ROOM_RELAYS,
   getPublicKey,
   guestColor,
@@ -2747,7 +2748,7 @@ var RoomSession = class {
     this.world = world;
     this.lobby = this.name === "lobby" || opts.open === true && lobbyName(1, this.name) !== null ? 1 : null;
     this.topic = roomTopic(world, this.name);
-    this.relays = opts.relays ?? [...ROOM_RELAYS];
+    this.relays = liveRelays(opts.relays, ROOM_RELAYS);
     this.maxMembers = opts.maxMembers ?? ROOM_LIMITS.defaultMaxMembers;
     this.iceServers = opts.iceServers ?? DEFAULT_ICE;
     this.iceFrom = trialAsksNoIce() ? null : opts.iceFrom === void 0 ? ICE_FROM : opts.iceFrom;
