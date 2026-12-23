@@ -1,9 +1,9 @@
 import {
-  holdFullscreen
-} from "./shared-6X6Q4KSA.js";
-import {
   DEFAULT_THEME
 } from "./shared-MHG6CCPB.js";
+import {
+  holdFullscreen
+} from "./shared-CZ7OKYZ7.js";
 
 // packages/sdk/src/ui/headset.ts
 var grants = (() => {

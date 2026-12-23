@@ -13,20 +13,13 @@ import {
   setDrawnAtOwnSize,
   sizeSwitch,
   soundNoteAbove
-} from "./shared-UDNWYUHO.js";
+} from "./shared-GTYR7XQD.js";
 import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-TYURNDCC.js";
-import "./shared-OIWMLG4Q.js";
-import {
-  fullscreenAction,
-  watchEscape
-} from "./shared-6X6Q4KSA.js";
-import {
-  helpWords
-} from "./shared-EGXGKKYY.js";
+} from "./shared-OZHBAS76.js";
+import "./shared-CJJXPO3M.js";
 import {
   VISITOR_SWITCHES,
   addDeskControls,
@@ -38,25 +31,31 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-2W26XODF.js";
+} from "./shared-ZKWNZYZW.js";
+import "./shared-NBWTN3RI.js";
+import "./shared-KZVZT63N.js";
 import "./shared-36B4AUSG.js";
 import {
   BAR_FIRST,
   ICONS,
   STANDARD_TABS,
   addViewCover,
+  helpReadsLog,
+  helpWords,
   standardTab
-} from "./shared-JCQS65UP.js";
+} from "./shared-JKEMCS5R.js";
 import {
   coloursFromLook,
   mixHex
 } from "./shared-MHG6CCPB.js";
-import "./shared-W7K55XR5.js";
+import "./shared-UH2BJWI5.js";
 import {
   arriveWith,
   changeSettings,
-  currentSettings
-} from "./shared-OIEKMC3G.js";
+  currentSettings,
+  fullscreenAction,
+  watchEscape
+} from "./shared-CZ7OKYZ7.js";
 import "./shared-FS7S2K2X.js";
 import "./shared-QLSLERQ3.js";
 
@@ -67,6 +66,7 @@ import { cleanMenuSettings, cleanUi, UI_SKIN, LEAVE_MS, MENU_CARD_PICTURE, menuF
 var INSTEAD = ["log-read", "log-copy", "log-clear", "log-on"];
 function clientLogRows(controls, log, now) {
   let read = null;
+  const reading = () => log.on() ? read : read = null;
   const rowOf = (world, id) => world?.sections.find((s) => s.id === "help")?.rows.find((r) => r.id === id);
   const worldTo = (open) => {
     const world = now.world();
@@ -82,22 +82,22 @@ function clientLogRows(controls, log, now) {
     {
       id: "log-read",
       section: "help",
-      label: () => read ? "Close the fault log" : "Read the fault log",
+      label: () => reading() ? "Close the fault log" : "Read the fault log",
       hidden: () => !log.on(),
       act: () => {
-        read = read ? null : clientLogShown(log.name, log.parts(false));
+        read = reading() ? null : clientLogShown(log.name, log.parts(false));
         worldTo(!!read);
         controls.add();
       }
     },
-    { id: "log-copy", section: "help", kind: "copy", label: "Copy the fault log", copy: () => [rowOf(now.world(), "log-copy")?.copy, read?.copy].filter(Boolean).join("\n\n"), hidden: () => !read, act: () => {
+    { id: "log-copy", section: "help", kind: "copy", label: "Copy the fault log", copy: () => [rowOf(now.world(), "log-copy")?.copy, reading()?.copy].filter(Boolean).join("\n\n"), hidden: () => !reading(), act: () => {
     } },
     ...Array.from({ length: CLIENT_LOG_LINES }, (_, i) => ({
       id: `log-line-${i}`,
       section: "help",
       kind: "line",
-      label: () => read?.lines[i]?.slice(0, 120) ?? "",
-      hidden: () => !read?.lines[i],
+      label: () => reading()?.lines[i]?.slice(0, 120) ?? "",
+      hidden: () => !reading()?.lines[i],
       act: () => {
       }
     })),
@@ -105,7 +105,7 @@ function clientLogRows(controls, log, now) {
       id: "log-clear",
       section: "help",
       label: "Clear the fault log",
-      hidden: () => !read,
+      hidden: () => !reading(),
       act: () => {
         log.clear();
         worldTo(false);
@@ -135,7 +135,7 @@ function clientLogRows(controls, log, now) {
         ...view,
         sections: view.sections.map((s) => {
           if (s.id !== "help") return s;
-          const rows = s.items.filter((i) => !instead.has(i.id) && (read || !i.id.startsWith(`${now.worldsId}log-line-`)));
+          const rows = s.items.filter((i) => !instead.has(i.id) && (reading() || !i.id.startsWith(`${now.worldsId}log-line-`)));
           const mine = (id) => id.startsWith("log-line-");
           return { ...s, items: [...rows.filter((i) => !mine(i.id)), ...rows.filter((i) => mine(i.id)).map((i) => ({ ...i, from: log.name }))] };
         })
@@ -320,7 +320,9 @@ function mergeView(base, world, from) {
     if (there) {
       there.items.push(...items);
       there.card ??= card;
-      if (said.note && there.id === "sound") {
+      if (there.id === "help" && (helpReadsLog(there.items) || helpReadsLog(said.rows))) {
+        there.note = "";
+      } else if (said.note && there.id === "sound") {
         const split = soundNoteAbove(there.note, said.note);
         there.note = split.clients;
         if (split.worlds) there.said = { from: whose, note: split.worlds };
@@ -1014,7 +1016,7 @@ function signInRows(below, opts) {
       id: "world-sign-out",
       section: "you",
       icon: "leave",
-      hidden: () => !state()?.named || guest(),
+      hidden: () => !state()?.named || guest() || state()?.signOut === false,
       label: "Sign out",
       detail: () => `Here only: you become a guest in ${where()}`,
       short: "Sign out",

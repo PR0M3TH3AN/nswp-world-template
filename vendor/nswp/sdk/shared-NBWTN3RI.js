@@ -5,10 +5,7 @@ import {
 import {
   askOwn,
   askSoon
-} from "./shared-ZYUFTGV2.js";
-import {
-  resumeFullscreen
-} from "./shared-6X6Q4KSA.js";
+} from "./shared-UH2BJWI5.js";
 import {
   CLIENT_WORD_MS,
   arriveAs,
@@ -18,8 +15,9 @@ import {
   currentSettings,
   framed,
   onClientHas,
-  reportSettings
-} from "./shared-OIEKMC3G.js";
+  reportSettings,
+  resumeFullscreen
+} from "./shared-CZ7OKYZ7.js";
 
 // packages/sdk/src/index.ts
 import {
@@ -4181,7 +4179,7 @@ function waitForClientLook(held) {
     seenAs(held.look, held.avatar);
   }, CLIENT_WORD_MS) : void 0;
   onClientHas((word, origin) => {
-    if (word.said && namedHere(origin)) {
+    if (word.said && clientBelieved(origin)) {
       decided = true;
       clearTimeout(late);
       return seenAs(word.look, word.avatar);
@@ -4248,6 +4246,10 @@ function namedHere(address) {
     }
   });
   return [...own2, ...trustedClients].includes(site);
+}
+function clientBelieved(origin) {
+  if (!origin) return false;
+  return namedHere(origin) || /^https?:\/\//.test(origin) && typeof location !== "undefined" && origin === location.origin;
 }
 function session() {
   try {
@@ -4829,6 +4831,7 @@ export {
   signerRetry,
   configure,
   namedHere,
+  clientBelieved,
   arrival,
   GO_UNANSWERED_S,
   portal,
