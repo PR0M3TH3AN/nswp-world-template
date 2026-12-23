@@ -267,7 +267,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-KN5CFKL6.js";
+} from "./shared-5EIZYBLH.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -414,7 +414,10 @@ import {
   recordVoice,
   toPcm16,
   wasRefreshed
-} from "./shared-OWXL2DL4.js";
+} from "./shared-N5QFMINK.js";
+import {
+  markReloaded
+} from "./shared-QJXX5VPY.js";
 import {
   DOCENT_LIMITS,
   DOCENT_MESH,
@@ -744,6 +747,7 @@ export {
   mainDoorSpot,
   mainDoorTries,
   markComingBack,
+  markReloaded,
   markdownToText,
   mayHold,
   mirroredGrip,

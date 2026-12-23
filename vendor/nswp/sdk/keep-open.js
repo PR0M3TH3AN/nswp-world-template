@@ -6,6 +6,9 @@ import {
   canHoldKeys,
   holdKeys
 } from "./shared-CZ7OKYZ7.js";
+import {
+  markReloaded
+} from "./shared-QJXX5VPY.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/keep-open.ts
@@ -107,5 +110,6 @@ export {
   GAME_KEYS,
   keepOpen,
   leavingOnPurpose,
+  markReloaded,
   refuseShortcuts
 };
