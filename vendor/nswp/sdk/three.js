@@ -41,6 +41,7 @@ import {
   LOOK_BESIDE_GAP,
   MAIN_DOOR_ROOM,
   MAIN_DOOR_SPOTS,
+  MENU_AIM,
   ONE_MOMENT,
   OPENING_MS,
   OTHER_SAVES,
@@ -89,9 +90,12 @@ import {
   addVrWayControls,
   agentsAction,
   allowScript,
+  besideButton,
+  boardPoint,
   byName,
   canRecord,
   capturePanorama,
+  carefulRow,
   centrepieceSetting,
   checkHallDoor,
   clearParts,
@@ -119,6 +123,7 @@ import {
   createKeyboard,
   createLibrary,
   createLookPreview,
+  createMenuAim,
   createMessages,
   createPaidGate,
   createPaidShown,
@@ -197,6 +202,7 @@ import {
   markdownToText,
   mayHold,
   noteHit,
+  offEdge,
   offerItemFor,
   onBoughtChange,
   onHereAs,
@@ -267,7 +273,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-5EIZYBLH.js";
+} from "./shared-P6HGDVQ2.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -283,7 +289,8 @@ import "./shared-DJYMCBLA.js";
 import {
   addDoorControls,
   vouchedWords
-} from "./shared-ZME6W33P.js";
+} from "./shared-WRIWGO23.js";
+import "./shared-S4SLQV5Z.js";
 import {
   CUES,
   DebugLog,
@@ -349,7 +356,7 @@ import {
   takingMouse,
   visitorFov,
   watchFov
-} from "./shared-ZKWNZYZW.js";
+} from "./shared-A7CGIS5E.js";
 import {
   LEAD_HAND,
   createLeadHand,
@@ -371,7 +378,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-JKEMCS5R.js";
+} from "./shared-COWFK2Y4.js";
 import "./shared-MHG6CCPB.js";
 import {
   askOwn,
@@ -522,6 +529,7 @@ export {
   MAIN_DOOR_SPRING,
   MEANT_THINGS_MOST,
   MEAN_REACH,
+  MENU_AIM,
   OFFER_WORDS,
   ONE_MOMENT,
   OPENING_MS,
@@ -597,10 +605,13 @@ export {
   askOwn,
   askSoon,
   askWell,
+  besideButton,
+  boardPoint,
   browserVoice,
   byName,
   canRecord,
   capturePanorama,
+  carefulRow,
   centrepieceSetting,
   checkHallDoor,
   checkReport,
@@ -642,6 +653,7 @@ export {
   createLeadHand,
   createLibrary,
   createLookPreview,
+  createMenuAim,
   createMessages,
   createPaidGate,
   createPaidShown,
@@ -753,6 +765,7 @@ export {
   mirroredGrip,
   noteHit,
   noteWorld,
+  offEdge,
   offerItemFor,
   onBoughtChange,
   onClientFreesMouse,

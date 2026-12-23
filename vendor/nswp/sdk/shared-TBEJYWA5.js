@@ -28,7 +28,7 @@ import {
   sayStays,
   sayWhole,
   viewCovers
-} from "./shared-JKEMCS5R.js";
+} from "./shared-COWFK2Y4.js";
 import {
   rgb
 } from "./shared-MHG6CCPB.js";
