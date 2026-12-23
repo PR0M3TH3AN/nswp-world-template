@@ -50,6 +50,7 @@ import {
   PANEL_LOOKS,
   PASTE_SAID,
   PAYMENT_FIRST,
+  PAYMENT_ON_ITS_WAY,
   PAY_UNHEARD,
   PORTAL_PICTURE_FADE_S,
   PORTAL_SOFT_WATER,
@@ -217,6 +218,7 @@ import {
   publishLook,
   readPad,
   readProfile,
+  readingPlace,
   recordClip,
   refusedForNow,
   refusedWords,
@@ -265,7 +267,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-HOUCIHUJ.js";
+} from "./shared-KN5CFKL6.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -276,30 +278,12 @@ import {
   sessionInit,
   takeArrival,
   whenSessionGranted
-} from "./shared-JVU3CCT4.js";
+} from "./shared-CYRHXFX7.js";
 import "./shared-DJYMCBLA.js";
-import {
-  LEAD_HAND,
-  createLeadHand,
-  noteWorld
-} from "./shared-3ZW5GYJL.js";
-import "./shared-KZVZT63N.js";
 import {
   addDoorControls,
   vouchedWords
-} from "./shared-DNMHMQWU.js";
-import {
-  askOwn,
-  askSoon,
-  askWell,
-  foundRelays,
-  learnFrom,
-  publishBacked,
-  queryBacked,
-  relayBackup,
-  relaysWell,
-  sendWell
-} from "./shared-ZYUFTGV2.js";
+} from "./shared-ZME6W33P.js";
 import {
   CUES,
   DebugLog,
@@ -321,14 +305,8 @@ import {
   searchWavlake,
   wavlakeMatch,
   wavlakeSong
-} from "./shared-UDNWYUHO.js";
-import "./shared-OIWMLG4Q.js";
-import {
-  fullscreenState,
-  fullscreenWaiting,
-  prefersFullscreen,
-  resumeFullscreen
-} from "./shared-6X6Q4KSA.js";
+} from "./shared-GTYR7XQD.js";
+import "./shared-CJJXPO3M.js";
 import {
   CROUCH_DROP,
   CROUCH_EASE_S,
@@ -350,6 +328,7 @@ import {
   TOP_SPEED,
   WALK_SPEED,
   addDeskControls,
+  clientFreesMouse,
   createCrouch,
   createDragLook,
   createFps,
@@ -361,6 +340,7 @@ import {
   levelled,
   lookAfter,
   lookScale,
+  onClientFreesMouse,
   onDeskChange,
   reachOf,
   setLookScale,
@@ -369,7 +349,13 @@ import {
   takingMouse,
   visitorFov,
   watchFov
-} from "./shared-2W26XODF.js";
+} from "./shared-ZKWNZYZW.js";
+import {
+  LEAD_HAND,
+  createLeadHand,
+  noteWorld
+} from "./shared-NBWTN3RI.js";
+import "./shared-KZVZT63N.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -385,9 +371,20 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-JCQS65UP.js";
+} from "./shared-JKEMCS5R.js";
 import "./shared-MHG6CCPB.js";
-import "./shared-W7K55XR5.js";
+import {
+  askOwn,
+  askSoon,
+  askWell,
+  foundRelays,
+  learnFrom,
+  publishBacked,
+  queryBacked,
+  relayBackup,
+  relaysWell,
+  sendWell
+} from "./shared-UH2BJWI5.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -398,11 +395,15 @@ import {
   currentSettings,
   deviceForms,
   formFor,
+  fullscreenState,
+  fullscreenWaiting,
   onClientSignIn,
+  prefersFullscreen,
   reportSettings,
+  resumeFullscreen,
   startingForm,
   usedForm
-} from "./shared-OIEKMC3G.js";
+} from "./shared-CZ7OKYZ7.js";
 import {
   STAY_BACK_SEC,
   browserVoice,
@@ -529,6 +530,7 @@ export {
   PASTE_SAID,
   PATH_MOST,
   PAYMENT_FIRST,
+  PAYMENT_ON_ITS_WAY,
   PAY_UNHEARD,
   PERSON_FACES,
   PICTURE_LIMITS,
@@ -603,6 +605,7 @@ export {
   cleanRelease,
   cleanTrack,
   clearParts,
+  clientFreesMouse,
   clientPanelOpen,
   clientSignsInAt,
   computerVoice,
@@ -748,6 +751,7 @@ export {
   noteWorld,
   offerItemFor,
   onBoughtChange,
+  onClientFreesMouse,
   onClientSignIn,
   onDeskChange,
   onHereAs,
@@ -777,6 +781,7 @@ export {
   readKept,
   readPad,
   readProfile,
+  readingPlace,
   recordClip,
   recordVoice,
   refusedForNow,

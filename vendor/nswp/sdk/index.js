@@ -8,6 +8,7 @@ import {
   RoomSession,
   addressesFor,
   arrival,
+  clientBelieved,
   configure,
   createDevicesOut,
   createLeadHand,
@@ -39,13 +40,11 @@ import {
   underBitPortal,
   watchBrought,
   whyStayed
-} from "./shared-3ZW5GYJL.js";
+} from "./shared-NBWTN3RI.js";
 import "./shared-KZVZT63N.js";
-import "./shared-ZYUFTGV2.js";
-import "./shared-6X6Q4KSA.js";
 import {
   mayFetchUnasked
-} from "./shared-W7K55XR5.js";
+} from "./shared-UH2BJWI5.js";
 import {
   arriveWith,
   arrivedSettings,
@@ -53,7 +52,7 @@ import {
   currentSettings,
   reportSettings,
   startingForm
-} from "./shared-OIEKMC3G.js";
+} from "./shared-CZ7OKYZ7.js";
 import "./shared-QLSLERQ3.js";
 export {
   BITLOGIN,
@@ -67,6 +66,7 @@ export {
   arrival,
   arriveWith,
   arrivedSettings,
+  clientBelieved,
   configure,
   createDevicesOut,
   createLeadHand,

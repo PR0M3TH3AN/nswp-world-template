@@ -1,9 +1,8 @@
 import {
-  helpWords
-} from "./shared-EGXGKKYY.js";
-import {
   visitorsOwnRow
-} from "./shared-2W26XODF.js";
+} from "./shared-ZKWNZYZW.js";
+import "./shared-NBWTN3RI.js";
+import "./shared-KZVZT63N.js";
 import {
   barWheel,
   overWorld
@@ -12,13 +11,14 @@ import {
   KIT_QUESTION_TABS,
   OFFER_ROW,
   addViewCover,
+  helpWords,
   isSummons,
   loadPicture,
   plainPress,
   viewCovers
-} from "./shared-JCQS65UP.js";
+} from "./shared-JKEMCS5R.js";
 import "./shared-MHG6CCPB.js";
-import "./shared-W7K55XR5.js";
+import "./shared-UH2BJWI5.js";
 import {
   changeSettings,
   currentSettings,
@@ -32,7 +32,7 @@ import {
   sinceHere,
   speakMenu,
   startingForm
-} from "./shared-OIEKMC3G.js";
+} from "./shared-CZ7OKYZ7.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/menu-above.ts
@@ -406,6 +406,15 @@ function portAbove(controls, opts = {}) {
     const boxes = viewCovers(["buttons"]).map((b) => ({ x: px(b.x), y: px(b.y), width: px(b.w), height: px(b.h) })).filter((b) => b.width > 0 && b.height > 0).slice(0, MENU_LIMITS.buttons);
     return boxes.length ? { buttons: boxes } : {};
   };
+  let toldNoSignOut = false;
+  const stateNow = () => {
+    const state = opts.state?.() ?? {};
+    if (state.named && !state.guest && !opts.signOut && !toldNoSignOut) {
+      toldNoSignOut = true;
+      globalThis.console?.warn?.('nswp: this page says who the visitor is (`named`) and gives portAbove no `signOut`, so the menu above offers no "Sign out" here. Give it one that forgets them on this page.');
+    }
+    return { ...state, signOut: !!opts.signOut };
+  };
   let last = "";
   let lastAt = -Infinity;
   let waiting = null;
@@ -413,7 +422,7 @@ function portAbove(controls, opts = {}) {
     waiting = null;
     if (!has) return;
     const view = controls.view();
-    const world = { ...describeWorld(view, opts.state?.(), opts.help?.() ?? "", opts.own === true), ...buttonsOnView() };
+    const world = { ...describeWorld(view, stateNow(), opts.help?.() ?? "", opts.own === true), ...buttonsOnView() };
     const text = JSON.stringify(world);
     if (text !== last) {
       last = text;
