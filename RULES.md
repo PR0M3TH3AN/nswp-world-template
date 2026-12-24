@@ -665,7 +665,8 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   a press meets, standing where its origin is. A click, a tap or the trigger
   on it opens its conversation in a panel beside it, clear of its face (under
   it on a phone held upright); a line is said by the same presses, or ↑ ↓ and
-  F, never a number key. Walking about 4.5 m away ends it. Write the
+  F, never a number key. The answer pointed at lights up, in a headset and
+  under a mouse. Walking about 4.5 m away ends it. Write the
   conversation as data (`Conversation` from `nswp-sdk/dialogue`: nodes that
   say a line, offer options and set flags) and check it with
   `checkConversation` as you write it. Its story is kept in the visitor's
@@ -718,6 +719,10 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   `ctx.controls.add({ id: "map", section: "game", label: "Show the map", careful: false, act: () => showMap() })`.
   Say it of each that only opens, shows or changes something the same press
   puts back, never of one that pays, sends, deletes, leaves or starts over.
+  From kit 0.181.0 a panel you draw yourself lights its buttons too, once it
+  names them: `buttons: () => [{ id, x, y, w, h }]` beside its `onPress`. And
+  the word More on a line the kit says gives way to a door or a thing you
+  named behind it, so a press right after arriving is the door's.
 - **Saves.** `worldSaves()` from `nswp-sdk/three` keeps a visitor's progress: `load(slot?)`, `save(text, slot?)`, `clear(slot?)`. On their device at once, and with their account when they are signed in here: the first at once, then the newest at most every five minutes and as they leave. `save(text, slot, { now: true })` sends a save the visitor pressed for at once. Use it in place of `localStorage` for anything a visitor would want on their next device. Never put a key, a password or anything about another person in a save, and never try to read where one is kept: the visitor's signer decides that.
 - **Text.** `textSprite(text, color, widthInMetres)` from `nswp-sdk/three`.
   Labels cost one draw a page, not one each: `textSprite`, `speechSprite`,
@@ -825,6 +830,8 @@ understands:
 - **A door that didn't open says why:** the kit's `stayedLine(why)` has the words for each reason, and none where the visitor chose to stay. Don't write your own.
 - **One item a visitor followed a link to see (NSWP `protocol/02-doors.md`, "A door to one thing"):** where this world takes it, the kit's `itemInReach` stands it near where they arrive, for them alone. Nothing is bought, signed or held until they press it.
 - **Both hands pointing, one thing lit:** in a headset, what is lit is the lead hand's (the one that last pressed, or was clearly moved; the kit's `createLeadHand`), and the other's wherever the lead is on nothing to press: a hand that hangs and points at the floor never keeps the pointer from the one that points. The kit's `createMenuAim` decides it, and may ask `world(hand)` for both hands in one frame: light only what `seen.hand` is on, after `update` (NSWP `docs/backlog/two-hands-one-aim.md`).
+
+- **A comment to the visitor's own agents (from kit 0.181.0; the kit's docs/controls-kit.md, "A comment to their agents"):** "Comment to an agent" stands in every world's menu, under Travel. The visitor points at a spot or draws, says or types a few words, and sends it to their own agents or keeps it in their browser. Your scene is told nothing and has nothing to do. While they draw, the trigger and the pointer are the pen's; a scene that reads the trigger off the gamepad each frame would act on it, so listen for `select` as above. `"comments": false` in `world.json` leaves it out, for a world with comments of its own.
 
 - **Every door in the Travel tab (the kit's `addDoorControls`; NSWP `docs/backlog/doors-03-details-and-travel.md`):** each door this world shows is listed there; chosen, it shows its card (its name, its address) and what its place offers, the same lines as its tiles, and "Travel here" takes it with `go`, the same way pointing at it does: through the visitor's Airlock. Its name and address come from relays when they answer, and otherwise from what `npm run doors` noted. A door in a world never says whether a site vouches for it: the Airlock does, on the way. Don't list doors in Travel any other way.
 
