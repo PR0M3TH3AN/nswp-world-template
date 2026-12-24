@@ -628,6 +628,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     crossingActive: () => inputReady && crossing.state !== "none",
     gamePosition: () => rig.position,
     get frameAt() { return frameAt; },
+    get comfort() { return input?.comfort; },
     editorRayBlocked: (slot) => {
       if (!inputReady || !controllers[slot]) return true;
       aimFrom(controllers[slot]);
