@@ -19,7 +19,7 @@ import { VISITOR_DEFAULTS, pressOf, doorLit, floorFar, PRESS, type PressHit, typ
 import { arrival, configure, createLeadHand, doorCard, portal, somethingBrought, stayedLine, takeBrought, watchBrought, whyStayed, type StayedWhy } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, throughDoorway, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace, leadsToMainPlace, mainDoorTries, centrepieceSetting, mainDoorSetting, halfViewOf, itemInReach } from "nswp-sdk/home";
 import { wristSlider } from "./wrist.js";
-import { createPortalWalk, type Contact, takingMouse, textSprite, createPerformanceMonitor, addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, CROUCH_PACE, createCrouch, createTouchPad, padMeanings, type TouchPad, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createEarlyGrabs, createPanels, createPresence, createPressPointer, createStay, createXrInput, lastHit, noteHit, pointsTo, type RayHit, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms, checkHallDoor } from "nswp-sdk/three";
+import { createPortalWalk, type Contact, takingMouse, textSprite, createPerformanceMonitor, addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, CROUCH_PACE, createCrouch, createTouchPad, padMeanings, type TouchPad, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createEarlyGrabs, createMenuAim, createPanels, createPresence, MENU_AIM, type MenuSeen, createStay, createXrInput, lastHit, noteHit, pointsTo, type RayHit, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms, checkHallDoor } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "../../vendor/nswp/sdk/ui.js";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -1473,10 +1473,17 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     return gate && doorLit(gateFar(gate)) ? gate : null;
   };
   const controllers: THREE.Group[] = [];
-  // The short line and the dot on what a press would act on now (`createPressPointer`): the lead hand's, and only then.
-  // As the kit's worlds.
-  const pressPointer = createPressPointer(scene);
+  // Pointing at the kit's menus, whole (`createMenuAim`): the button a hand means, what is lit, the light tick, and the
+  // short line and dot, on what a press would act on now. As the kit's worlds.
+  const menus = createMenuAim(scene, {
+    crossing,
+    console: xrConsole,
+    // Made further down: asked for as they are used.
+    get panels() { return panels ?? undefined; },
+    tick: (hand) => input?.pulse(hand, ...MENU_AIM.tick),
+  });
   const triggerDown = [false, false];
+  const handSide: (XRHandedness | "")[] = ["", ""];
   const rigWas = rig.position.clone();
   let rigSpeed = 0;
   // Things with a meaning and people are looked for every third frame, in turns, as a flat pointer looks for things: a
@@ -1488,9 +1495,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     if (met) into.point.copy(met.point), into.facing.copy(met.facing);
     return into;
   };
-  const metPanel = keptHit();
   const metDoor = keptHit();
-  const pointedFrom = new THREE.Vector3();
   const metPlane = new THREE.Plane();
   let lookTick = 0;
   const lookedFor = <T,>(look: () => T | null, turn: number) => {
@@ -1528,6 +1533,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     const c = renderer.xr.getController(i);
     // A drag owns its trigger through release, even if the hand leaves the sheet.
     let captured = false;
+    c.addEventListener("connected", (e) => (handSide[i] = e.data.handedness));
+    c.addEventListener("disconnected", () => (handSide[i] = ""));
     c.addEventListener("selectstart", () => {
       leadHand.pressed(i);
       triggerDown[i] = true;
@@ -1557,18 +1564,17 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       if (captured || input?.claimed(i)) return; // that pinch picked something up; it wasn't a press
       state.lastSelect = i;
       const door = doorHit(aimAnyFrom(c)); // leaves the ray pointing where this hand points
-      // While the keyboard is up it is in front of everything, the console's own button included.
-      const key = panels?.keyboard.pick(raycaster) ?? null;
-      const button = key ? null : xrConsole.pick(raycaster);
-      const onPanel = key ?? (button ? null : (panels?.pick(raycaster) ?? null));
-      if (!button && !onPanel && paletteOpen()) return;
+      // What is lit is what is pressed: the same pick (`createMenuAim`), the button just beside the ray included. While
+      // the keyboard is up it is in front of everything, the console's own button included.
+      const on = menus.pick(raycaster);
+      if (!on && paletteOpen()) return;
       // A thing the scene said a meaning of, where this hand points ("Press the bell to start", a character that
       // talks): the trigger means it, as a click does. As the kit's worlds; before, a template world's things meant
       // nothing to a headset's trigger.
-      const meant = button || key || onPanel ? null : meantAt();
+      const meant = on ? null : meantAt();
       // The same rule as a click (`pressOf`): the console and the keyboard are a panel, and the hand that holds
       // something that does something has its trigger taken by it, on anything but a panel.
-      const hit = triggerHit(i, !!(button || key || onPanel), meant, !!roomPresence?.personAt(raycaster), door);
+      const hit = triggerHit(i, !!on, meant, !!roomPresence?.personAt(raycaster), door);
       let press = pressOf("trigger", hit);
       if (press.does === "item") {
         if (itemControls?.trigger(i)) return void input?.pulse(i, 0.4, 25);
@@ -1579,8 +1585,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       if (press.does === "mean") {
         if (meanThere(meant!)) input?.pulse(i, 0.5, 30);
       } else if (press.does === "panel") {
-        if (button) xrConsole.press(button);
-        else panels!.press((key ?? onPanel)!);
+        menus.press(on!);
       } else if (press.does === "person") roomPresence?.pressAt(raycaster);
       else if (press.does === "door") void go(gates[press.door]!);
       else if (press.does === "towards-door") {
@@ -2340,12 +2345,6 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     let going = null as readonly (readonly [number, number])[] | null;
     if (renderer.xr.isPresenting) {
       guard("looking", () => dragLook.update(dt, { walking: false, active: false }));
-      let button = null as string | null;
-      // Both hands may point: the lead hand's target is lit, and the other's only where the lead points at nothing. One
-      // thing lit, never two, and always what a press of the lead would press (NSWP docs/backlog/two-hands-one-aim.md).
-      let lit = null as number | null;
-      // What the pointer shows: the first hand with something a press would act on now.
-      let points = null as { hand: number; from: THREE.Vector3; hit: RayHit; thing: string } | null;
       const moved = Math.hypot(rig.position.x - rigWas.x, rig.position.z - rigWas.z);
       rigWas.copy(rig.position);
       // A jump isn't moving: over in one frame.
@@ -2357,64 +2356,72 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       const poses = controllers.map((c) =>
         c.visible ? { at: c.getWorldPosition(at).toArray() as [number, number, number], toward: c.getWorldDirection(toward).toArray() as [number, number, number] } : null,
       );
-      for (const hand of leadHand.order(poses, t)) {
-        const c = controllers[hand]!;
-        if (lit !== null) continue;
-        // The keyboard and the menu first, in a step of their own: pointing at them works whatever the rest does.
-        let onMenu = null as string | null;
-        let onPanel = null as string | null;
-        guard("pointing at the menu", () => {
-          rayFrom(c);
-          const key = panels!.keyboard.pick(raycaster);
-          onMenu = key ? null : xrConsole.pick(raycaster);
-          onPanel = key ?? (onMenu ? null : panels!.pick(raycaster));
-          // Read straight after the pick: the next one's hit takes its place.
-          if (onMenu || onPanel) keepHit(metPanel);
+      // Both hands may point: the lead hand's target is lit, and the other's where the lead is on nothing to press. One
+      // thing lit, never two, and always what a press of that hand would press (NSWP docs/backlog/two-hands-one-aim.md).
+      const order = leadHand.order(poses, t);
+      let seen = null as MenuSeen | null;
+      // What each hand asked is on of the world's. Both may be asked: only what the hand that has it is on is lit.
+      const onWorld: { gate: PortalGate | null; tile: typeof tile; spot: { x: number; z: number } | null }[] = [];
+      guard("pointing at the menu", () => {
+        seen = menus.update(dt, camera, order.map((hand) => ({ hand, side: handSide[hand]!, down: triggerDown[hand]! })), {
+          ray: (hand) => (rayFrom(controllers[hand]!), raycaster),
+          // On nothing of the kit's: a door, the floor, a thing with a meaning, a person.
+          world: (hand) => {
+            let found = null as { hit?: RayHit | null; what: string } | null;
+            let doorMet = undefined as ReturnType<typeof doorHit>;
+            guard("pointing at doors and the floor", () => {
+              // Cast once for each hand: near enough to choose, and for the pointer whatever the distance.
+              const met = aimAnyFrom(controllers[hand]!);
+              if (met) keepHit(metDoor);
+              doorMet = doorHit(met);
+              const gate = met && doorLit(gateFar(met)) ? met : null;
+              const offer = offerAt();
+              const spot = gate ? null : floorUnder();
+              onWorld[hand] = { gate, tile: offer, spot: spot && { x: spot.x, z: spot.z } };
+              // With a menu up, a hand on the floor behind it is on nothing.
+              if (offer || gate || (spot && !menuUp)) found = { what: gate ? "door" : offer ? "offer" : "floor" };
+            });
+            guard("what is pointed at by a hand", () => {
+              if (crossing.state !== "none") return;
+              rayFrom(controllers[hand]!);
+              const thing = menuUp ? null : thingFor(hand);
+              const person = menuUp ? null : personFor(hand);
+              if (!thing && !person && !doorMet) return;
+              const press = pressOf("trigger", triggerHit(hand, false, thing?.on ?? null, !!person, doorMet));
+              const does = press.does;
+              const hit = does === "mean" ? thing?.hit : does === "door" ? metDoor : does === "person" ? person?.hit : null;
+              // A hand by something it could take has the ring there, and not the line and dot as well.
+              if (hit && !input?.marking(hand) && pointsTo({ press, menuOpen: menuUp, speed: rigSpeed })) found = { hit, what: does };
+            });
+            return found;
+          },
+          shows: (hand) => crossing.state === "none" && !input?.marking(hand),
         });
-        let doorMet = undefined as ReturnType<typeof doorHit>;
-        guard("pointing at doors and the floor", () => {
-          // Cast once for each hand: near enough to choose, and for the pointer whatever the distance.
-          const met = aimAnyFrom(c);
-          if (met) keepHit(metDoor);
-          doorMet = doorHit(met);
-          const gate = met && doorLit(gateFar(met)) ? met : null;
-          const offer = offerAt();
-          if (offer) tile = offer;
-          if (onMenu || onPanel) return;
-          if (gate) aimed = gate;
-          const spot = gate ? null : floorUnder();
-          if (spot) {
-            reticle.position.set(spot.x, 0.02, spot.z);
-            reticle.visible = VISITOR_DEFAULTS.handPointers;
-            // Dim while the last step is still being paid for: a press now would do nothing.
-            (reticle.material as THREE.MeshBasicMaterial).opacity = pace.ready ? 0.8 : 0.22;
-          }
-          if (offer || gate || spot) lit = hand;
-        });
-        guard("what is pointed at by a hand", () => {
-          if (crossing.state !== "none") return;
-          rayFrom(c);
-          const panel = !!(onMenu || onPanel);
-          const inWorld = !panel && !menuUp;
-          const seen = inWorld ? thingFor(hand) : null;
-          const person = inWorld ? personFor(hand) : null;
-          if (!panel && !seen && !person && !doorMet) return;
-          const press = pressOf("trigger", triggerHit(hand, panel, seen?.on ?? null, !!person, doorMet));
-          const does = press.does;
-          const hit = does === "mean" ? seen?.hit : does === "door" ? metDoor : does === "person" ? person?.hit : panel ? metPanel : null;
-          // A hand by something it could take has the ring there, and not the line and dot as well.
-          if (hit && !input?.marking(hand) && pointsTo({ press, menuOpen: menuUp, speed: rigSpeed })) points = { hand, from: pointedFrom.copy(raycaster.ray.origin), hit, thing: does };
-        });
-        if (onMenu) button = onMenu;
-        else if (onPanel) panelAimed = onPanel;
-        if (onMenu || onPanel || points) lit = hand;
+      });
+      const on = seen?.on ?? null;
+      const its = on || seen?.hand == null ? undefined : onWorld[seen.hand];
+      if (its) {
+        aimed = its.gate;
+        tile = its.tile;
+        if (its.spot) {
+          reticle.position.set(its.spot.x, 0.02, its.spot.z);
+          reticle.visible = VISITOR_DEFAULTS.handPointers;
+          // Dim while the last step is still being paid for: a press now would do nothing.
+          (reticle.material as THREE.MeshBasicMaterial).opacity = pace.ready ? 0.8 : 0.22;
+        }
       }
-      pressPointer.update(dt, camera, points && { from: points.from, hit: points.hit, down: triggerDown[points.hand]! });
-      // For a trial: the hand whose target is lit, and what it is.
-      state.aimLit = { hand: lit, lead: leadHand.lead, menu: button, panel: panelAimed, points: points && points.thing };
-      guard("the menu", () => xrConsole.aim(button));
+      panelAimed = on?.of === "panel" ? on.id : null;
+      // For a trial: the hand whose target is lit, what it is, and what the line and dot say of it.
+      state.aimLit = {
+        hand: seen?.hand ?? null,
+        lead: leadHand.lead,
+        menu: on?.of === "menu" ? on.id : null,
+        panel: panelAimed,
+        points: !seen?.says || seen.says === "near" ? null : on ? "panel" : seen.what,
+        says: seen?.says ?? null,
+      };
     } else {
-      pressPointer.hide();
+      menus.hide();
       guard("walking and looking", () => {
         // Game controls have the visitor's movement when they are on, and aim from the middle of the view.
         if (fps!.update(dt)) {

@@ -706,6 +706,15 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   something. It knows doors, people, panels, the menu, and everything you name
   with `ctx.controls.means(…, { things })`. So name your things there rather
   than listening for `select` yourself, and draw no pointer of your own.
+  On the kit's menus it does more (the kit's `createMenuAim`): a light tick as
+  the hand comes onto a button, a press just beside a button is that button's,
+  and near an open menu a faint line shows the way to it. The kit knows which
+  of its own rows a press beside them may set off. From kit 0.180.0 a row of
+  yours, a button on a sheet or panel you draw, and a button on a crossing
+  card take only a press on themselves until they say they are harmless:
+  `ctx.controls.add({ id: "map", section: "game", label: "Show the map", careful: false, act: () => showMap() })`.
+  Say it of each that only opens, shows or changes something the same press
+  puts back, never of one that pays, sends, deletes, leaves or starts over.
 - **Saves.** `worldSaves()` from `nswp-sdk/three` keeps a visitor's progress: `load(slot?)`, `save(text, slot?)`, `clear(slot?)`. On their device at once, and with their account when they are signed in here: the first at once, then the newest at most every five minutes and as they leave. `save(text, slot, { now: true })` sends a save the visitor pressed for at once. Use it in place of `localStorage` for anything a visitor would want on their next device. Never put a key, a password or anything about another person in a save, and never try to read where one is kept: the visitor's signer decides that.
 - **Text.** `textSprite(text, color, widthInMetres)` from `nswp-sdk/three`.
   Labels cost one draw a page, not one each: `textSprite`, `speechSprite`,
@@ -812,7 +821,7 @@ understands:
 - **The visitor's main place (NSWP `docs/backlog/the-cyberspace-door.md`):** where their client names one (Cyberspace, under BitPortal), the Travel tab's first row goes there ("Go to Cyberspace"; "You are in …" when this is it), and the kit stands its door near the main entrance, in sight of it, on clear floor and clear of the scene's own doors (`mainDoorTries`), unless one of the scene's doors already leads there. Keep clear floor in view of the main entrance. Nowhere clear: it stands on the least blocked spot, with one `[nswp] The main door:` line in the console. `"mainDoor": false` in `world.json` leaves the door out; the row stays. `"mainDoor": { "at": [x, z] }` stands it there, with `facing` in degrees where it shouldn't face the main entrance, and `"centrepiece": { "at": [x, z], "half": metres }` is what it never stands in front of. It keeps off the notes `home.json` hangs, too.
 - **A door that didn't open says why:** the kit's `stayedLine(why)` has the words for each reason, and none where the visitor chose to stay. Don't write your own.
 - **One item a visitor followed a link to see (NSWP `protocol/02-doors.md`, "A door to one thing"):** where this world takes it, the kit's `itemInReach` stands it near where they arrive, for them alone. Nothing is bought, signed or held until they press it.
-- **Both hands pointing, one thing lit:** in a headset, what is lit is the lead hand's (the one that last pressed, or moved of itself; the kit's `createLeadHand`), and the other's only where the lead points at nothing (NSWP `docs/backlog/two-hands-one-aim.md`).
+- **Both hands pointing, one thing lit:** in a headset, what is lit is the lead hand's (the one that last pressed, or was clearly moved; the kit's `createLeadHand`), and the other's wherever the lead is on nothing to press: a hand that hangs and points at the floor never keeps the pointer from the one that points. The kit's `createMenuAim` decides it, and may ask `world(hand)` for both hands in one frame: light only what `seen.hand` is on, after `update` (NSWP `docs/backlog/two-hands-one-aim.md`).
 
 - **Every door in the Travel tab (the kit's `addDoorControls`; NSWP `docs/backlog/doors-03-details-and-travel.md`):** each door this world shows is listed there; chosen, it shows its card (its name, its address) and what its place offers, the same lines as its tiles, and "Travel here" takes it with `go`, the same way pointing at it does: through the visitor's Airlock. Its name and address come from relays when they answer, and otherwise from what `npm run doors` noted. A door in a world never says whether a site vouches for it: the Airlock does, on the way. Don't list doors in Travel any other way.
 
