@@ -76,7 +76,7 @@ import {
   takingMouse,
   unseenSwitch,
   watchFov
-} from "./shared-TXSKQJLR.js";
+} from "./shared-2MGH2GI2.js";
 import {
   LEAD_HAND,
   VALUE_EVERY_MS,
@@ -103,7 +103,7 @@ import {
   valueJson,
   valueName,
   valueWord
-} from "./shared-NGSBGMFF.js";
+} from "./shared-AYVXG4VA.js";
 import {
   beforeLeaving,
   leavingOnPurpose
@@ -9286,6 +9286,7 @@ function createMenuAim(parent, o) {
     holder = best && best.worth >= 2 ? best.hand.hand : null;
     if (holder === leads) claims = false;
     if (best?.worth === 3) holderOnAt = clock;
+    if (holder !== null && holder !== leads && !claims) lead.given(leads = holder);
     if (holder === null || holder === leads) lentAt = clock;
     else if (clock - lentAt >= LEAD_HAND.restS) lead.pressed(holder);
     return best?.worth ? best : null;
