@@ -2356,10 +2356,12 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       const poses = controllers.map((c) =>
         c.visible ? { at: c.getWorldPosition(at).toArray() as [number, number, number], toward: c.getWorldDirection(toward).toArray() as [number, number, number] } : null,
       );
-      // Both hands may point: the lead hand's target is lit, and the other's only where the lead points at nothing. One
-      // thing lit, never two, and always what a press of the lead would press (NSWP docs/backlog/two-hands-one-aim.md).
+      // Both hands may point: the lead hand's target is lit, and the other's where the lead is on nothing to press. One
+      // thing lit, never two, and always what a press of that hand would press (NSWP docs/backlog/two-hands-one-aim.md).
       const order = leadHand.order(poses, t);
       let seen = null as MenuSeen | null;
+      // What each hand asked is on of the world's. Both may be asked: only what the hand that has it is on is lit.
+      const onWorld: { gate: PortalGate | null; tile: typeof tile; spot: { x: number; z: number } | null }[] = [];
       guard("pointing at the menu", () => {
         seen = menus.update(dt, camera, order.map((hand) => ({ hand, side: handSide[hand]!, down: triggerDown[hand]! })), {
           ray: (hand) => (rayFrom(controllers[hand]!), raycaster),
@@ -2374,16 +2376,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
               doorMet = doorHit(met);
               const gate = met && doorLit(gateFar(met)) ? met : null;
               const offer = offerAt();
-              if (offer) tile = offer;
-              if (gate) aimed = gate;
               const spot = gate ? null : floorUnder();
-              if (spot) {
-                reticle.position.set(spot.x, 0.02, spot.z);
-                reticle.visible = VISITOR_DEFAULTS.handPointers;
-                // Dim while the last step is still being paid for: a press now would do nothing.
-                (reticle.material as THREE.MeshBasicMaterial).opacity = pace.ready ? 0.8 : 0.22;
-              }
-              // With a menu up, a hand on the floor behind it is on nothing: the other may be on the menu.
+              onWorld[hand] = { gate, tile: offer, spot: spot && { x: spot.x, z: spot.z } };
+              // With a menu up, a hand on the floor behind it is on nothing.
               if (offer || gate || (spot && !menuUp)) found = { what: gate ? "door" : offer ? "offer" : "floor" };
             });
             guard("what is pointed at by a hand", () => {
@@ -2404,6 +2399,17 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
         });
       });
       const on = seen?.on ?? null;
+      const its = on || seen?.hand == null ? undefined : onWorld[seen.hand];
+      if (its) {
+        aimed = its.gate;
+        tile = its.tile;
+        if (its.spot) {
+          reticle.position.set(its.spot.x, 0.02, its.spot.z);
+          reticle.visible = VISITOR_DEFAULTS.handPointers;
+          // Dim while the last step is still being paid for: a press now would do nothing.
+          (reticle.material as THREE.MeshBasicMaterial).opacity = pace.ready ? 0.8 : 0.22;
+        }
+      }
       panelAimed = on?.of === "panel" ? on.id : null;
       // For a trial: the hand whose target is lit, what it is, and what the line and dot say of it.
       state.aimLit = {
