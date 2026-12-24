@@ -1491,6 +1491,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     // A conversation's lines are found as a menu's rows are.
     own: openTalks,
     tick: (hand) => input?.pulse(hand, ...MENU_AIM.tick),
+    pressed: (hand) => input?.pulse(hand, ...MENU_AIM.pressed),
   });
   const triggerDown = [false, false];
   const handSide: (XRHandedness | "")[] = ["", ""];
@@ -1549,8 +1550,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       leadHand.pressed(i);
       triggerDown[i] = true;
       captured = false;
-      if (!paletteOpen()) return;
       aimFrom(c);
+      // A key of the keyboard is typed as the trigger goes down, and that press is nobody else's (`MenuAim.down`).
+      if (menus.down(raycaster, i)) return;
+      if (!paletteOpen()) return;
       const hit = xrConsole.pick(raycaster);
       const grab = hit && xrConsole.grabSlider?.(hit);
       if (grab) {
@@ -1560,6 +1563,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     });
     c.addEventListener("selectend", () => {
       triggerDown[i] = false;
+      menus.drop(i);
       slider.end(i);
     });
     if (VISITOR_DEFAULTS.handPointers) {
@@ -1574,6 +1578,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       if (captured || input?.claimed(i)) return; // that pinch picked something up; it wasn't a press
       state.lastSelect = i;
       const door = doorHit(aimAnyFrom(c)); // leaves the ray pointing where this hand points
+      if (menus.up(raycaster, i)) return; // that press was the keyboard's
       // What is lit is what is pressed: the same pick (`createMenuAim`), the button just beside the ray included. While
       // the keyboard is up it is in front of everything, the console's own button included.
       const on = menus.pick(raycaster);
@@ -1663,6 +1668,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   panels = createPanels({ scene, camera, accent: controls.theme.accent, input, keep: `nswp-world:${location.pathname}:panels`, session: () => renderer.xr.getSession() });
   addPanelControls(controls, panels, { presenting: () => renderer.xr.isPresenting, kept: true });
   hooks.panels = panels;
+  // Names a listener may be told to expect, as they speak to the keyboard.
+  panels.keyboard.voice.names = [config.world.title, "BitPortal"];
   // A scene's own panels, asked for before the panels were made: there for every visitor, kept by none of them.
   hangIn = panels;
   for (const [content, place] of toHang) panels.open(content, { ...(place ? { place } : {}), keep: false });
@@ -2344,8 +2351,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     guard("hands and the menu button", () => input!.update(dt));
     guard("panels", () => {
       panels!.update(t, dt);
-      // The keyboard and the library's board come up where the console is: it steps aside for them.
-      const busy = panels!.keyboard.open || panels!.library.showing;
+      // A field of the menu's own is written in on the menu, with the keys under it. A keyboard for anything else and the
+      // library's board come up where the console is: it steps aside for them.
+      const busy = (panels!.keyboard.open && !panels!.keyboard.inMenu) || panels!.library.showing;
       if (busy && !wasBusy) xrConsole.setOpen(false);
       wasBusy = busy;
       words.tend();
@@ -2518,7 +2526,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     guard("the menu", () => {
       xrConsole.update(dt, camera, renderer.xr.isPresenting);
       slider.update();
-      if (panels!.keyboard.open) xrConsole.group.visible = false;
+      if (panels!.keyboard.open && !panels!.keyboard.inMenu) xrConsole.group.visible = false;
     });
     guard("what is pointed at", () => {
       // Say what is being pointed at, in the words on its sign.

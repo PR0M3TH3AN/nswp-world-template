@@ -697,6 +697,12 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   at their own press, never as they arrive, and never for a password or a key.
   Words you show to other people are a stranger's: draw them as text, never as
   HTML.
+- **A row to write in, in the menu** (`kind: "field"`). In a headset its keys
+  are on the menu itself. Say what it holds now, `holds: () => sign.words`,
+  so that it opens with that and one letter can be changed. `fits` brings
+  keys that fit: `"number"`, `"color"`, or `"plain"` for an address or a
+  search. `does: "Save"` names the key that ends it. Words not sent are kept
+  only where the row says what they are about, `about: () => sign.id`.
 - **The visitor's position** is `ctx.camera.getWorldPosition(v)`. It works the
   same in VR and on a flat screen.
 - **Your own interactions.** A click on something solid never steps: the
