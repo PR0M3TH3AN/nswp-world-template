@@ -57,7 +57,7 @@ import {
   taken,
   throughDoorway,
   wireFrameGeometry
-} from "./shared-RSGOS7CS.js";
+} from "./shared-JVGUXHHN.js";
 import "./shared-CYRHXFX7.js";
 import "./shared-DJYMCBLA.js";
 import {
