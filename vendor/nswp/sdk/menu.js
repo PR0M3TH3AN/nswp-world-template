@@ -13,12 +13,12 @@ import {
   setDrawnAtOwnSize,
   sizeSwitch,
   soundNoteAbove
-} from "./shared-GTYR7XQD.js";
+} from "./shared-GC6HP2NM.js";
 import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-XB3BB5OY.js";
+} from "./shared-HOHWAV7H.js";
 import "./shared-KHIETB6Q.js";
 import {
   VISITOR_SWITCHES,
@@ -31,7 +31,7 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-PUM75HAZ.js";
+} from "./shared-TXSKQJLR.js";
 import "./shared-NGSBGMFF.js";
 import "./shared-KZVZT63N.js";
 import "./shared-36B4AUSG.js";
@@ -43,7 +43,7 @@ import {
   helpReadsLog,
   helpWords,
   standardTab
-} from "./shared-COWFK2Y4.js";
+} from "./shared-KCJLUY3H.js";
 import {
   coloursFromLook,
   mixHex
