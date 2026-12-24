@@ -1,7 +1,4 @@
 import {
-  clientBelieved
-} from "./shared-AYVXG4VA.js";
-import {
   headsetBrowser,
   heldMeaning,
   plainPress,
@@ -9,7 +6,10 @@ import {
   setShowsPictures,
   showsChat,
   showsPictures
-} from "./shared-KCJLUY3H.js";
+} from "./shared-64KX67UY.js";
+import {
+  clientBelieved
+} from "./shared-QGIXZDOW.js";
 import {
   arrivedSettings,
   clientMouse,
