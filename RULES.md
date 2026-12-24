@@ -260,6 +260,9 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   //   arm is raised and the menu shut), ctx.gameHealth() is { value, full } in play or undefined, ctx.gameItems() says
   //   items may be used here, ctx.crossingActive() that a crossing's walls are up (stop the HUD), ctx.gamePosition()
   //   where the visitor stands (the rig; ctx.camera is the head).
+  // ctx.comfort: how the visitor moves in a headset, theirs to choose and yours only to read: `move` and `turn` are
+  //   "smooth" or "steps", `moveHand` the hand whose stick walks. Read it each time, as in "which stick walks" on a
+  //   sign of yours (`ctx.comfort?.moveHand ?? "left"`); it can change at any moment, and is undefined at first.
   return {
     update(t, dt) { /* every frame; t and dt are in seconds */ },
     canStand(x, z) { return true; }, // false inside walls and past edges
