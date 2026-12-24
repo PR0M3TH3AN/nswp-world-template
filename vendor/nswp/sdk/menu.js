@@ -13,13 +13,13 @@ import {
   setDrawnAtOwnSize,
   sizeSwitch,
   soundNoteAbove
-} from "./shared-GC6HP2NM.js";
+} from "./shared-5UXRWOMG.js";
 import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-HOHWAV7H.js";
-import "./shared-KHIETB6Q.js";
+} from "./shared-R2HNCATE.js";
+import "./shared-QG3Q7UX4.js";
 import {
   VISITOR_SWITCHES,
   addDeskControls,
@@ -31,9 +31,7 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-2MGH2GI2.js";
-import "./shared-AYVXG4VA.js";
-import "./shared-KZVZT63N.js";
+} from "./shared-RQOVJJ4F.js";
 import "./shared-36B4AUSG.js";
 import {
   BAR_FIRST,
@@ -43,12 +41,13 @@ import {
   helpReadsLog,
   helpWords,
   standardTab
-} from "./shared-KCJLUY3H.js";
+} from "./shared-64KX67UY.js";
 import {
   coloursFromLook,
   mixHex
 } from "./shared-MHG6CCPB.js";
-import "./shared-UH2BJWI5.js";
+import "./shared-QGIXZDOW.js";
+import "./shared-KZVZT63N.js";
 import {
   arriveWith,
   changeSettings,
@@ -156,6 +155,11 @@ function createLending(say, controls) {
   let lastText = "";
   let lastAt = -Infinity;
   let timer = null;
+  const conversations = /* @__PURE__ */ new Map();
+  const lettersId = (section, about) => {
+    if (!conversations.has(about)) conversations.set(about, conversations.size + 1);
+    return `${section}-letters-${conversations.get(about)}`;
+  };
   let couldnt = "";
   const describe = () => {
     if (!lent) return null;
@@ -179,7 +183,7 @@ function createLending(say, controls) {
     const tab = { id: s.id, label: s.label, ...s.icon ? { icon: s.icon } : {}, ...s.note ? { note: s.note } : {}, rows };
     const l = view.letters;
     if (l.ready && lent.letters()) {
-      const id = `${s.id}-letters`;
+      const id = lettersId(s.id, lent.from.letters.about());
       next.set(id, "letters");
       tab.letters = {
         id,
@@ -233,6 +237,11 @@ function createLending(say, controls) {
       sayNow();
     },
     press(id, typed) {
+      if (lent && typed !== void 0 && lent.letters() && id.startsWith(`${lent.section}-letters-`) && id !== lettersId(lent.section, lent.from.letters.about())) {
+        couldnt = "Not sent: another conversation is open now.";
+        changed();
+        return false;
+      }
       const kind = lent ? pressable.get(id) : void 0;
       if (!lent || !kind) return false;
       if (kind === "button") {

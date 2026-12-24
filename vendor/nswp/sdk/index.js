@@ -25,6 +25,7 @@ import {
   hintAsked,
   keptElsewhere,
   learnFileHosts,
+  mayFetchUnasked,
   namedHere,
   onFileHostsChange,
   ownHostsOnly,
@@ -40,11 +41,8 @@ import {
   underBitPortal,
   watchBrought,
   whyStayed
-} from "./shared-AYVXG4VA.js";
+} from "./shared-QGIXZDOW.js";
 import "./shared-KZVZT63N.js";
-import {
-  mayFetchUnasked
-} from "./shared-UH2BJWI5.js";
 import {
   arriveWith,
   arrivedSettings,
