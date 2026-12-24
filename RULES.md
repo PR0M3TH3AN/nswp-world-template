@@ -706,6 +706,11 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   something. It knows doors, people, panels, the menu, and everything you name
   with `ctx.controls.means(…, { things })`. So name your things there rather
   than listening for `select` yourself, and draw no pointer of your own.
+  On the kit's menus it does more (the kit's `createMenuAim`): a light tick as
+  the hand comes onto a button, a press just beside a button is that button's,
+  and near an open menu a faint line shows the way to it. A row that leaves,
+  deletes or pays, under a label that doesn't start with such a word, says
+  `careful: true`: it is only pressed on itself.
 - **Saves.** `worldSaves()` from `nswp-sdk/three` keeps a visitor's progress: `load(slot?)`, `save(text, slot?)`, `clear(slot?)`. On their device at once, and with their account when they are signed in here: the first at once, then the newest at most every five minutes and as they leave. `save(text, slot, { now: true })` sends a save the visitor pressed for at once. Use it in place of `localStorage` for anything a visitor would want on their next device. Never put a key, a password or anything about another person in a save, and never try to read where one is kept: the visitor's signer decides that.
 - **Text.** `textSprite(text, color, widthInMetres)` from `nswp-sdk/three`.
   Labels cost one draw a page, not one each: `textSprite`, `speechSprite`,
