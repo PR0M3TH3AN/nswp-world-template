@@ -1,6 +1,6 @@
 import {
   clientBelieved
-} from "./shared-NBWTN3RI.js";
+} from "./shared-NGSBGMFF.js";
 import {
   headsetBrowser,
   heldMeaning,
