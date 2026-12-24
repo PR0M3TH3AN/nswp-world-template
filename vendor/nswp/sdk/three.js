@@ -9,6 +9,7 @@ import {
   CARD,
   CASUAL_COMFORT,
   CHAMBER_ORDER,
+  COMMENT_SAID,
   DEFAULT_COMFORT,
   DETAILS,
   DOOR_STAYED,
@@ -58,6 +59,7 @@ import {
   PORTAL_WATER,
   PRESS_POINTER,
   RUN_PAST,
+  SAID_MORE,
   SAVE_NEWS,
   SIGN,
   SITE_CHECK_KEPT_MS,
@@ -75,6 +77,7 @@ import {
   addAchievementControls,
   addBagControls,
   addCameraControls,
+  addCommentTool,
   addFollowingControls,
   addGateControls,
   addItemControls,
@@ -234,6 +237,7 @@ import {
   salePrice,
   scriptAllowed,
   seekPass,
+  sendCommentToAgents,
   setLabelText,
   setPortalPicture,
   setShowsBought,
@@ -273,7 +277,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-FDQOJQBD.js";
+} from "./shared-RSGOS7CS.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -289,8 +293,8 @@ import "./shared-DJYMCBLA.js";
 import {
   addDoorControls,
   vouchedWords
-} from "./shared-WRIWGO23.js";
-import "./shared-S4SLQV5Z.js";
+} from "./shared-DOYUWFE5.js";
+import "./shared-HUMG7YKW.js";
 import {
   CUES,
   DebugLog,
@@ -312,7 +316,7 @@ import {
   searchWavlake,
   wavlakeMatch,
   wavlakeSong
-} from "./shared-GTYR7XQD.js";
+} from "./shared-GC6HP2NM.js";
 import "./shared-KHIETB6Q.js";
 import {
   CROUCH_DROP,
@@ -356,7 +360,7 @@ import {
   takingMouse,
   visitorFov,
   watchFov
-} from "./shared-PUM75HAZ.js";
+} from "./shared-TXSKQJLR.js";
 import {
   LEAD_HAND,
   createLeadHand,
@@ -378,7 +382,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-COWFK2Y4.js";
+} from "./shared-KCJLUY3H.js";
 import "./shared-MHG6CCPB.js";
 import {
   askOwn,
@@ -467,6 +471,7 @@ export {
   CASUAL_COMFORT,
   CHAMBER_ORDER,
   CLICKED_MEANINGS,
+  COMMENT_SAID,
   CROUCH_DROP,
   CROUCH_EASE_S,
   CROUCH_PACE,
@@ -552,6 +557,7 @@ export {
   PRESS_POINTER,
   RUN,
   RUN_PAST,
+  SAID_MORE,
   SAVE_NEWS,
   SIGN,
   SITE_CHECK_KEPT_MS,
@@ -577,6 +583,7 @@ export {
   addAchievementControls,
   addBagControls,
   addCameraControls,
+  addCommentTool,
   addDeskControls,
   addDoorControls,
   addFollowingControls,
@@ -817,6 +824,7 @@ export {
   scriptAllowed,
   searchWavlake,
   seekPass,
+  sendCommentToAgents,
   sendWell,
   sessionFeatures,
   sessionInit,

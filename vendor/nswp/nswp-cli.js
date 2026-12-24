@@ -2983,7 +2983,7 @@ var VISITOR_DEFAULTS = Object.freeze({
   notificationSounds: false
 });
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.180.0";
+var KIT_VERSION = "0.181.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -7273,6 +7273,9 @@ var ITEM_BOX_HTML = `<!doctype html>
 })();
 </script>
 `;
+
+// packages/core/dist/spatial-comment.js
+var DAY = 24 * 3600;
 
 // packages/core/dist/list.js
 var LIST_LIMITS = { worlds: 200, titleChars: 200, descriptionChars: 1e3, ahead: 600 };

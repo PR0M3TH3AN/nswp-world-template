@@ -1990,6 +1990,7 @@ function addSoundControls(controls, sounds, opts = {}) {
     songs.forEach(
       (s, i) => controls.add({
         id: listed2[i],
+        careful: false,
         section: "sound",
         icon: "note",
         on: () => sounds.jukebox.playing && sounds.jukebox.current?.id === s.id,

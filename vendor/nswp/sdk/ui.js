@@ -10,12 +10,12 @@ import {
   pigments,
   signInHere,
   vouchedWords
-} from "./shared-WRIWGO23.js";
+} from "./shared-DOYUWFE5.js";
 import {
   mountHud,
   mountMenu,
   portHere
-} from "./shared-XB3BB5OY.js";
+} from "./shared-HOHWAV7H.js";
 import {
   markSvg
 } from "./shared-KHIETB6Q.js";
@@ -47,7 +47,7 @@ import {
   setShowsPictures,
   showsChat,
   showsPictures
-} from "./shared-COWFK2Y4.js";
+} from "./shared-KCJLUY3H.js";
 import {
   DEFAULT_THEME,
   LOOK_CONTRAST,
