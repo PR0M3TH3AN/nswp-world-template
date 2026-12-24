@@ -277,7 +277,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-JVGUXHHN.js";
+} from "./shared-24KCE33Z.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -360,12 +360,12 @@ import {
   takingMouse,
   visitorFov,
   watchFov
-} from "./shared-TXSKQJLR.js";
+} from "./shared-2MGH2GI2.js";
 import {
   LEAD_HAND,
   createLeadHand,
   noteWorld
-} from "./shared-NGSBGMFF.js";
+} from "./shared-AYVXG4VA.js";
 import "./shared-KZVZT63N.js";
 import {
   CLICKED_MEANINGS,
