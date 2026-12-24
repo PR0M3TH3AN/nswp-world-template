@@ -1,6 +1,6 @@
 import {
   controlsOf
-} from "./shared-COWFK2Y4.js";
+} from "./shared-KCJLUY3H.js";
 
 // packages/sdk/src/ui/game-layout.ts
 var gameRoles = ["health", "stamina", "other", "toolbar", "inventory", "map", "craft", "menu"];

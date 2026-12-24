@@ -1,10 +1,10 @@
 import {
   LENT,
   createLentTab
-} from "./shared-S4SLQV5Z.js";
+} from "./shared-HUMG7YKW.js";
 import {
   visitorsOwnRow
-} from "./shared-PUM75HAZ.js";
+} from "./shared-TXSKQJLR.js";
 import "./shared-NGSBGMFF.js";
 import "./shared-KZVZT63N.js";
 import {
@@ -20,7 +20,7 @@ import {
   loadPicture,
   plainPress,
   viewCovers
-} from "./shared-COWFK2Y4.js";
+} from "./shared-KCJLUY3H.js";
 import "./shared-MHG6CCPB.js";
 import "./shared-UH2BJWI5.js";
 import {
@@ -327,7 +327,7 @@ function portAbove(controls, opts = {}) {
   };
   const buttonsOnView = () => {
     const px = (n) => Math.min(MENU_LIMITS.covers, Math.max(0, Math.round(n)));
-    const boxes = viewCovers(["buttons"]).map((b) => ({ x: px(b.x), y: px(b.y), width: px(b.w), height: px(b.h) })).filter((b) => b.width > 0 && b.height > 0).slice(0, MENU_LIMITS.buttons);
+    const boxes = viewCovers(["buttons", "card"]).map((b) => ({ x: px(b.x), y: px(b.y), width: px(b.w), height: px(b.h) })).filter((b) => b.width > 0 && b.height > 0).slice(0, MENU_LIMITS.buttons);
     return boxes.length ? { buttons: boxes } : {};
   };
   let toldNoSignOut = false;
@@ -570,6 +570,7 @@ function portAbove(controls, opts = {}) {
   };
   const stopOpening = controls.onSignal((name) => {
     if (name === "openMenu" && has) tell("menu");
+    if (name === "closeMenu" && has && open) tell("summon");
   });
   const swallow = (e) => {
     if (has && isSummons(e, plainPress)) e.stopImmediatePropagation();
