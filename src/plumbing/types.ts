@@ -17,6 +17,8 @@ export interface WorldConfig {
    * `{ "at": [x, z] }` stands it there instead, with `facing` in degrees where it shouldn't face the main entrance.
    */
   mainDoor?: boolean | { at: [number, number]; facing?: number };
+  /** False for a world with comments of its own: no "Comment to an agent" in the menu. Left out, every visitor has it. */
+  comments?: boolean;
   /**
    * What this world is about, on the floor: where its middle is (x, z), and half its width in metres (1 if left out).
    * The door to the main place never stands in front of it.

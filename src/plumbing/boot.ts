@@ -592,6 +592,13 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   };
   // Characters that talk (`ctx.talk`), moved each frame; and the visitor's stories, in their saves, once asked for.
   const talks = new Set<Talk>();
+  const talksUp: Talk[] = [];
+  /** Those with their panel up now: kept in one list, since it is asked for several times a frame. */
+  const openTalks = (): readonly Talk[] => {
+    talksUp.length = 0;
+    for (const talk of talks) if (talk.isOpen) talksUp.push(talk);
+    return talksUp;
+  };
   const talkFaces = new Map<Talk, { speaking(seconds: number): void; isSpeaking?: boolean }>();
   let stories: Promise<StoryStore> | null = null;
   // A scene may query its controls synchronously in buildScene. Keep editor
@@ -1481,6 +1488,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     console: xrConsole,
     // Made further down: asked for as they are used.
     get panels() { return panels ?? undefined; },
+    // A conversation's lines are found as a menu's rows are.
+    own: openTalks,
     tick: (hand) => input?.pulse(hand, ...MENU_AIM.tick),
   });
   const triggerDown = [false, false];
@@ -2190,6 +2199,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     onState: (s) => (state.xr = s),
     ...(backToHeadset ? { arrived: { title: config.world.title } } : {}),
     onOffer: (showing) => (offered = showing),
+    ...(config.comments === false ? { comments: false as const } : {}),
     // Who they are and how they look are their own client's to keep. They leave by the crossing's room, as through
     // any door, and come back the same way: in the room they were in, moving as they were.
     leaving: async (to) => {
@@ -2449,6 +2459,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
         if (fps!.enabled || panelAimed || aimed || tile || currentForm() === "touch") thingKept = null;
         else if (thingTick++ % 3 === 0) thingKept = meantAt();
         thingAimed = thingKept;
+        // The line of a conversation under a mouse is marked, as a hand's is in a headset.
+        if (!fps!.enabled && !panelAimed && currentForm() !== "touch") for (const talk of openTalks()) talk.aim(talk.pick(raycaster));
         // Moving the intense way, the pointer's picture is the kit's to hide: the middle of the view is what points.
         if (!fps!.enabled) renderer.domElement.style.cursor = aimed || panelAimed || thingAimed ? "pointer" : "grab";
         // The casual way, with a pointer that hovers: a ring on the floor where a press would take them. With a finger
