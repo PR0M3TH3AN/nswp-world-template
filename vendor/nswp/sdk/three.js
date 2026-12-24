@@ -277,7 +277,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-RSGOS7CS.js";
+} from "./shared-JVGUXHHN.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
