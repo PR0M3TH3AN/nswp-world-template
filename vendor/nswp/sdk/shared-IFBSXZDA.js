@@ -1,10 +1,19 @@
 import {
+  CROSSING_SIGN,
+  HYPERSPACE,
+  crossingGround,
+  drawCrossingSign,
+  heldFront,
+  hyperspaceClock,
+  hyperspaceField,
   offerHeadset,
+  prefersReducedMotion,
   sayInputSources,
   sessionInit,
   takeArrival,
-  whenSessionGranted
-} from "./shared-CYRHXFX7.js";
+  whenSessionGranted,
+  wrapWhole
+} from "./shared-UOSLP5EE.js";
 import {
   DialogueRunner
 } from "./shared-DJYMCBLA.js";
@@ -863,47 +872,6 @@ function mainDoorFrameGeometry() {
   frameGeometry = b.geometry();
   return frameGeometry;
 }
-var hyperspaceField = `
-      float hash(float n){ return fract(sin(n * 12.9898) * 43758.5453); }
-      vec3 hyperspace(vec3 D, vec2 o, float axial, bool surrounding){
-        float into = abs(D.z) + 1e-4;
-        vec2 dxy = D.xy;
-        vec3 c = uBlue * 0.05;
-        float a = dot(dxy, dxy) + 1e-6;
-        for (int i = 0; i < 3; i++) {
-          if (float(i) >= uLayers) break;
-          float fi = float(i);
-          float R = 1.5 + fi * 0.75;
-          float b = dot(o, dxy);
-          float cc = dot(o, o) - R * R;
-          float t = (-b + sqrt(max(b * b - a * cc, 0.0))) / a;
-          vec2 q = o + dxy * t;
-          // Signed distance keeps the same particles continuous through the side view.
-          float w = surrounding ? axial + t * D.z : t * into;
-          float ang = atan(q.y, q.x) / 6.2831853 + 0.5;
-          float N = 70.0 + fi * 40.0;
-          float cell = floor(ang * N);
-          float h = hash(cell + fi * 101.0);
-          float across = abs(fract(ang * N) - 0.5);
-          float line = 1.0 - smoothstep(0.0, 0.18, across);
-          float seg = fract(w * (0.07 + 0.05 * h) + uTime * (0.55 + 0.6 * h) + h * 9.0);
-          float streak = (1.0 - smoothstep(0.0, 0.42, seg)) * smoothstep(0.0, 0.03, seg) * step(0.35, h);
-          float fade = exp(-abs(w) * 0.045);
-          if (!surrounding) fade *= smoothstep(0.0, 1.2, w);
-          vec3 tint = mix(uBlue * 1.25, vec3(0.85, 0.94, 1.0), streak * streak * 0.6 + 0.1 * h);
-          c += tint * line * streak * fade * (1.1 - fi * 0.22);
-          // Diffuse blue light only. No opaque surface at the particle radii.
-          c += uBlue * 0.05 * fade * (1.0 - fi * 0.3);
-        }
-        // Far away, down the axis: a dark heart with a few still stars.
-        float far = 1.0 - smoothstep(0.0, 0.35, length(dxy) / into);
-        vec2 sp = D.xy / into * 45.0;
-        vec2 sc = floor(sp);
-        float star = step(0.9, hash(sc.x + sc.y * 57.0)) * (1.0 - smoothstep(0.0, 0.12, length(fract(sp) - 0.5)));
-        c = mix(c, vec3(0.0, 0.005, 0.02) + star * vec3(0.55, 0.7, 1.0) * 0.5, far * 0.85);
-        return c;
-      }`;
-var hyperspaceClocks = /* @__PURE__ */ new WeakMap();
 function hyperspaceMaterial(detail = "full") {
   return new THREE2.ShaderMaterial({
     side: THREE2.DoubleSide,
@@ -11348,18 +11316,6 @@ function addVrWayControls(controls, opts = {}) {
   controls.add(...vrWalletActions(controls), ...vrFilesActions(controls));
 }
 
-// packages/sdk/src/reduced-motion.ts
-var reducedMotionQuery = null;
-function prefersReducedMotion() {
-  try {
-    if (typeof matchMedia !== "function") return false;
-    if (reducedMotionQuery?.from !== matchMedia) reducedMotionQuery = { from: matchMedia, query: matchMedia("(prefers-reduced-motion: reduce)") };
-    return reducedMotionQuery.query.matches;
-  } catch {
-    return false;
-  }
-}
-
 // packages/sdk/src/own-grips.ts
 import * as THREE24 from "three";
 var HAND_READING = { pinchClosed: 0.015, pinchOpen: 0.06, curlOpen: 0.95, curlClosed: 0.5 };
@@ -20864,7 +20820,7 @@ function checkHallDoor(door) {
     const list = parseListEvent(door.listedBy, { requireSigned: true });
     if (list.ok && list.value.worlds.includes(coordinate)) listedBy = shortNpub4(door.listedBy.pubkey);
   }
-  const offers = world ? worldOffers({ modes: world.modes, capabilities: world.capabilities, ...world.items ? { items: world.items } : {}, ...world.access?.length ? { access: world.access } : {} }) : null;
+  const offers = world ? worldOffers(world) : null;
   return { world, coordinate, offers, listedBy };
 }
 function followHall(hall, page) {
@@ -21770,7 +21726,7 @@ function createXrInput(opts) {
         if (!thing.far || !thing.object.visible || isHeld(thing.object)) continue;
         box2.setFromObject(thing.object).getBoundingSphere(ball);
         const along = ball.center.clone().sub(raycaster.ray.origin).dot(raycaster.ray.direction);
-        if (along <= 0 || (thing.farReach === void 0 ? along > FAR_REACH : camera.getWorldPosition(eyesAt).distanceTo(ball.center) > thing.farReach)) continue;
+        if (along <= 0 || (thing.farReach === void 0 ? along > FAR_REACH : camera.getWorldPosition(eyesAt2).distanceTo(ball.center) > thing.farReach)) continue;
         const off = raycaster.ray.distanceToPoint(ball.center);
         if (off > ball.radius + 0.04 + along * 0.02) continue;
         if (off / along < closest) [best, closest] = [thing, off / along];
@@ -21884,7 +21840,7 @@ function createXrInput(opts) {
   });
   const marks = [null, null];
   const buzzedAt = [-Infinity, -Infinity];
-  const eyesAt = new THREE42.Vector3();
+  const eyesAt2 = new THREE42.Vector3();
   const carried = { middle: new THREE42.Vector3(), at: new THREE42.Vector3(), turn: new THREE42.Quaternion() };
   const lookAt = new THREE42.Vector3();
   const placeAt = new THREE42.Vector3();
@@ -21956,7 +21912,7 @@ function createXrInput(opts) {
       if (!now && !marks[slot]) return;
       const mark = marks[slot] ??= createGrabMark(opts.scene, accent);
       if (!renderer.xr.isPresenting || held2.has(slot)) mark.hide();
-      else mark.update(dt, camera.getWorldPosition(eyesAt), now, opts.controls?.theme.motion ?? true);
+      else mark.update(dt, camera.getWorldPosition(eyesAt2), now, opts.controls?.theme.motion ?? true);
     });
   };
   let aiming = [];
@@ -26571,42 +26527,6 @@ var S2 = SHEET_LOOK.text.size;
 var LH2 = SHEET_LOOK.text.line;
 var ADDRESS = 1.15;
 var cardFont = (part, scale = 1) => part === "title" ? `600 ${1.3 * S2 * scale}px ${SHEET_LOOK.text.family}` : part === "address" ? `400 ${ADDRESS * S2 * scale}px ${SHEET_LOOK.text.mono}` : part === "button" ? `600 ${1.05 * S2 * scale}px ${SHEET_LOOK.text.family}` : `500 ${S2 * scale}px ${SHEET_LOOK.text.family}`;
-function wrapWhole(measure2, text, f, width) {
-  const out = [];
-  const fits2 = (s) => measure2(s, f) <= width + 0.01;
-  const breakWord = (word) => {
-    const parts = [];
-    let rest = word;
-    while (rest && !fits2(rest)) {
-      let n = 1;
-      while (n < rest.length && fits2(rest.slice(0, n + 1))) n++;
-      const soft2 = Math.max(...["/", ".", "?", "&", "="].map((c) => rest.slice(0, n).lastIndexOf(c)));
-      let cut = soft2 > 0 && soft2 + 1 < n ? soft2 + 1 : n;
-      while (cut > 1 && rest[cut - 1] === "-") cut--;
-      if (rest[cut - 1] === "-") cut = n;
-      parts.push(rest.slice(0, cut));
-      rest = rest.slice(cut);
-    }
-    if (rest) parts.push(rest);
-    return parts;
-  };
-  for (const para of String(text).split("\n")) {
-    let line = "";
-    for (const word of para.split(/ +/)) {
-      const next = line ? `${line} ${word}` : word;
-      if (fits2(next)) {
-        line = next;
-        continue;
-      }
-      if (line) out.push(line);
-      const pieces = breakWord(word);
-      line = pieces.pop() ?? "";
-      out.push(...pieces);
-    }
-    out.push(line);
-  }
-  return out;
-}
 function layCard2(m, countdown, measure2) {
   const W4 = CARD.width;
   const P = CARD.pad;
@@ -26865,6 +26785,14 @@ var fragmentShader = `
     gl_FragColor = vec4(c, alpha);
     #include <colorspace_fragment>
   }`;
+var oneEye = new THREE48.Vector3();
+function eyesAt(renderer, camera, out) {
+  const eyes = renderer.xr.isPresenting ? renderer.xr.getCamera().cameras : [];
+  if (eyes.length < 2) return camera.getWorldPosition(out);
+  out.set(0, 0, 0);
+  for (const eye2 of eyes) out.addScaledVector(oneEye.setFromMatrixPosition(eye2.matrixWorld), 1 / eyes.length);
+  return out;
+}
 function wormhole(scene, camera) {
   const backdrop = new THREE48.Scene();
   backdrop.name = "nswp-wormhole";
@@ -26925,13 +26853,15 @@ function wormhole(scene, camera) {
     if (drawn5 === scene) views.add(eye2);
   };
   const clear = new THREE48.Color();
+  const ground = new THREE48.Color(`rgb(${HYPERSPACE.ground.join(",")})`);
+  const clock = hyperspaceClock();
   const foreground = new THREE48.Scene();
   foreground.name = "nswp-crossing-controls";
   let available = true;
   return {
     approach(surface, side = 1, mix = 0) {
       approaching = false;
-      if (!surface || mix <= 0.56 || hyperspaceClocks.has(surface.frame)) return;
+      if (!surface || mix <= 0.56) return;
       const { frame: frame3, profile: p } = surface;
       profile.set(p.width / 2, p.height, p.shape === "rect" ? p.height : p.spring);
       blend.value = THREE48.MathUtils.smoothstep(mix, 0.56, 0.96);
@@ -26940,10 +26870,10 @@ function wormhole(scene, camera) {
       pane.matrixWorldNeedsUpdate = true;
       approaching = true;
     },
-    world(renderer, draw2, step) {
+    world(renderer, draw2, moving, step) {
       if (!approaching || !available) return draw2();
       uniforms.uLayers.value = renderer.xr.isPresenting ? 2 : layers2;
-      uniforms.uTime.value += Math.min(0.1, Math.max(0, step));
+      uniforms.uTime.value = clock(step, moving);
       scene.add(pane);
       try {
         draw2();
@@ -26967,8 +26897,6 @@ function wormhole(scene, camera) {
           normal.multiplyScalar(-side);
           front.copy(normal);
         }
-        const clock = hyperspaceClocks.get(gate);
-        if (clock) uniforms.uTime.value = clock();
         origin.set(0, (surface?.profile.height ?? MAIN_DOOR_HEIGHT) / 2, 0).applyMatrix4(gate.matrixWorld);
       }
       if (camera.parent) inverse2.copy(camera.parent.matrixWorld).invert();
@@ -26976,6 +26904,18 @@ function wormhole(scene, camera) {
       localOrigin.copy(origin).applyMatrix4(inverse2);
       localFront.copy(front).transformDirection(inverse2);
     },
+    /** The quiet room (arrive.ts) drew these stars in this session before now: they go on running the same way. */
+    goOn(renderer) {
+      const held2 = renderer.xr.isPresenting ? heldFront() : null;
+      if (!held2) return false;
+      renderer.xr.updateCamera(camera);
+      eyesAt(renderer, camera, localOrigin);
+      if (camera.parent) localOrigin.applyMatrix4(inverse2.copy(camera.parent.matrixWorld).invert());
+      localFront.set(held2[0], 0, held2[1]);
+      return true;
+    },
+    /** The level way the stars come from, in the space the camera stands in (its rig's). */
+    far: localFront,
     warm(renderer) {
       try {
         backdrop.add(pane);
@@ -27016,7 +26956,7 @@ function wormhole(scene, camera) {
         renderer.shadowMap.enabled = false;
         if (scissor) renderer.setScissorTest(false);
         if (opening <= 0) {
-          renderer.setClearColor(331040, 1);
+          renderer.setClearColor(ground, 1);
           renderer.clear(true, true, true);
         }
         uniforms.opening.value = opening;
@@ -27028,7 +26968,7 @@ function wormhole(scene, camera) {
           front.transformDirection(camera.parent.matrixWorld);
         }
         uniforms.uLayers.value = renderer.xr.isPresenting ? 2 : layers2;
-        if (moving) uniforms.uTime.value += Math.min(0.1, Math.max(0, time));
+        uniforms.uTime.value = clock(time, moving);
         if (available) {
           try {
             renderer.render(backdrop, camera);
@@ -27102,13 +27042,16 @@ function laySign(measure2, lines) {
     return { ...r, y: at4 };
   });
 }
-function signTexture(lines, color) {
+function signTexture(lines, color, amongStars = false) {
   const canvas = document.createElement("canvas");
   canvas.width = SIGN.w;
   canvas.height = SIGN.h;
   const g = canvas.getContext("2d");
-  g.fillStyle = "rgba(6,9,14,0.92)";
-  g.fillRect(0, 0, canvas.width, canvas.height);
+  if (amongStars) crossingGround(g, canvas.width, canvas.height);
+  else {
+    g.fillStyle = "rgba(6,9,14,0.92)";
+    g.fillRect(0, 0, canvas.width, canvas.height);
+  }
   g.fillStyle = color;
   g.textAlign = "center";
   g.textBaseline = "middle";
@@ -27260,6 +27203,10 @@ function createCrossing(o) {
   let failure = false;
   let sign2 = null;
   let words = [];
+  let signFor = null;
+  const signAt = new THREE49.Matrix4();
+  let signEye = null;
+  let signNow = false;
   let chamber = null;
   let state = "none";
   let since = 0;
@@ -27267,6 +27214,7 @@ function createCrossing(o) {
   let hold;
   let shut = null;
   const moves = () => (o.motion?.() ?? true) && (!tunnel || !prefersReducedMotion());
+  const streaming = () => o.animated !== false && moves();
   const at4 = new THREE49.Vector3();
   const facing2 = new THREE49.Vector3();
   const place = () => {
@@ -27309,6 +27257,8 @@ function createCrossing(o) {
     words = [];
   };
   const protect = (next, lines = []) => {
+    if (state === "none") signEye = null;
+    signNow = false;
     if (!guarded && state === "none") tunnel?.orient();
     tunnel?.approach();
     generation++;
@@ -27535,26 +27485,46 @@ function createCrossing(o) {
   const scrolls = () => !!laid && laid.content > laid.view.h;
   const DRAG_PX = 8;
   const drags = /* @__PURE__ */ new Map();
-  const shownSign = () => {
-    if (typeof document === "undefined" || !words.length || (model.up ? model.stopLabel === null : !failure && since < 0.35)) return null;
+  const standSign = (renderer, away, below) => {
+    const rig = o.camera.parent;
+    const inRig = signAt.identity();
+    if (rig) inRig.copy(rig.matrixWorld).invert();
+    if (!signEye) signEye = eyesAt(renderer, o.camera, new THREE49.Vector3()).applyMatrix4(inRig);
+    o.camera.getWorldDirection(facing2).transformDirection(inRig).setY(0);
+    if (facing2.lengthSq() < 1e-6 || facing2.normalize().dot(tunnel.far) > 0.5) facing2.copy(tunnel.far);
+    signAt.makeRotationY(Math.atan2(-facing2.x, -facing2.z)).setPosition(signEye.x + facing2.x * away, signEye.y - below, signEye.z + facing2.z * away);
+  };
+  const shownSign = (renderer) => {
+    const headset = renderer.xr.isPresenting;
+    if (typeof document === "undefined" || !words.length || (model.up ? model.stopLabel === null : !failure && !signNow && since < 0.35)) return null;
+    const kind = model.up ? "card" : headset ? "headset" : "screen";
+    if (sign2 && signFor !== kind) {
+      if (signFor === "headset" !== headset) signEye = null;
+      const kept2 = words;
+      dropSign();
+      words = kept2;
+    }
     if (!sign2) {
-      sign2 = new THREE49.Mesh(new THREE49.PlaneGeometry(1.04, 0.39), new THREE49.MeshBasicMaterial({
-        map: signTexture(words, o.textColor ?? "#eef5fb"),
-        transparent: true,
-        depthWrite: false,
-        depthTest: false
-      }));
+      signFor = kind;
+      const ink = o.textColor ?? "#eef5fb";
+      const own2 = kind === "headset" ? drawCrossingSign(words, ink) : null;
+      const map = own2 ? new THREE49.CanvasTexture(own2.canvas) : signTexture(words, ink, true);
+      map.colorSpace = THREE49.SRGBColorSpace;
+      const [wide, tall] = own2 ? [CROSSING_SIGN.wide, own2.tall] : [1.04, 0.39];
+      sign2 = new THREE49.Mesh(new THREE49.PlaneGeometry(wide, tall), new THREE49.MeshBasicMaterial({ map, transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
       sign2.name = "nswp-crossing-address";
       sign2.renderOrder = CHAMBER_ORDER;
-      o.camera.getWorldPosition(sign2.position);
-      o.camera.getWorldDirection(facing2);
-      sign2.rotation.y = Math.atan2(-facing2.x, -facing2.z);
-      sign2.translateZ(-1.6);
+      if (own2) standSign(renderer, CROSSING_SIGN.away, CROSSING_SIGN.below + tall / 2);
+      else if (kind === "screen") standSign(renderer, 1.6, 1.6 * CROSSING_SIGN.below / CROSSING_SIGN.away + tall / 2);
     }
-    if (model.up && cardMesh) {
+    if (kind === "card" && cardMesh) {
       sign2.position.copy(cardMesh.position);
       sign2.rotation.copy(cardMesh.rotation);
       sign2.position.y += cardMesh.scale.y * 0.5 + 0.235;
+    } else {
+      sign2.matrix.copy(signAt);
+      if (o.camera.parent) sign2.matrix.premultiply(o.camera.parent.matrixWorld);
+      sign2.matrix.decompose(sign2.position, sign2.quaternion, sign2.scale);
     }
     return sign2;
   };
@@ -27577,7 +27547,7 @@ function createCrossing(o) {
     renderFrame(renderer, drawWorld) {
       const mode = frameMode();
       if (!tunnel) return drawWorld();
-      if (mode === "world") return tunnel.world(renderer, drawWorld, moves() ? fieldStep : 0);
+      if (mode === "world") return tunnel.world(renderer, drawWorld, streaming(), fieldStep);
       const id = generation;
       let tested = false;
       try {
@@ -27590,13 +27560,13 @@ function createCrossing(o) {
         if (id === generation) fail(error);
       }
       const opening = mode === "reveal" && id === generation ? Math.min(1, since / OPEN) : 0;
-      const moving = moves() && (o.animated ?? !renderer.xr.isPresenting) && !model.up && !failure && since < 1.5 && state !== "none";
+      if (state === "arriving" && tunnel.goOn(renderer)) [signNow, signEye] = [true, null];
       tunnel.draw(
         renderer,
         opening,
-        moving,
+        streaming(),
         fieldStep,
-        mode === "cover" ? shownSign() : null,
+        mode === "cover" ? shownSign(renderer) : null,
         model.up ? cardMesh : null,
         mode === "cover" && (model.up || failure || o.showControls?.()) ? o.keep : void 0
       );
@@ -31289,8 +31259,6 @@ function createPortalGate(destination, opts = {}) {
   const oneDraw = main ? mainDoorMaterial(mainDoorDetail()) : null;
   const frame3 = skipWhileHidden(new THREE59.Mesh(main ? mainDoorGeometry() : wire ? wireFrameGeometry() : archFrameGeometry(), oneDraw ?? DRAWS_NOTHING));
   const still = main ? mainDoorStill() : null;
-  let hyperTime = 0;
-  if (main) hyperspaceClocks.set(group, () => hyperTime);
   const plane = new THREE59.PlaneGeometry(PORTAL_WIDTH, height);
   const target = skipWhileHidden(new THREE59.Mesh(plane, main ? new THREE59.MeshBasicMaterial({ visible: false }) : DRAWS_NOTHING));
   target.name = "portal";
@@ -31408,7 +31376,7 @@ ${items}` : ""}`;
         noticeDoor(batched, t);
       }
       if (oneDraw && mainLight) {
-        if (still) oneDraw.uniforms.uHyperTime.value = hyperTime = still() ? hyperTime : hyperTime + Math.max(0, Math.min(dt, 0.1));
+        if (still && !still()) oneDraw.uniforms.uHyperTime.value += Math.max(0, Math.min(dt, 0.1));
         oneDraw.uniforms.uAim.value = aim;
         mainLight.material.uniforms.uAim.value = aim;
         oneDraw.uniforms.uTime.value = t;
