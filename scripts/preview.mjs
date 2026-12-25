@@ -2,10 +2,13 @@
 // door or portal elsewhere can show before anyone comes here (spec §5.8), and
 // its small, soft copy (`pano-soft`, NSWP-04: 256×128, a few KB, from the same
 // capture), which every door in a hall shows, clear, while the full one
-// loads, or instead of it where a hall never sharpens.
+// loads, or instead of it where a hall never sharpens. And the picture a chat
+// app shows for a link to this world: the same view, flat, 1200×630, the way
+// visitors face as they arrive.
 //
-//   npm run preview                 take the picture, and its soft copy
+//   npm run preview                 take the picture, its soft copy, and the link's picture
 //   npm run preview -- --soft-only  keep the picture you have, and make its soft copy from it
+//   npm run preview -- --link-only  keep both, and make the link's picture: world.json isn't changed, nothing to sign
 //
 // It opens the built world in headless Chrome, asks it to photograph itself,
 // saves each file under its SHA-256 in previews/, and records both in
@@ -15,7 +18,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { withWorld } from "./chrome.mjs";
-import { buildSite, root, withPreviews } from "./lib.mjs";
+import { buildSite, LINK_PICTURE, root, withPreviews } from "./lib.mjs";
 
 /** The soft copy's size and ceiling (the kit's PREVIEW_LIMITS["pano-soft"]). */
 const SOFT = { width: 256, height: 128, bytes: 16 * 1024 };
@@ -52,7 +55,48 @@ async function softIn(page, base64) {
   );
 }
 
-const softOnly = process.argv.includes("--soft-only");
+/**
+ * In the page: the picture a link shows, cut out of a 360° one: what an ordinary camera sees 90° wide, turned the way
+ * visitors face as they arrive (`yaw`, degrees; the middle of the 360° picture faces -Z). JPEG, which every app reads.
+ */
+async function linkIn(page, base64, yaw) {
+  return page.evaluate(
+    async ({ b64, size, yaw }) => {
+      const full = await createImageBitmap(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: "image/webp" }));
+      const from = new OffscreenCanvas(full.width, full.height).getContext("2d", { willReadFrequently: true });
+      from.drawImage(full, 0, 0);
+      const src = from.getImageData(0, 0, full.width, full.height).data;
+      const out = new OffscreenCanvas(size.width, size.height);
+      const ctx = out.getContext("2d");
+      const image = ctx.createImageData(size.width, size.height);
+      const turn = (yaw * Math.PI) / 180;
+      const half = size.width / 2;
+      for (let y = 0; y < size.height; y++)
+        for (let x = 0; x < size.width; x++) {
+          const right = (x + 0.5 - half) / half;
+          const up = (size.height / 2 - y - 0.5) / half;
+          const u = ((Math.atan(right) - turn) / (2 * Math.PI) + 0.5) * full.width - 0.5;
+          const v = (0.5 - Math.atan2(up, Math.hypot(right, 1)) / Math.PI) * full.height - 0.5;
+          const [u0, v0] = [Math.floor(u), Math.floor(v)];
+          const [fu, fv] = [u - u0, v - v0];
+          for (let c = 0; c < 3; c++) {
+            const at = (du, dv) => src[4 * (Math.min(full.height - 1, Math.max(0, v0 + dv)) * full.width + ((((u0 + du) % full.width) + full.width) % full.width)) + c];
+            image.data[4 * (y * size.width + x) + c] = (at(0, 0) * (1 - fu) + at(1, 0) * fu) * (1 - fv) + (at(0, 1) * (1 - fu) + at(1, 1) * fu) * fv;
+          }
+          image.data[4 * (y * size.width + x) + 3] = 255;
+        }
+      ctx.putImageData(image, 0, 0);
+      const buf = new Uint8Array(await (await out.convertToBlob({ type: "image/jpeg", quality: 0.85 })).arrayBuffer());
+      let bin = "";
+      for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      return { base64: btoa(bin) };
+    },
+    { b64: base64, size: LINK_PICTURE, yaw },
+  );
+}
+
+const linkOnly = process.argv.includes("--link-only");
+const softOnly = !linkOnly && process.argv.includes("--soft-only");
 const { config } = await buildSite();
 if (new URL(config.world.url).hostname === "example.com") {
   console.error("✘ world.json still has the placeholder address. The preview's address is built from `url`, so set that first.");
@@ -60,14 +104,17 @@ if (new URL(config.world.url).hostname === "example.com") {
 }
 const dir = join(root, "previews");
 const kept = (config.world.previews ?? []).find((p) => p.type === "pano");
-if (softOnly && !(kept && existsSync(join(dir, `${kept.sha256}.webp`)))) {
-  console.error("✘ There is no picture in previews/ to make a soft copy of. Run `npm run preview`.");
+if ((softOnly || linkOnly) && !(kept && existsSync(join(dir, `${kept.sha256}.webp`)))) {
+  console.error("✘ There is no 360° picture in previews/ to make it from. Run `npm run preview`.");
   process.exit(1);
 }
-const { shot, soft } = await withWorld(async (page) => {
+const { shot, soft, link } = await withWorld(async (page) => {
   // The picture: taken now, or the one this world already has.
-  const shot = softOnly ? { base64: readFileSync(join(dir, `${kept.sha256}.webp`)).toString("base64"), width: kept.width, height: kept.height } : await page.evaluate(() => window.__nswpTest.capturePreview(2048));
-  return { shot, soft: await softIn(page, shot.base64) };
+  const shot = softOnly || linkOnly ? { base64: readFileSync(join(dir, `${kept.sha256}.webp`)).toString("base64"), width: kept.width, height: kept.height } : await page.evaluate(() => window.__nswpTest.capturePreview(2048));
+  // The link's is cut from one taken twice as fine, where one is taken: 90° of the usual one is only 512 pixels.
+  const fine = softOnly ? null : linkOnly ? shot : await page.evaluate(() => window.__nswpTest.capturePreview(4096));
+  const link = fine && (await linkIn(page, fine.base64, config.entryPoints?.["main-entrance"]?.yaw ?? 0));
+  return { shot, soft: linkOnly ? null : await softIn(page, shot.base64), link };
 });
 
 const save = (picture) => {
@@ -75,9 +122,19 @@ const save = (picture) => {
   const sha256 = createHash("sha256").update(bytes).digest("hex");
   return { bytes, sha256 };
 };
+mkdirSync(dir, { recursive: true });
+if (link) {
+  const flat = save(link);
+  for (const f of readdirSync(dir)) if (/^[0-9a-f]{64}\.jpg$/.test(f) && f !== `${flat.sha256}.jpg`) rmSync(join(dir, f));
+  writeFileSync(join(dir, `${flat.sha256}.jpg`), flat.bytes);
+  console.log(`✔ previews/${flat.sha256}.jpg, what a link to this world shows (${LINK_PICTURE.width}×${LINK_PICTURE.height}, ${flat.bytes.length} bytes)`);
+}
+if (linkOnly) {
+  console.log("Next: npm run build, and deploy. Nothing to sign.");
+  process.exit(0);
+}
 const full = save(shot);
 const small = save(soft);
-mkdirSync(dir, { recursive: true });
 for (const f of readdirSync(dir)) if (f.endsWith(".webp") && f !== `${full.sha256}.webp` && f !== `${small.sha256}.webp`) rmSync(join(dir, f));
 writeFileSync(join(dir, `${full.sha256}.webp`), full.bytes);
 writeFileSync(join(dir, `${small.sha256}.webp`), small.bytes);

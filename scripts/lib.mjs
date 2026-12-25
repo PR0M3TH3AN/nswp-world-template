@@ -563,6 +563,37 @@ const nswpPlugin = {
 
 const escapeHtml = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 
+/** The size of the picture a link to this world shows: the shape chat apps and social sites draw one in. */
+export const LINK_PICTURE = { width: 1200, height: 630 };
+/** The link's picture in previews/ (`npm run preview` makes it), by its name; null where there is none. */
+export const linkPicture = (dir = join(root, "previews")) => (existsSync(dir) ? (readdirSync(dir).filter((f) => /^[0-9a-f]{64}\.jpg$/.test(f)).sort()[0] ?? null) : null);
+
+/**
+ * What a chat app or a social site shows for a link to this world: its picture, its title and one line, all from
+ * world.json. `picture` is the link's own picture; without one, the 360° picture is given, flat. A world with a content
+ * warning, or for adults, gives no picture: whoever is sent the link didn't ask to see it. Until `url` is the world's
+ * own address there is none to give a picture at. A page that already says `og:` things says its own, and is left as
+ * it is.
+ */
+export function withLinkTags(html, world, picture) {
+  if (/<meta\s[^>]*property=["']?og:/i.test(html)) return html;
+  const placed = !!world.url && new URL(world.url).hostname !== "example.com";
+  const line = world.summary || world.description || "";
+  const tag = (property, content) => (content ? `<meta property="${property}" content="${escapeHtml(content)}">\n` : "");
+  const pano = (world.previews ?? []).find((p) => p.type === "pano");
+  const held = world.contentWarning !== undefined || world.audience === "adult";
+  const shown = !placed || held ? null : picture ? { url: new URL(`previews/${picture}`, world.url).href, type: "image/jpeg", ...LINK_PICTURE } : pano ? { url: pano.url, type: "image/webp", width: pano.width, height: pano.height } : null;
+  const tags = [
+    tag("og:type", "website"),
+    tag("og:title", world.title),
+    tag("og:description", line),
+    placed ? tag("og:url", world.url) : "",
+    shown ? tag("og:image", shown.url) + tag("og:image:type", shown.type) + tag("og:image:width", shown.width) + tag("og:image:height", shown.height) + tag("og:image:alt", world.title) : "",
+    `<meta name="twitter:card" content="${shown ? "summary_large_image" : "summary"}">\n`,
+  ].join("");
+  return html.replace(/<\/head>/i, () => `${tags}</head>`);
+}
+
 /** Everything in dist/ that isn't the script bundle. */
 function writeStatic({ config, signed, pictures }) {
   const w = config.world;
@@ -576,10 +607,10 @@ function writeStatic({ config, signed, pictures }) {
     const tag = '<script src="./early.js"></script>\n';
     html = /<meta charset="utf-8">\n/i.test(html) ? html.replace(/<meta charset="utf-8">\n/i, (m) => m + tag) : html.replace(/<head(\s[^>]*)?>\n?/i, (m) => `${m.trimEnd()}\n${tag}`);
   }
-  writeFileSync(join(dist, "index.html"), html);
+  writeFileSync(join(dist, "index.html"), withLinkTags(html, w, linkPicture()));
   if (existsSync(join(root, "previews"))) {
     mkdirSync(join(dist, "previews"), { recursive: true });
-    for (const f of readdirSync(join(root, "previews"))) if (/^[0-9a-f]{64}\.webp$/.test(f)) cpSync(join(root, "previews", f), join(dist, "previews", f));
+    for (const f of readdirSync(join(root, "previews"))) if (/^[0-9a-f]{64}\.(webp|jpg)$/.test(f)) cpSync(join(root, "previews", f), join(dist, "previews", f));
   }
   // The sounds every world starts with (the kit's), and this world's own beside them.
   const kitSounds = join(root, "vendor", "nswp", "sounds");

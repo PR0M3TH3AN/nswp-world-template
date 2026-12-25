@@ -2171,7 +2171,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // A 360° picture from the main entrance, for doors that lead here (spec §5.8).
   hooks.capturePreview = async (width = 2048) => {
     const main = config.entryPoints["main-entrance"] ?? entry;
-    const blob = await capturePanorama(renderer, scene, new THREE.Vector3(main.position[0], main.position[1] + 1.6, main.position[2]), { width, hide: [...(monitor.panel ? [monitor.panel] : []), ...(handle.hideFromPreview ?? []), ...doorWindows] });
+    // The main door is the visitor's client's, and the same in every world: a picture is of this one.
+    const blob = await capturePanorama(renderer, scene, new THREE.Vector3(main.position[0], main.position[1] + 1.6, main.position[2]), { width, hide: [...(monitor.panel ? [monitor.panel] : []), ...(mainDoorGate ? [mainDoorGate.group] : []), ...(handle.hideFromPreview ?? []), ...doorWindows] });
     const bytes = new Uint8Array(await blob.arrayBuffer());
     let binary = "";
     for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));

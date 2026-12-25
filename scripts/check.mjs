@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { checkEntryPlaces, doorPictureOwed, softPictureMissing, itemsOffered, KIT_VERSION, parseManifest, parseWorldEvent, portalTarget, verifyOrigin } from "../vendor/nswp/nswp-core.js";
-import { dist, itemDescriptions, itemFiles, itemFilesOwed, itemsMadeElsewhere, LOCAL_MAP, madeUpHost, musicWorks, readConfig, readDoors, readSigned, root, scriptRulesIn, templates, upToDate, validate, webassemblyOn } from "./lib.mjs";
+import { dist, itemDescriptions, itemFiles, itemFilesOwed, itemsMadeElsewhere, linkPicture, LOCAL_MAP, madeUpHost, musicWorks, readConfig, readDoors, readSigned, root, scriptRulesIn, templates, upToDate, validate, webassemblyOn } from "./lib.mjs";
 
 let failed = 0;
 const ok = (msg) => console.log(`✔ ${msg}`);
@@ -294,6 +294,14 @@ for (const p of files.config.world.previews ?? []) {
 // Its small, soft copy (NSWP-04, `pano-soft`): not owed as the picture is, but every door in a hall shows it.
 if (softPictureMissing(files.config.world))
   warn("No small, soft copy of the 360° picture (\"pano-soft\"). A hall of doors shows a door to this world as water until it has one. Run `npm run preview -- --soft-only` (it keeps your picture), then `npm run sign`.");
+
+// The picture a chat app shows for a link to this world: from the same 360° picture, and never owed.
+if ((files.config.world.previews ?? []).some((p) => p.type === "pano")) {
+  const flat = linkPicture();
+  if (!flat) warn("A link to this world in a chat shows its 360° picture, bent. For a flat one, run `npm run preview -- --link-only` (nothing to sign afterwards).");
+  else if (sha256(join(root, "previews", flat)) !== flat.slice(0, 64)) bad(`previews/${flat.slice(0, 12)}….jpg doesn't match its name. Run \`npm run preview -- --link-only\`.`);
+  else ok("the picture a link to this world shows matches its name");
+}
 
 // 6. Whether the address answers yet (the stranger's walk, stop 3): said plainly, and never a failure, since a world is
 // checked here long before it is online. Only the page at `url` is asked, once, with nothing sent but the request;
