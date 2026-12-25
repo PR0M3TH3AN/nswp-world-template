@@ -3,9 +3,10 @@
 //   npm run announce            show what would be sent, and send nothing
 //   npm run announce -- --yes   send it
 //
-// Publishing is public and can't be taken back, so it never happens by default.
+// Publishing is public and can't be taken back, so it never happens by default. At the end it says how many relays took
+// both, and names those that didn't: a world on one relay alone is hard to find.
 import { publishEvent } from "../vendor/nswp/nswp-core.js";
-import { readConfig, readSigned, templates, upToDate } from "./lib.mjs";
+import { announceRelays, readConfig, readSigned, sentWords, templates, upToDate } from "./lib.mjs";
 
 const files = readConfig();
 const signed = readSigned();
@@ -20,7 +21,7 @@ for (const name of ["world", "layout"]) {
     process.exit(1);
   }
 }
-const relays = files.config.relays;
+const relays = announceRelays(files.config.relays);
 console.log(`World:  ${files.config.world.title} at ${files.config.world.url}`);
 console.log(`Signed by: ${signed.world.pubkey}`);
 console.log(`Relays: ${relays.join(", ")}`);
@@ -28,13 +29,14 @@ if (!process.argv.includes("--yes")) {
   console.log("\nNothing was sent. To publish both events to these relays: npm run announce -- --yes");
   process.exit(0);
 }
-let failed = 0;
+/** What each relay said of each, `{ [relay]: { world, layout } }`. Each is asked by itself, so that every one is waited for. */
+const said = Object.fromEntries(relays.map((relay) => [relay, {}]));
 for (const [name, event] of Object.entries(signed)) {
-  const result = await publishEvent(relays, event);
-  for (const [relay, status] of Object.entries(result.relays)) {
-    const ok = status === "ok";
-    console.log(`  ${ok ? "✔" : "✘"} ${name} → ${relay}${ok ? "" : ` (${status})`}`);
-    if (!ok) failed++;
+  await Promise.all(relays.map(async (relay) => void (said[relay][name] = (await publishEvent([relay], event)).relays[relay] ?? "timeout")));
+  for (const relay of relays) {
+    const status = said[relay][name];
+    console.log(`  ${status === "ok" ? "✔" : "✘"} ${name} → ${relay}${status === "ok" ? "" : ` (${status === "timeout" ? "no answer" : status})`}`);
   }
 }
-process.exit(failed === relays.length * 2 ? 1 : 0);
+console.log(`\n${sentWords(said)}`);
+process.exit(Object.values(said).some((each) => Object.values(each).includes("ok")) ? 0 : 1);
