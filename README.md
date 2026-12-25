@@ -198,7 +198,9 @@ kept in `items/` and named at an address that isn't this world's.
    npm run keygen
    ```
 3. **Take its picture.** A 360° view from where visitors arrive, which doors
-   to your world show. A world must have one (it needs Google Chrome):
+   to your world show. The same command makes the picture a chat app shows
+   when somebody sends a link to your world, beside the `title` and `summary`
+   from `world.json`. A world must have one (it needs Google Chrome):
    ```bash
    npm run preview
    ```
@@ -261,7 +263,7 @@ their game through, so look yourself before you publish.
 | `vendor/guide/` | The guide's pages, kept current by `npm run update`. Don't edit |
 | `vendor/nswp/` | The NSWP library and SDK, copied in with a record of their hashes. Don't edit |
 | `signed/` | Your signed announcement and home layout. Public, and safe to commit |
-| `previews/` | Your world's preview picture |
+| `previews/` | Your world's preview picture, and the one a link to it shows |
 | `doors/` | The pictures your doors show, fetched by `npm run doors` |
 | `dist/` | The built site. Made by `npm run build`, not committed |
 
