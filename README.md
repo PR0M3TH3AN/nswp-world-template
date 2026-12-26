@@ -69,6 +69,8 @@ Three files hold everything that is yours. The world rebuilds as you save.
 `world.json` also lists the relays your world is announced on and reads from
 (`"relays"`). BitRelay, `wss://relay.bitblocks.network`, comes first, and the
 others after it. Add any you like, or take any out, BitRelay too.
+A world made before BitRelay came first, with the four relays it was given, is
+announced on BitRelay as well.
 
 ### The home (`home.json`)
 
@@ -222,6 +224,8 @@ kept in `items/` and named at an address that isn't this world's.
    ```bash
    npm run announce -- --yes
    ```
+   At the end it says how many relays took it, and names those that didn't. If
+   only one did, announce it again: while that relay is away, nobody finds you.
 
 After changing `world.json` or `home.json` later, sign, build, upload and
 announce again.

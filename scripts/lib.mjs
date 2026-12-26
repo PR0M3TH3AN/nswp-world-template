@@ -925,3 +925,29 @@ export async function serveSite(port) {
     stop: () => (unwatchFile(join(tried, "items.json")), news.stop(), server.close(), ctx.dispose()),
   };
 }
+
+/** BitRelay and the relays that came with a new world before it. Whoever still has just those four chose none. */
+const BITRELAY = "wss://relay.bitblocks.network";
+const FORMER_RELAYS = ["wss://nos.lol", "wss://relay.primal.net", "wss://relay.snort.social", "wss://nostr.mom"];
+
+/** Where a world is announced: the relays its world.json names, each once, and BitRelay first where nobody chose them. */
+export function announceRelays(named) {
+  const relays = [...new Set(named)];
+  const former = relays.length === FORMER_RELAYS.length && FORMER_RELAYS.every((r) => relays.includes(r));
+  return former ? [BITRELAY, ...relays] : relays;
+}
+
+/** How it went, from what each relay said of the world and of its home (`{ [relay]: { world: "ok", layout: "timeout" } }`). */
+export function sentWords(said) {
+  const all = Object.entries(said);
+  const whole = all.filter(([, each]) => Object.values(each).every((s) => s === "ok")).map(([r]) => r);
+  const part = all.filter(([r, each]) => !whole.includes(r) && Object.values(each).includes("ok")).map(([r, each]) => `${r} has only the ${Object.keys(each).filter((n) => each[n] === "ok").join(" and ")}`);
+  const none = all.filter(([, each]) => !Object.values(each).includes("ok")).map(([r]) => r);
+  if (!whole.length && !part.length) return "No relay took it: nothing is announced.";
+  return [
+    `Your world and its home are on ${whole.length} of ${all.length} ${all.length === 1 ? "relay" : "relays"}.`,
+    ...part.map((p) => `${p}.`),
+    ...(none.length ? [`Not on ${none.join(", ")}.`] : []),
+    ...(whole.length < 2 ? ["While one relay is away, a world on that one alone can't be found: announce it again, or name more relays in world.json."] : []),
+  ].join("\n");
+}
