@@ -14,11 +14,12 @@ import {
   mountHud,
   mountMenu,
   portHere
-} from "./shared-R2HNCATE.js";
+} from "./shared-4PS2Q2UP.js";
 import {
   markSvg,
+  signInFirst,
   signInHere
-} from "./shared-QG3Q7UX4.js";
+} from "./shared-L4HYYHYW.js";
 import "./shared-36B4AUSG.js";
 import {
   CHAT_KEY,
@@ -47,7 +48,7 @@ import {
   setShowsPictures,
   showsChat,
   showsPictures
-} from "./shared-64KX67UY.js";
+} from "./shared-UCWPKHKK.js";
 import {
   DEFAULT_THEME,
   LOOK_CONTRAST,
@@ -69,9 +70,11 @@ import {
   relaysWell,
   sendWell,
   surelyNone
-} from "./shared-QGIXZDOW.js";
+} from "./shared-2UVJPUYJ.js";
 import "./shared-KZVZT63N.js";
-import "./shared-CZ7OKYZ7.js";
+import "./shared-XI2WLOQ5.js";
+import "./shared-DY5ZMKJO.js";
+import "./shared-QJXX5VPY.js";
 import "./shared-QLSLERQ3.js";
 export {
   CHAT_KEY,
@@ -130,6 +133,7 @@ export {
   setShowsPictures,
   showsChat,
   showsPictures,
+  signInFirst,
   signInHere,
   surelyNone,
   vouchedWords

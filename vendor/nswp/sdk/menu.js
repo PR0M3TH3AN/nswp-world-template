@@ -13,13 +13,13 @@ import {
   setDrawnAtOwnSize,
   sizeSwitch,
   soundNoteAbove
-} from "./shared-5UXRWOMG.js";
+} from "./shared-NW2FJRK3.js";
 import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-R2HNCATE.js";
-import "./shared-QG3Q7UX4.js";
+} from "./shared-4PS2Q2UP.js";
+import "./shared-L4HYYHYW.js";
 import {
   VISITOR_SWITCHES,
   addDeskControls,
@@ -31,7 +31,7 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-RQOVJJ4F.js";
+} from "./shared-QFU7C234.js";
 import "./shared-36B4AUSG.js";
 import {
   BAR_FIRST,
@@ -41,12 +41,12 @@ import {
   helpReadsLog,
   helpWords,
   standardTab
-} from "./shared-64KX67UY.js";
+} from "./shared-UCWPKHKK.js";
 import {
   coloursFromLook,
   mixHex
 } from "./shared-MHG6CCPB.js";
-import "./shared-QGIXZDOW.js";
+import "./shared-2UVJPUYJ.js";
 import "./shared-KZVZT63N.js";
 import {
   arriveWith,
@@ -54,7 +54,9 @@ import {
   currentSettings,
   fullscreenAction,
   watchEscape
-} from "./shared-CZ7OKYZ7.js";
+} from "./shared-XI2WLOQ5.js";
+import "./shared-DY5ZMKJO.js";
+import "./shared-QJXX5VPY.js";
 import "./shared-FS7S2K2X.js";
 import "./shared-QLSLERQ3.js";
 
@@ -321,6 +323,7 @@ function mergeView(base, world, from) {
     const standard = standardTab(said.id);
     const whose = world.title || from.address;
     const there = sections.find((s) => s.id === said.id);
+    if (there && said.id === "agents") continue;
     const rows = there ? said.rows.filter((row) => !(KEPT_ABOVE.includes(row.id) && there.items.some((i) => i.id === row.id))) : said.rows;
     const items = rows.map((row) => itemOf(row, from.pictures?.get(row.id), standard ? whose : void 0, from.micLent !== false, whose));
     for (const [i, row] of rows.entries()) if (row.bar) onBar.push(items[i]);

@@ -5,7 +5,7 @@ import {
 import {
   canHoldKeys,
   holdKeys
-} from "./shared-CZ7OKYZ7.js";
+} from "./shared-XI2WLOQ5.js";
 import {
   markReloaded
 } from "./shared-QJXX5VPY.js";

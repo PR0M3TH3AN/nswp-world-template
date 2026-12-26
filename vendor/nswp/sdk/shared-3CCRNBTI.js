@@ -4,7 +4,7 @@ import {
 } from "./shared-MHG6CCPB.js";
 import {
   holdFullscreen
-} from "./shared-CZ7OKYZ7.js";
+} from "./shared-XI2WLOQ5.js";
 
 // packages/sdk/src/ui/headset.ts
 var grants = (() => {
@@ -427,6 +427,7 @@ var wanted = false;
 var asked = null;
 var taken = false;
 var holding = null;
+var asking = false;
 var times = { called: null, asked: null, given: null, taken: null, why: null };
 var granted = false;
 var ARRIVAL_CHARS = 16 * 1024;
@@ -455,9 +456,11 @@ function arriveImmersive(o = {}) {
   const ask = (why) => {
     times.asked = performance.now();
     times.why = why;
+    asking = true;
     asked = xr.requestSession("immersive-vr", sessionInit()).then(
       (session) => {
         times.given = performance.now();
+        asking = false;
         session.addEventListener("end", () => {
           holding?.stop();
           holding = null;
@@ -467,6 +470,7 @@ function arriveImmersive(o = {}) {
         return session;
       },
       () => {
+        asking = false;
         if (why === "arrival" && !taken) {
           asked = null;
           times.asked = times.why = null;
@@ -504,6 +508,62 @@ function sayInputSources(session, heard = []) {
     event = plain();
   }
   session.dispatchEvent(event);
+}
+var STARS_TURN = { afterMs: 90, waitMs: 100, againMs: 20 };
+var turnAt = -STARS_TURN.afterMs;
+var turnMissed = false;
+var turnWaiting = [];
+var turnPort = null;
+var turnNext = null;
+var turnFrames = 0;
+var turnDrawn = () => {
+  turnMissed = false;
+  turnFrames++;
+  if (!turnWaiting.length) return;
+  const next = () => {
+    if (starsHeld()) turnWaiting.shift()?.();
+    else for (const go of turnWaiting.splice(0)) go();
+  };
+  const tasks = globalThis.scheduler;
+  if (typeof tasks?.postTask === "function") return void tasks.postTask(next, { priority: "user-blocking" });
+  if (!turnPort) {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = () => turnNext?.();
+    turnPort = channel.port2;
+  }
+  turnNext = next;
+  turnPort.postMessage(0);
+};
+var starsHeld = () => holding !== null || asking;
+function pauseForStars() {
+  if (!starsHeld() || performance.now() - turnAt < STARS_TURN.afterMs) return Promise.resolve();
+  if (!holding) {
+    return new Promise((done) => {
+      turnWaiting.push(() => {
+        turnAt = performance.now();
+        done();
+      });
+      turnDrawn();
+    });
+  }
+  return new Promise((done) => {
+    let gone = false;
+    const before = turnFrames;
+    const go = () => {
+      if (gone) return;
+      gone = true;
+      clearTimeout(late);
+      turnAt = performance.now();
+      done();
+    };
+    const late = setTimeout(() => {
+      turnMissed = turnFrames === before;
+      const at = turnWaiting.indexOf(go);
+      if (at >= 0) turnWaiting.splice(at, 1);
+      go();
+    }, turnMissed ? STARS_TURN.againMs : STARS_TURN.waitMs);
+    turnWaiting.push(go);
+  });
 }
 function arrivalTimes() {
   return { ...times };
@@ -625,18 +685,21 @@ void main() {
   let last = start;
   let middle = null;
   let ahead = [0, -1];
+  let placed = false;
   const frame = (_now, f) => {
     if (stopped) return;
-    const layer = session.renderState.baseLayer;
-    if (layer && layer !== mine) return void quiet.stop();
+    const { baseLayer: layer, layers } = session.renderState;
+    if (layer !== mine && (layer || placed || layers?.length)) return void quiet.stop();
     session.requestAnimationFrame(frame);
     if (!layer) return;
+    placed = true;
     gl.bindFramebuffer(gl.FRAMEBUFFER, layer.framebuffer);
     if (tunnel) gl.clearColor(HYPERSPACE.ground[0] / 255, HYPERSPACE.ground[1] / 255, HYPERSPACE.ground[2] / 255, 1);
     else gl.clearColor(glass[0] * 0.35, glass[1] * 0.35, glass[2] * 0.35, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
     const pose = space ? f.getViewerPose(space) : null;
     if (!pose) return;
+    turnDrawn();
     const moving = !tunnel || !prefersReducedMotion() && (motion ? motion() : chose);
     if (tunnel) {
       if (!middle) {
@@ -688,6 +751,8 @@ void main() {
     stop() {
       if (stopped) return;
       stopped = true;
+      if (holding === quiet) holding = null;
+      turnDrawn();
       let tries = 40;
       const release = () => {
         if (session.renderState.baseLayer === mine && !ended.has(session) && --tries > 0) return void setTimeout(release, 250);
@@ -718,6 +783,9 @@ export {
   arriveImmersive,
   takeArrival,
   sayInputSources,
+  STARS_TURN,
+  starsHeld,
+  pauseForStars,
   arrivalTimes,
   heldFront
 };

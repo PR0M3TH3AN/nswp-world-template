@@ -8,6 +8,8 @@ import {
   CARD,
   CASUAL_COMFORT,
   CHAMBER_ORDER,
+  CLICK_AFTER_MS,
+  COMMENT_CHOICE_SAYS,
   COMMENT_SAID,
   DEFAULT_COMFORT,
   DETAILS,
@@ -45,7 +47,6 @@ import {
   PANEL_LIMITS,
   PANEL_LOOKS,
   PASTE_SAID,
-  PAY_UNHEARD,
   PORTAL_PICTURE_FADE_S,
   PORTAL_SOFT_WATER,
   PORTAL_WATER,
@@ -97,6 +98,7 @@ import {
   createCancelled,
   createChamber,
   createChimera,
+  createCommentChoice,
   createConsole,
   createCrossing,
   createDetailsPanel,
@@ -231,6 +233,7 @@ import {
   viewScale,
   voiceRanges,
   warmPrograms,
+  warmedInPieces,
   watchFrames,
   watchFresh,
   whenWindowDrawn,
@@ -240,24 +243,27 @@ import {
   worldLog,
   worldPersonLines,
   worldPlay
-} from "./shared-IFBSXZDA.js";
+} from "./shared-7FA46LDY.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
+  STARS_TURN,
   arrivalTimes,
   arriveImmersive,
+  pauseForStars,
   sayInputSources,
   sessionFeatures,
   sessionInit,
+  starsHeld,
   takeArrival,
   whenSessionGranted
-} from "./shared-UOSLP5EE.js";
+} from "./shared-3CCRNBTI.js";
 import "./shared-DJYMCBLA.js";
 import {
   addDoorControls,
   vouchedWords
 } from "./shared-G6IFWLSL.js";
-import "./shared-2PN4XI5H.js";
+import "./shared-LGKG55UX.js";
 import {
   CUES,
   DebugLog,
@@ -279,7 +285,7 @@ import {
   searchWavlake,
   wavlakeMatch,
   wavlakeSong
-} from "./shared-5UXRWOMG.js";
+} from "./shared-NW2FJRK3.js";
 import {
   BAG_ADD_WAIT_MS,
   FROM_YOUR_PHONE,
@@ -289,6 +295,7 @@ import {
   OWN_PAGE_WORDS,
   PAYMENT_FIRST,
   PAYMENT_ON_ITS_WAY,
+  PAY_UNHEARD,
   SAVE_NEWS,
   addFollowingControls,
   addGateControls,
@@ -300,6 +307,7 @@ import {
   createSaves,
   createWorldSigner,
   figureAction,
+  handOverSaves,
   hereAs,
   identityAction,
   identityHost,
@@ -310,9 +318,11 @@ import {
   outOfVr,
   passWait,
   passWaitWords,
+  publishWithRoom,
   readProfile,
   refusedForNow,
   refusedWords,
+  savesOwed,
   seekPass,
   signerAction,
   signerNamed,
@@ -320,10 +330,11 @@ import {
   whenWindowGone,
   worldGate,
   worldPeople,
+  worldPublish,
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-QG3Q7UX4.js";
+} from "./shared-L4HYYHYW.js";
 import {
   CROUCH_DROP,
   CROUCH_EASE_S,
@@ -360,13 +371,15 @@ import {
   onClientFreesMouse,
   onDeskChange,
   reachOf,
+  repliesUp,
   setLookScale,
   setVisitorFov,
+  stepAlong,
   strideOf,
   takingMouse,
   visitorFov,
   watchFov
-} from "./shared-RQOVJJ4F.js";
+} from "./shared-QFU7C234.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
@@ -382,7 +395,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-64KX67UY.js";
+} from "./shared-UCWPKHKK.js";
 import "./shared-MHG6CCPB.js";
 import {
   LEAD_HAND,
@@ -398,7 +411,7 @@ import {
   relayBackup,
   relaysWell,
   sendWell
-} from "./shared-QGIXZDOW.js";
+} from "./shared-2UVJPUYJ.js";
 import "./shared-KZVZT63N.js";
 import {
   arriveWith,
@@ -418,14 +431,17 @@ import {
   resumeFullscreen,
   startingForm,
   usedForm
-} from "./shared-CZ7OKYZ7.js";
+} from "./shared-XI2WLOQ5.js";
+import {
+  clipListener
+} from "./shared-DWJJWMXT.js";
 import {
   STAY_BACK_SEC,
-  clipListener,
   createStay,
+  goingToComeBack,
   markComingBack,
   wasRefreshed
-} from "./shared-UHVG7QN6.js";
+} from "./shared-DY5ZMKJO.js";
 import {
   markReloaded
 } from "./shared-QJXX5VPY.js";
@@ -471,6 +487,8 @@ export {
   CASUAL_COMFORT,
   CHAMBER_ORDER,
   CLICKED_MEANINGS,
+  CLICK_AFTER_MS,
+  COMMENT_CHOICE_SAYS,
   COMMENT_SAID,
   CROUCH_DROP,
   CROUCH_EASE_S,
@@ -562,6 +580,7 @@ export {
   SIGN,
   SITE_CHECK_KEPT_MS,
   SPRINT,
+  STARS_TURN,
   STAY_BACK_SEC,
   STICK_REST,
   STILL_CHECK_EVERY,
@@ -637,6 +656,7 @@ export {
   createCancelled,
   createChamber,
   createChimera,
+  createCommentChoice,
   createConsole,
   createControls,
   createCrossing,
@@ -722,8 +742,10 @@ export {
   fullscreenState,
   fullscreenWaiting,
   glassPassage,
+  goingToComeBack,
   hallMayShow,
   hallPicturesInfo,
+  handOverSaves,
   handsOff,
   headYaw,
   heardPad,
@@ -792,6 +814,7 @@ export {
   partOnView,
   passWait,
   passWaitWords,
+  pauseForStars,
   pictureAverage,
   pointsTo,
   portalPictureShown,
@@ -801,6 +824,7 @@ export {
   publishBacked,
   publishItem,
   publishLook,
+  publishWithRoom,
   queryBacked,
   reachOf,
   readKept,
@@ -814,6 +838,7 @@ export {
   relayBackup,
   relaysWell,
   releaseTracks,
+  repliesUp,
   reportSettings,
   resumeFullscreen,
   ripplePortal,
@@ -821,6 +846,7 @@ export {
   runningBuild,
   salePrice,
   saveFile,
+  savesOwed,
   sayInputSources,
   scriptAllowed,
   searchWavlake,
@@ -846,7 +872,9 @@ export {
   someOf,
   speechSprite,
   speechVoice,
+  starsHeld,
   startingForm,
+  stepAlong,
   stepOutOfDoor,
   strideOf,
   takeArrival,
@@ -867,6 +895,7 @@ export {
   voiceRanges,
   vouchedWords,
   warmPrograms,
+  warmedInPieces,
   wasRefreshed,
   watchFov,
   watchFrames,
@@ -884,6 +913,7 @@ export {
   worldPeople,
   worldPersonLines,
   worldPlay,
+  worldPublish,
   worldSaves,
   worldSigner,
   youCard
