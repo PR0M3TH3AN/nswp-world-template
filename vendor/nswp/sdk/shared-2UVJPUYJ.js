@@ -12,8 +12,9 @@ import {
   framed,
   onClientHas,
   reportSettings,
-  resumeFullscreen
-} from "./shared-CZ7OKYZ7.js";
+  resumeFullscreen,
+  sayLeaving
+} from "./shared-XI2WLOQ5.js";
 
 // packages/sdk/src/index.ts
 import {
@@ -5016,6 +5017,7 @@ var leaveFor = (to, stayed, went = () => {
   const still = () => {
     if (over) return;
     stop();
+    sayLeaving(false);
     stayed("unanswered");
   };
   const gone = () => {
@@ -5037,6 +5039,7 @@ var leaveFor = (to, stayed, went = () => {
   addEventListener("pagehide", gone);
   navigation?.addEventListener?.("navigate", hear);
   leavingOnPurpose();
+  sayLeaving(true);
   location.assign(to);
 };
 var leaveNoted = (how, way, opts) => {

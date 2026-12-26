@@ -2983,7 +2983,7 @@ var VISITOR_DEFAULTS = Object.freeze({
   notificationSounds: false
 });
 var WELL_KNOWN_PATH = "/.well-known/nswp.json";
-var KIT_VERSION = "0.183.0";
+var KIT_VERSION = "0.184.0";
 function parseKitVersion(v) {
   const m = typeof v === "string" ? /^(\d{1,4})\.(\d{1,4})\.(\d{1,4})$/.exec(v) : null;
   return m ? [Number(m[1]), Number(m[2]), Number(m[3])] : null;
@@ -4999,6 +4999,66 @@ function softPictureMissing(world) {
   return types.includes("pano") && !types.includes("pano-soft");
 }
 
+// packages/core/dist/world-fields.js
+var FIELDS = {
+  d: true,
+  title: true,
+  url: true,
+  summary: true,
+  description: true,
+  image: true,
+  previews: true,
+  logo: true,
+  logoModel: true,
+  media: true,
+  modes: true,
+  capabilities: true,
+  comfort: true,
+  inputs: true,
+  perf: true,
+  topics: true,
+  languages: true,
+  contentWarning: true,
+  audience: true,
+  category: true,
+  items: true,
+  items_only: true,
+  items_refused: true,
+  stock: true,
+  status: true,
+  manifest: true,
+  coCreators: true,
+  access: true,
+  byInvitation: true,
+  discovery: true,
+  createdAt: true
+};
+var plain = (name) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+function oneLetterOff(a, b) {
+  if (a === b || Math.abs(a.length - b.length) > 1)
+    return false;
+  let i = 0;
+  while (i < a.length && a[i] === b[i])
+    i++;
+  if (a.length !== b.length)
+    return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+  return a.slice(i + 1) === b.slice(i + 1) || a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+}
+function worldFieldIssue(input) {
+  if (!input || typeof input !== "object" || Array.isArray(input))
+    return null;
+  const known = Object.keys(FIELDS);
+  for (const name of Object.keys(input)) {
+    if (Object.hasOwn(FIELDS, name))
+      continue;
+    const said2 = plain(name);
+    const meant = known.find((k) => plain(k) === said2) ?? (said2.length > 3 ? known.find((k) => k.length > 3 && oneLetterOff(said2, plain(k))) : void 0);
+    if (meant && !Object.hasOwn(input, meant))
+      return `"${name}" isn't a name an announcement is written from, and "${meant}" is. As it stands, what it says would be left out.`;
+  }
+  return null;
+}
+
 // packages/core/dist/offers.js
 var DOOR_OFFERS = ["headset", "people", "voice", "items", "saves", "records", "by-invitation", "paid"];
 var MORE_OFFERS = ["tips", "doors", "looks", "by-name", "home"];
@@ -6070,6 +6130,12 @@ var MESSAGE_LIMITS = {
   /** No more than this many relays are taken from someone's list. */
   relays: 4
 };
+
+// packages/core/dist/spatial-comment.js
+var DAY = 24 * 3600;
+
+// packages/core/dist/comment-to-session.js
+var COMMENT_BUILD = { chars: 1e3, relays: 3, world: 80, aheadS: 61 * 60 };
 
 // packages/core/dist/file-hosts.js
 var NOT_PUBLIC = /(^|\.)(local|localhost|internal|test|home\.arpa)$/;
@@ -7273,9 +7339,6 @@ var ITEM_BOX_HTML = `<!doctype html>
 })();
 </script>
 `;
-
-// packages/core/dist/spatial-comment.js
-var DAY = 24 * 3600;
 
 // packages/core/dist/list.js
 var LIST_LIMITS = { worlds: 200, titleChars: 200, descriptionChars: 1e3, ahead: 600 };
@@ -9070,6 +9133,11 @@ function signWorld(inputPath) {
     return 1;
   }
   const input = JSON.parse(readFileSync4(inputPath, "utf8"));
+  const misnamed = worldFieldIssue(input);
+  if (misnamed) {
+    console.log(`${BAD} ${inputPath}: ${misnamed} Nothing was signed.`);
+    return 1;
+  }
   const owed = doorPictureOwed(input);
   if (owed) {
     console.log(
@@ -9289,13 +9357,20 @@ async function publish(path) {
     console.log(`${BAD} ${path} is not a validly signed event.`);
     return 1;
   }
-  const res = await publishEvent(relaysArg(), event);
-  let ok = 0;
-  for (const [relay, s] of Object.entries(res.relays)) {
-    console.log(`  ${s === "ok" ? OK : BAD} ${relay} ${dim(s)}`);
-    if (s === "ok") ok++;
+  const relays = [...new Set(relaysArg())];
+  const said2 = await Promise.all(relays.map(async (relay) => ({ relay, answer: (await publishEvent([relay], event)).relays[relay] ?? "timeout" })));
+  for (const { relay, answer } of said2) console.log(`  ${answer === "ok" ? OK : BAD} ${relay} ${dim(answer === "timeout" ? "no answer" : answer)}`);
+  const took = said2.filter((s) => s.answer === "ok").map((s) => s.relay);
+  const without = said2.filter((s) => s.answer !== "ok").map((s) => s.relay);
+  if (!took.length) {
+    console.log(`
+${BAD} No relay took it: nothing is published.`);
+    return 1;
   }
-  return ok > 0 ? 0 : 1;
+  console.log(`
+${without.length ? WARN : OK} On ${took.length} of ${said2.length} ${said2.length === 1 ? "relay" : "relays"}.${without.length ? ` Not on ${without.join(", ")}.` : ""}`);
+  if (took.length === 1) console.log(`  ${took[0]} is the only one: while it is away, nobody finds this. Publish it again${flag("relays") ? ", or name more relays" : ""}.`);
+  return 0;
 }
 var WORLD_FILE_TYPES = { png: "png", webp: "webp", jpg: "jpeg", jpeg: "jpeg", mp4: "mp4", webm: "webm", glb: "glb" };
 function worldFile(path) {
@@ -9436,7 +9511,7 @@ async function main() {
                                                           sign an item's description, or a list of them (NSWP-17), and say its address
   nswp address <event.json> [--relays ...]                the coordinate and naddr of a signed item, world or list
   nswp worlds [--verify] [--not-on <list.json>] [--json]  every world announced on the relays, newest first
-  nswp publish <event.json> [--relays ...]                publish a signed event
+  nswp publish <event.json> [--relays ...]                publish a signed event, and say which relays took it
   nswp music add <work> [--world dir] [--from dir] [--update]
                                                           a work of the Thesaurus Musicae Sacrae into the world's music/<work>/,
                                                           pinned, its soundfonts checked, read as a performance (NSWP-18)
