@@ -48,6 +48,30 @@ function viewCovers(kinds) {
   return out;
 }
 
+// packages/sdk/src/pay-answer.ts
+var PAY_UNHEARD = "We didn't hear whether this was paid. Check your wallet before you send it again.";
+var NO_RECEIPT_YET = "No receipt yet. If you did pay, press Buy again: what you paid is looked for first, and you see what is left to pay before anything goes.";
+var CHECKING_PAID = "Checking whether anything was paid\u2026";
+var NOT_PAID = "Not paid.";
+var NOT_PAID_SOON = "Your sats are still yours. Try again in a little while.";
+var CLOSED_WORD_MS = 3e3;
+var certain = (a) => !a || a.is === "unanswered" || a.is === "refused" && !a.words ? null : a;
+var closedWord = (later) => new Promise((done) => {
+  setTimeout(() => done(null), CLOSED_WORD_MS);
+  void later.then(
+    (a) => done(certain(a)),
+    () => done(null)
+  );
+});
+var paymentClosed = (sats) => `We don't know yet. If you pressed Pay, your ${sats.toLocaleString("en-US")} sat${sats === 1 ? "" : "s"} may have gone. If you didn't, nothing was paid. Press "Look again".`;
+function tipEnded(answer, sats, name) {
+  const is = answer === true ? "paid" : answer === false ? "refused" : answer.is;
+  if (is === "paid") return `${sats} sats went to ${name}.`;
+  if (is === "declined") return `The tip to ${name} didn't go.`;
+  if (is === "unanswered") return `We didn't hear whether your tip to ${name} was paid. Check your wallet before you send it again.`;
+  return typeof answer === "object" && answer.is === "refused" && answer.words || `The tip to ${name} wasn't finished.`;
+}
+
 // packages/sdk/src/ui/icons.ts
 var ICONS = {
   home: "M4 11.5 12 4l8 7.5M6 10v10h12V10M10 20v-5h4v5",
@@ -699,6 +723,93 @@ function ago(at, nowSec) {
   return new Date(at * 1e3).toISOString().slice(0, 10);
 }
 
+// packages/sdk/src/ui/sheet-look.ts
+var SHEET_LOOK = {
+  /** The menu's words: 13 px, 1.35 lines apart. An icon is 1.55 times the words, drawn with lines 1.6 wide (of 24). */
+  text: { size: 13, line: 1.35, icon: 1.55, iconLine: 1.6, family: 'ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif', mono: 'ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace' },
+  /** Glass: its fill and its edge. */
+  glass: { fill: 0.7, edge: 0.34 },
+  /**
+   * The sheet. At a desk (`desk`, at least that wide and high) it is `wide` across, in two columns; else `narrow`,
+   * in one. It is at most `tall` high, or that share of the screen. Its top edge is lit by a line, glowing.
+   */
+  sheet: { wide: 780, narrow: 480, desk: { width: 900, height: 560 }, side: 20, deskSide: 40, tall: { desk: 780, deskShare: 74, narrow: 640, narrowShare: 70 }, corners: [22, 22, 12, 12], top: { line: 2, glow: 16 } },
+  /** The strip of tabs: its room, and each tab. A tab brought into sight is kept `clear` of the arrows at the ends. */
+  tabs: { pad: [12, 12, 0], gap: 4, clear: 46, more: { width: 40, inset: 9, fade: 45 }, tab: { pad: [9, 13, 8], gap: 7, corners: 14, under: 2, ink: 0.72, on: 0.1 } },
+  /** The list of rows under the strip: its gap, its room, and the line over it. */
+  /** The list of rows; where more of it is above or below what shows, that edge fades into the glass over `fade`. */
+  rows: { gap: 6, pad: 12, line: 0.22, fade: 28 },
+  /**
+   * What a hand points at in a headset, whatever it is (a tab, a row, a key): a light in the colour of the words, round
+   * it and over it, as the pointer's own dot is. Never in the accent, which says what is open or on.
+   */
+  aimed: { fill: 0.2, edge: 0.95, line: 2 },
+  /** A row to press. */
+  row: { height: 46, pad: [8, 12], corners: 10, gap: 12, edge: 0.12, fill: 0.03, hoverFill: 0.13, hoverEdge: 0.7, onEdge: 0.8, primaryFill: 0.26, primaryEdge: 0.85, primaryWeight: 650, state: 0.86, stateInk: 0.6, detail: 0.82, detailAt: 2, detailInk: 0.68 },
+  /**
+   * A row that waits, or says what came of it (row-now.ts): its words closer to its edges, so that two lines and two
+   * buttons fit the height the row had. The buttons go under the words where less than `words` is left for those.
+   */
+  now: { pad: 5, words: 140, weight: 650, line: 0.45, done: "#4fd18b", unknown: "#ffb454", off: 0.4, button: { height: 32, padX: 10, gap: 6, under: 6, corners: 9 } },
+  /** A line to read. */
+  line: { pad: [4, 12], gap: 12, dim: 0.55, iconDim: 0.55, iconAt: 1 },
+  /** The bar under a line that says how far something is: `gap` under its words, `bar` high, its unlit part in `track` of the ink. */
+  far: { gap: 6, bar: 4, track: 0.2, dash: [8, 8], still: 0.7 },
+  /** A row typed into: a box and its button, and a line under them. */
+  field: { pad: [8, 12], gap: [6, 8], box: 40, boxPad: [6, 10], boxCorners: 8, boxEdge: 0.25, boxGlass: 0.6, buttonPad: [6, 14], to: 0.86, toInk: 0.6 },
+  /**
+   * A field while it is written in, in a headset: what it is for and two small buttons over it (`head`), then its box
+   * across the whole row, its words `text` large, `most` lines of them.
+   */
+  writing: { head: 30, gap: 6, says: 0.8, text: 1.4, pad: [9, 12], most: 4, button: { height: 28, padX: 11, corners: 8, text: 0.93 } },
+  /** The keys under it, on the same sheet: eleven across, each a row to press; `letter` for a single letter or sign. */
+  keys: { pad: [10, 10, 12], gap: 5, across: 11, height: 40, corners: 9, letter: 1.5, word: 1, second: 0.86 },
+  /** A song's bar: its words, the bar, and where it is. */
+  slide: { pad: [8, 12], gap: [4, 12], bar: 28, time: 0.86, timeInk: 0.7, onEdge: 0.5 },
+  /** A row that takes a file, and the line under it. */
+  takes: { gap: 4, to: 0.86, toInk: 0.6 },
+  /** Choices of colour: small doorways in a row. */
+  swatches: { gap: [6, 4], pad: [4, 2, 8] },
+  swatch: { width: 66, gap: 6, text: 0.86, ink: 0.8, arch: [38, 44], corners: [19, 5], sill: [46, 2], sillAt: -3, sillInk: 0.25 },
+  /** Things with pictures, side by side: each at least `min` wide at a desk, `narrowMin` on a phone. */
+  tiles: { min: 112, narrowMin: 104, gap: 8, pad: [2, 0, 4] },
+  tile: { pad: [8, 6, 9], gap: 4, corners: [14, 8], text: 0.9, line: 1.2, ink: 0.85, glow: 0.13, letter: 1.9, mark: { size: 24, inset: 6, corners: 8, icon: 15, glass: 0.85, edge: 0.55 } },
+  /** A card at the head of a tab: who, or what, it is about. */
+  card: { pad: 12, corners: [16, 8], face: 56, gap: [3, 12], edge: 0.45, fill: 0.07, title: 1.15, tag: 0.76, keyline: 0.9, quote: 7, thing: 200 },
+  /** A world's own part of a tab, under its name. */
+  from: { top: 6, padX: 12, text: 0.82, ink: 0.55 },
+  /** A tab's note. */
+  note: { pad: [4, 12, 0, 12], inset: 12, text: 0.95, edge: 0.6, ink: 0.78 },
+  /** The strip a said line has in the sheet, above its foot: `before`, one line high and `pad` more, then `after`. */
+  says: { before: 6, pad: 18, after: 8 },
+  /** The foot: keep this tab on the bar, and Close. */
+  foot: { pad: [0, 12, 12], gap: 10, pin: { pad: [7, 12], corners: 10, text: 0.93, icon: 16, gap: 7, edge: 0.22, ink: 0.82 }, close: { height: 38, padX: 14, corners: 10, edge: 0.22 } },
+  /** The bar of things at hand: its keys, each a small doorway on a sill. */
+  bar: { corners: [20, 10], pad: [12, 14, 8], gap: 10, more: 30, theirs: 0.2 },
+  key: { width: 62, gap: 7, arch: [52, 54], corners: [26, 7], sill: [60, 2], sillAt: -4, name: 0.84, line: 1.2, ink: 0.82, fill: 0.08, edge: 0.42, sillInk: 0.28, hoverFill: 0.2, onFill: 0.26 }
+};
+var alpha = (a) => String(a).replace(/^0\./, ".");
+var lengths = (p) => p.map((n) => n ? `${n}px` : "0").join(" ");
+var FAINT_KEY = 0.45;
+var scrollMore = (scroll, room, content) => {
+  const most = Math.max(0, content - room);
+  return { above: most > 0.5 && scroll > 0.5, below: most > 0.5 && scroll < most - 0.5 };
+};
+
+// packages/sdk/src/ui/how-far.ts
+var FAR_STEP_MS = 600;
+var FAR_STEPS = 8;
+var FAR_WIDE = 0.3;
+function cleanProgress(at) {
+  return typeof at === "number" && Number.isFinite(at) ? Math.floor(Math.min(1, Math.max(0, at)) * 100 + 1e-9) / 100 : null;
+}
+function litProgress(progress, motion, now = Date.now()) {
+  if (progress !== null) return { from: 0, to: progress, strength: 1 };
+  if (!motion) return { from: 0, to: 1, strength: SHEET_LOOK.far.still, dashed: true };
+  const from = Math.floor(now / FAR_STEP_MS) % FAR_STEPS / (FAR_STEPS - 1) * (1 - FAR_WIDE);
+  return { from, to: from + FAR_WIDE, strength: 1 };
+}
+
 // packages/sdk/src/ui/model.ts
 import { cleanMenuWorld, cleanSettings, cleanUi, PINS_MOST, UI_SKIN, uiHudNow } from "@nswp/core";
 
@@ -800,6 +911,190 @@ function createUiLetters(changed, now = () => Date.now()) {
     }
   };
   return ui;
+}
+
+// packages/sdk/src/ui/row-now.ts
+var VR_ASKS_TAB = "bl-asks";
+var ROW_GUARD_MS = 900;
+var ROW_DONE_MS = 4e3;
+var ROW_PRESS_MS = 8e3;
+var ROW_HELD_MS = 6e4;
+var ROW_CHECK_MS = 15e3;
+var ROW_WORKS_MS = 6e4;
+var ROW_LAST_WORD_MS = 700;
+var askedName = (host) => /^bitlogin\./.test(host) ? "BitLogin" : host;
+var askedOf = null;
+var rowsAsked = (rows) => void (rows && (askedOf = rows));
+var askWindowOpened = (win) => askedOf?.asked(win);
+var askWindowHeld = (name) => askedOf?.held(name) ?? false;
+var askAnswerFirst = () => askedOf?.answerFirst() ?? false;
+function createRowsNow(changed, tellThem = () => {
+}, after = (fn, ms) => setTimeout(fn, ms)) {
+  const standing = /* @__PURE__ */ new Map();
+  const viewers = /* @__PURE__ */ new Set();
+  let acting = null;
+  let last = null;
+  let open = null;
+  let lastTold = null;
+  const here = (id) => {
+    const s = standing.get(id);
+    return s && s.still() ? s : null;
+  };
+  const ready = (s) => Date.now() - s.since >= ROW_GUARD_MS;
+  const put = (id, s, stays) => {
+    const made = { ...s, since: Date.now() };
+    standing.set(id, made);
+    changed();
+    if (s.buttons.length) after(() => standing.get(id) === made && changed(), ROW_GUARD_MS + 20);
+    if (stays) after(() => drop(id, made), stays);
+    return made;
+  };
+  const drop = (id, only) => {
+    if (only ? standing.get(id) !== only : !standing.has(id)) return;
+    standing.delete(id);
+    changed();
+  };
+  const view = (s) => ({ is: s.is, words: s.words, small: s.small ?? "", buttons: s.buttons.map(({ label, main }) => ({ label, ...main ? { main } : {} })), ready: ready(s), was: s.was });
+  const seen = (id) => !!here(id) && [...viewers].some((fn) => fn(id));
+  const recent = () => last && Date.now() - last.at < ROW_PRESS_MS ? last : null;
+  const button = (id, label, act, main = false) => ({ label, ...main ? { main: true } : {}, act: () => (drop(id), act()) });
+  const rows = {
+    of(id) {
+      const s = here(id);
+      return s && view(s);
+    },
+    asks() {
+      for (const [row, s] of standing) if ((s.is === "asking" || s.is === "held") && (row === "" || s.still())) return { ...view(s), row };
+      return null;
+    },
+    takes(id) {
+      const s = here(id);
+      if (!s) return false;
+      if (!ready(s)) return true;
+      if (s.is === "asking" && open?.id === id && !open.win.money && !open.win.still()) return drop(id, s), false;
+      if (s.is === "done" || s.is === "no") return drop(id, s), false;
+      (s.buttons.find((b) => b.main) ?? s.buttons[0])?.act();
+      return true;
+    },
+    press(id, n) {
+      const s = here(id) ?? (id === "" ? standing.get("") : null);
+      if (s && ready(s)) s.buttons[n]?.act();
+    },
+    get pressing() {
+      return acting;
+    },
+    running(id, by, again, label, act) {
+      const outer = acting;
+      if (by === null && !id.startsWith("bitlogin-asks-")) {
+        const was = label();
+        last = { id, again, at: Date.now(), was, still: () => label() === was };
+        rowsAsked(rows);
+        for (const [row, s] of standing) if (s.is === "held" && row !== id) standing.delete(row);
+      }
+      acting = by ?? id;
+      try {
+        return act();
+      } finally {
+        acting = outer;
+      }
+    },
+    seenBy(fn) {
+      viewers.add(fn);
+      return () => void viewers.delete(fn);
+    },
+    asked(win) {
+      const by = recent();
+      const id = by?.id ?? "";
+      const before = standing.get(id);
+      for (const [row, s] of standing) if (s.is === "asking" || s.is === "held") standing.delete(row);
+      const { front } = win;
+      const asks = (words2, buttons) => put(id, { is: "asking", words: words2, was: by?.was ?? "", still: by?.still ?? (() => true), buttons });
+      const show = front ? [{ label: "Show it", main: true, act: front }] : [];
+      const words = `${win.name} is asking`;
+      const away = () => {
+        const waits = made = asks(words, []);
+        void win.putAway().then((how) => {
+          if (standing.get(id) !== waits || !win.still()) return;
+          if (how === "paying") made = asks("Still being checked.", show);
+          else if (how === "closed") after(() => drop(id, waits), ROW_LAST_WORD_MS);
+          else {
+            made = asks(words, show);
+            front();
+          }
+        });
+      };
+      let made = asks(words, front && win.putAway ? [{ label: win.money ? "Don't pay" : "Not now", act: away }, ...show] : show);
+      const mine = { id, win };
+      open = mine;
+      win.whenGone(() => {
+        if (open === mine) open = null;
+        if (standing.get(id) !== made) return;
+        if (win.money) return void put(id, { is: "working", words: CHECKING_PAID, was: made.was, still: made.still, buttons: [] }, ROW_CHECK_MS);
+        after(() => before?.is === "working" && standing.get(id) === made ? void put(id, { ...before }, ROW_WORKS_MS) : drop(id, made), ROW_LAST_WORD_MS);
+      });
+    },
+    held(name) {
+      const by = recent();
+      if (!by) return false;
+      put(by.id, { is: "held", words: by.was, small: "The browser held the window back.", was: by.was, still: by.still, buttons: [button(by.id, `Open ${name}`, by.again, true)] }, ROW_HELD_MS);
+      return true;
+    },
+    answerFirst() {
+      const by = recent();
+      if (!open || !open.win.front || !open.win.still() || standing.get(open.id)?.is !== "asking" || !by || by.id === open.id) return false;
+      const { win } = open;
+      win.front();
+      after(() => tellThem(`Answer ${win.name} first.`), 60);
+      return true;
+    },
+    here(as, still) {
+      const id = as ?? acting ?? "";
+      const mine = last && (last.id === id || last.id === acting) ? last : null;
+      const about = still ?? (last?.id === id ? last.still : () => true);
+      const was = mine?.was ?? "";
+      if (last && last.id === acting) last = { ...last, id, still: about };
+      const tell = (s, said, stays) => {
+        lastTold = { is: s.is, words: s.words, small: s.small ?? "", at: Date.now() };
+        if (id) put(id, { ...s, was, still: about }, stays);
+        return id && seen(id) ? "" : said;
+      };
+      const ok = button(id, "OK", () => {
+      });
+      const heldBack = () => standing.get(id)?.is === "held";
+      const both = (words, small = "") => [words, small].filter(Boolean).join(" ");
+      return {
+        working: (words, small) => tell({ is: "working", words, ...small ? { small } : {}, buttons: [] }, words, ROW_WORKS_MS),
+        done: (words, said = words) => tell({ is: "done", words, buttons: [] }, said, ROW_DONE_MS),
+        // The browser held the window back, and so whoever asked heard no yes: the row goes on offering to open it.
+        no: (words, small, said = words) => heldBack() ? seen(id) ? "" : said : tell({ is: "no", words, ...small ? { small } : {}, buttons: [] }, said, ROW_DONE_MS),
+        failed: (small, again, said) => tell({ is: "failed", words: "That didn't work.", small, buttons: [ok, ...again ? [button(id, "Try again", again, true)] : []] }, said ?? both("That didn't work.", small)),
+        unknown: (small, look, said) => tell({ is: "unknown", words: "We don't know yet.", small, buttons: [ok, button(id, "Look again", look, true)] }, said ?? both("We don't know yet.", small)),
+        clear: () => void (heldBack() || drop(id))
+      };
+    },
+    waits: "",
+    told: () => lastTold,
+    // Not from inside the press that asks for it: what it opens and says is the row's own.
+    again: () => {
+      const by = recent();
+      return by && (() => void setTimeout(by.again, 0));
+    },
+    lookAgain() {
+      const s = [...standing.values()].reverse().find((one) => one.is === "unknown" && one.still());
+      s?.buttons.find((b) => b.main)?.act();
+      return !!s;
+    }
+  };
+  return rows;
+}
+function createListHold() {
+  let until = 0;
+  return {
+    moved: () => void (until = Date.now() + ROW_GUARD_MS),
+    get held() {
+      return Date.now() < until;
+    }
+  };
 }
 
 // packages/sdk/src/ui/own-look.ts
@@ -1092,6 +1387,7 @@ function createControls(opts) {
   const changed = () => {
     for (const fn of listeners) fn();
   };
+  const rowsNow = createRowsNow(changed, (words) => controls.say(words));
   const chat = createUiChat(changed);
   const feed = createUiFeed(changed);
   const letters = createUiLetters(changed);
@@ -1239,13 +1535,17 @@ function createControls(opts) {
       changed();
     },
     say(text, more) {
+      if (!text) return;
       for (const fn of sayers) fn(text, more || void 0);
     },
+    rowsNow,
     run(id, typed, file) {
       const a = actions.find((x) => x.id === id);
       if (!a || a.hidden?.() || a.kind === "line") return false;
       for (const fn of signals) fn("press");
-      void Promise.resolve().then(() => a.kind === "file" ? a.act(void 0, file) : a.act(a.kind === "field" || a.kind === "slider" ? typed : void 0)).catch(() => {
+      if (rowsNow.takes(id)) return true;
+      const by = rowsNow.pressing;
+      void Promise.resolve().then(() => rowsNow.running(id, by, () => void controls.run(id, typed, file), () => read(a.label), () => a.kind === "file" ? a.act(void 0, file) : a.act(a.kind === "field" || a.kind === "slider" ? typed : void 0))).catch(() => {
       }).finally(changed);
       return true;
     },
@@ -1278,7 +1578,8 @@ function createControls(opts) {
       const bar = [...barInOrder(own.filter((a) => a.hotbar)).slice(0, 6), ...pressable.filter((a) => a.kept).slice(0, 6)];
       const item = (a) => {
         const slot = bar.indexOf(a);
-        return { id: a.id, label: read(a.label), icon: (typeof a.icon === "function" ? a.icon() : a.icon) ?? null, on: a.on ? a.on() : null, tone: (typeof a.tone === "function" ? a.tone() : a.tone) ?? "normal", key: slot === -1 ? "" : String(slot + 1), short: read(a.short) || read(a.label), ...a.detail && read(a.detail) ? { detail: read(a.detail) } : {}, kind: a.kind ?? "button", ...a.kind === "copy" ? { copy: read(a.copy) } : {}, ...a.kind === "field" && a.holds !== void 0 ? { holds: read(a.holds) } : {}, ...a.kind === "field" && a.fits ? { fits: a.fits } : {}, ...a.kind === "field" && a.does !== void 0 ? { does: read(a.does) } : {}, ...a.kind === "field" && a.about !== void 0 ? { about: read(a.about) } : {}, ...a.kind === "file" ? { accept: a.accept ?? [] } : {}, ...a.kind === "slider" && a.slider ? { slider: a.slider } : {}, color: read(a.color), ...a.picture ? { picture: a.picture } : {}, mark: (typeof a.mark === "function" ? a.mark() : a.mark) ?? null, faint: a.faint?.() === true, ...a.careful !== void 0 ? { careful: a.careful } : {}, ...a.kept ? { kept: true } : {}, ...a.lead && a.hotbar && !a.kept ? { lead: true } : {} };
+        const now = rowsNow.of(a.id);
+        return { id: a.id, label: now ? [now.words, now.small, now.buttons.find((b) => b.main)?.label ?? ""].filter(Boolean).reduce((all, next) => all + (/[.…]$/.test(all) ? " " : " \xB7 ") + next) : read(a.label), ...now ? { now } : {}, icon: (typeof a.icon === "function" ? a.icon() : a.icon) ?? null, on: a.on ? a.on() : null, tone: (typeof a.tone === "function" ? a.tone() : a.tone) ?? "normal", key: slot === -1 ? "" : String(slot + 1), short: read(a.short) || read(a.label), ...!now && a.detail && read(a.detail) ? { detail: read(a.detail) } : {}, kind: a.kind ?? "button", ...a.kind === "copy" ? { copy: read(a.copy) } : {}, ...a.kind === "field" && a.holds !== void 0 ? { holds: read(a.holds) } : {}, ...a.kind === "field" && a.fits ? { fits: a.fits } : {}, ...a.kind === "field" && a.does !== void 0 ? { does: read(a.does) } : {}, ...a.kind === "field" && a.about !== void 0 ? { about: read(a.about) } : {}, ...a.kind === "file" ? { accept: a.accept ?? [] } : {}, ...a.kind === "slider" && a.slider ? { slider: a.slider } : {}, ...a.kind === "line" && a.progress ? { progress: cleanProgress(a.progress()) } : {}, color: read(a.color), ...a.picture ? { picture: a.picture } : {}, mark: (typeof a.mark === "function" ? a.mark() : a.mark) ?? null, faint: a.faint?.() === true, ...a.waits?.() ? { waits: true } : {}, ...a.careful !== void 0 ? { careful: a.careful } : {}, ...a.kept ? { kept: true } : {}, ...a.lead && a.hotbar && !a.kept ? { lead: true } : {} };
       };
       const known = new Set(sections.map((s) => s.id));
       const extra = [...new Set(showing.filter((a) => !a.kept).map((a) => a.section ?? "travel").filter((id) => !known.has(id)))].map((id) => ({ id, label: id }));
@@ -1315,7 +1616,8 @@ function createControls(opts) {
         world: worldTile ? { name: worldTile.name, ...worldTile.deskArch ? { deskArch: true } : {}, icon: worldTile.icon ?? null, ...worldTile.picture ? { picture: worldTile.picture } : {}, accent: worldColours().accent, tabs: worldTabs().filter((id) => shown3.some((x) => x.id === id)), press: !!worldTile.press, toggle: !!worldTile.press && worldTile.toggle === true } : null,
         chat: chat.view(),
         feed: feed.view(),
-        letters: letters.view()
+        letters: letters.view(),
+        asks: rowsNow.asks()
       };
     },
     subscribe(fn) {
@@ -1576,64 +1878,26 @@ function loadPictureDots(address, width, height) {
   return asked;
 }
 
-// packages/sdk/src/ui/summon.ts
-import { hypot } from "@nswp/core";
-var SUMMON_KEY = "Backquote";
-var isSummons = (e, plain) => e.code === SUMMON_KEY && !e.shiftKey && plain(e);
-var SUMMON_HOLD = 600;
-var SUMMON_SLOP = 18;
-function createHoldWatch(o) {
-  const hold = o.hold ?? SUMMON_HOLD;
-  const slop = o.slop ?? SUMMON_SLOP;
-  let from = null;
-  let timer = null;
-  const cancel = () => {
-    if (timer !== null) clearTimeout(timer);
-    timer = null;
-    from = null;
-  };
-  return {
-    touches(points) {
-      if (points.length !== 2) return cancel();
-      if (!from) {
-        from = points.map((p) => ({ x: p.x, y: p.y }));
-        timer = setTimeout(() => {
-          cancel();
-          o.onHeld();
-        }, hold);
-        return;
-      }
-      if (points.some((p, i) => hypot(p.x - from[i].x, p.y - from[i].y) > slop)) cancel();
-    },
-    cancel
-  };
-}
-function createHeldButton(hold = SUMMON_HOLD) {
-  let held = 0;
-  let fired = false;
-  return (down, dt) => {
-    if (!down) {
-      held = 0;
-      fired = false;
-      return false;
-    }
-    held += Math.max(0, dt) * 1e3;
-    if (fired || held < hold) return false;
-    fired = true;
-    return true;
-  };
-}
-
-// packages/sdk/src/headset-browser.ts
-import { HEADSET_BROWSERS } from "@nswp/core";
-function headsetBrowser(agent = typeof navigator === "undefined" ? "" : navigator.userAgent ?? "") {
-  return HEADSET_BROWSERS.test(agent);
-}
-
 export {
   addViewCover,
   keepAboveBars,
   viewCovers,
+  PAY_UNHEARD,
+  NO_RECEIPT_YET,
+  CHECKING_PAID,
+  NOT_PAID,
+  NOT_PAID_SOON,
+  certain,
+  closedWord,
+  paymentClosed,
+  tipEnded,
+  VR_ASKS_TAB,
+  ROW_GUARD_MS,
+  askedName,
+  askWindowOpened,
+  askWindowHeld,
+  askAnswerFirst,
+  createListHold,
   ICONS,
   CHAT_KEY,
   showsChat,
@@ -1641,6 +1905,12 @@ export {
   onChatChange,
   chatParts,
   wrapWords,
+  SHEET_LOOK,
+  alpha,
+  lengths,
+  FAINT_KEY,
+  scrollMore,
+  litProgress,
   CLICKED_MEANINGS,
   MEAN_REACH,
   MEANT_THINGS_MOST,
@@ -1668,12 +1938,5 @@ export {
   setShowsPictures,
   onPicturesChange,
   loadPicture,
-  loadPictureDots,
-  headsetBrowser,
-  SUMMON_KEY,
-  isSummons,
-  SUMMON_HOLD,
-  SUMMON_SLOP,
-  createHoldWatch,
-  createHeldButton
+  loadPictureDots
 };

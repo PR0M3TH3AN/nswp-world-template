@@ -1,24 +1,27 @@
 import {
   LENT,
   createLentTab
-} from "./shared-LGKG55UX.js";
+} from "./shared-6LLYNV7R.js";
 import {
   visitorsOwnRow
-} from "./shared-QFU7C234.js";
+} from "./shared-5TH6ZLHH.js";
+import "./shared-2QNJN44W.js";
 import {
   barWheel,
   overWorld
 } from "./shared-36B4AUSG.js";
 import {
+  isSummons
+} from "./shared-RA7TDLG4.js";
+import {
   KIT_QUESTION_TABS,
   OFFER_ROW,
   addViewCover,
   helpWords,
-  isSummons,
   loadPicture,
   plainPress,
   viewCovers
-} from "./shared-UCWPKHKK.js";
+} from "./shared-N2WRVMAT.js";
 import "./shared-MHG6CCPB.js";
 import "./shared-2UVJPUYJ.js";
 import "./shared-KZVZT63N.js";
@@ -209,7 +212,8 @@ var rowOf = (item, onBar) => ({
   ...item.faint ? { faint: true } : {},
   ...onBar ? { bar: true } : {},
   ...item.kind === "copy" ? { copy: item.copy ?? "" } : {},
-  ...item.kind === "file" ? { accept: [...item.accept ?? []] } : {}
+  ...item.kind === "file" ? { accept: [...item.accept ?? []] } : {},
+  ...item.kind === "line" && item.progress !== void 0 ? { progress: item.progress } : {}
 });
 var cardOf = (card) => ({
   title: card.title,
