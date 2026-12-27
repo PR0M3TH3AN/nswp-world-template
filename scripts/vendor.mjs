@@ -76,6 +76,9 @@ run(esbuild, [
   // A game a slip of the fingers can't close: asked about before the page is left while a round is played, its keys
   // held in full screen, the browser's Ctrl shortcuts for them refused.
   "keep-open=packages/sdk/src/keep-open.ts",
+  // "Comment to an agent" for a page with a card of its own. The template's page needs nothing from it: the kit fetches
+  // its own card after the first picture.
+  "comments=packages/sdk/src/comments.ts",
   ...common,
   "--splitting",
   "--chunk-names=shared-[hash]",
