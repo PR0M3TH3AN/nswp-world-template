@@ -18,8 +18,9 @@ import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-4PS2Q2UP.js";
-import "./shared-L4HYYHYW.js";
+} from "./shared-AG3IZTDF.js";
+import "./shared-BKC77XL3.js";
+import "./shared-WG3YBONB.js";
 import {
   VISITOR_SWITCHES,
   addDeskControls,
@@ -31,8 +32,10 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-QFU7C234.js";
+} from "./shared-5TH6ZLHH.js";
+import "./shared-2QNJN44W.js";
 import "./shared-36B4AUSG.js";
+import "./shared-RA7TDLG4.js";
 import {
   BAR_FIRST,
   ICONS,
@@ -41,7 +44,7 @@ import {
   helpReadsLog,
   helpWords,
   standardTab
-} from "./shared-UCWPKHKK.js";
+} from "./shared-N2WRVMAT.js";
 import {
   coloursFromLook,
   mixHex
@@ -288,6 +291,7 @@ var itemOf = (row, sent, from, micLent = true, world) => ({
   kind: row.id === MIC_ROW ? "button" : row.kind,
   ...row.kind === "copy" ? { copy: row.copy ?? "" } : {},
   ...row.kind === "file" ? { accept: row.accept ?? [] } : {},
+  ...row.kind === "line" && row.progress !== void 0 ? { progress: row.progress } : {},
   color: row.color ?? "",
   mark: iconOf(row.mark),
   faint: row.faint === true,

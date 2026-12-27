@@ -11,7 +11,7 @@ import {
   sessionInit,
   starsHeld,
   takeArrival
-} from "./shared-3CCRNBTI.js";
+} from "./shared-DDEDC4BT.js";
 import "./shared-MHG6CCPB.js";
 import "./shared-XI2WLOQ5.js";
 import "./shared-QLSLERQ3.js";

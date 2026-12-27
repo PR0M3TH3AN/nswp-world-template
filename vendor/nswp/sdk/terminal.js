@@ -1,10 +1,12 @@
 import {
-  addProgram,
+  addProgram
+} from "./shared-P5MKWILZ.js";
+import {
   clipListener,
   forApplication,
   keyBytes,
   pasteBytes
-} from "./shared-DWJJWMXT.js";
+} from "./shared-XNRPLI37.js";
 import {
   wasRefreshed
 } from "./shared-DY5ZMKJO.js";

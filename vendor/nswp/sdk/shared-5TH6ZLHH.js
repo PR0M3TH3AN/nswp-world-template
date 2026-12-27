@@ -1,21 +1,22 @@
 import {
-  headsetBrowser,
+  clientFreesMouse,
+  onClientFreesMouse
+} from "./shared-2QNJN44W.js";
+import {
+  headsetBrowser
+} from "./shared-RA7TDLG4.js";
+import {
   heldMeaning,
   plainPress,
   setShowsChat,
   setShowsPictures,
   showsChat,
   showsPictures
-} from "./shared-UCWPKHKK.js";
-import {
-  clientBelieved
-} from "./shared-2UVJPUYJ.js";
+} from "./shared-N2WRVMAT.js";
 import {
   arrivedSettings,
-  clientMouse,
   clientPanelOpen,
   currentForm,
-  onClientMouseWord,
   onClientSignIn,
   reportSettings,
   startingForm
@@ -132,34 +133,6 @@ function watchFov(camera, o = {}) {
   onDeskChange(apply);
   apply();
   return apply;
-}
-
-// packages/sdk/src/mouse-free.ts
-var toolFreesMouse = false;
-var toolFreeWatchers = /* @__PURE__ */ new Set();
-function freeMouseForTool(free) {
-  if (free === toolFreesMouse) return;
-  toolFreesMouse = free;
-  for (const fn of [...toolFreeWatchers]) fn();
-}
-var clientFreesMouse = () => {
-  const word = clientMouse();
-  return toolFreesMouse || word.free && clientBelieved(word.origin);
-};
-function onClientFreesMouse(fn) {
-  let was = clientFreesMouse();
-  const looked = () => {
-    const now = clientFreesMouse();
-    if (now === was) return;
-    was = now;
-    fn(now);
-  };
-  toolFreeWatchers.add(looked);
-  const stopClient = onClientMouseWord(looked);
-  return () => {
-    toolFreeWatchers.delete(looked);
-    stopClient();
-  };
 }
 
 // packages/sdk/src/replies-up.ts
@@ -1260,9 +1233,6 @@ export {
   onDeskChange,
   addDeskControls,
   watchFov,
-  freeMouseForTool,
-  clientFreesMouse,
-  onClientFreesMouse,
   showsModels,
   onModelsChange,
   mayAskHowTheyMove,
