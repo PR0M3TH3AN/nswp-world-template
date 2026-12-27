@@ -703,6 +703,11 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   keys that fit: `"number"`, `"color"`, or `"plain"` for an address or a
   search. `does: "Save"` names the key that ends it. Words not sent are kept
   only where the row says what they are about, `about: () => sign.id`.
+- **How far something is, in the menu.** `kind: "line"` with
+  `progress: () => done / all`: 0 to 1, or `null` while nobody knows how far.
+  A bar stands under the words, only to be seen. Never use a slider for it: in
+  a headset that looks as if it could be moved. Say in the words what is going
+  on, as an older kit shows them alone.
 - **The visitor's position** is `ctx.camera.getWorldPosition(v)`. It works the
   same in VR and on a flat screen.
 - **Your own interactions.** A click on something solid never steps: the

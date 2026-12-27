@@ -21,7 +21,8 @@
       "nswp-sdk/music": ["./vendor/nswp/sdk-types/music.d.ts"],
       "nswp-sdk/arrive": ["./vendor/nswp/sdk-types/arrive.d.ts"],
       "nswp-sdk/dialogue": ["./vendor/nswp/sdk-types/dialogue.d.ts"],
-      "nswp-sdk/keep-open": ["./vendor/nswp/sdk-types/keep-open.d.ts"]
+      "nswp-sdk/keep-open": ["./vendor/nswp/sdk-types/keep-open.d.ts"],
+      "nswp-sdk/comments": ["./vendor/nswp/sdk-types/comments.d.ts"]
     }
   },
   "include": ["src"]

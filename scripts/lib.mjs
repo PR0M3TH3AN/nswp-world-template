@@ -537,6 +537,7 @@ const ALIASES = {
   "nswp-sdk/arrive": vendor("sdk/arrive.js"),
   "nswp-sdk/dialogue": vendor("sdk/dialogue.js"),
   "nswp-sdk/keep-open": vendor("sdk/keep-open.js"),
+  "nswp-sdk/comments": vendor("sdk/comments.js"),
 };
 const nswpPlugin = {
   name: "nswp",
