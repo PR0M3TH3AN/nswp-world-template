@@ -183,6 +183,25 @@ export interface SceneContext {
   /** Move this, not the camera, to move the visitor. In VR the headset moves the camera inside it. */
   rig: THREE.Group;
   renderer: THREE.WebGLRenderer;
+  /** The two together, under the name the kit's own worlds have them by: for making your scene's programs ahead of its first frame. */
+  readonly drawnWith?: { renderer: THREE.WebGLRenderer; camera: THREE.Camera };
+  /**
+   * Between two pieces of a heavy `buildScene`: `await ctx.pause()`. Someone who arrives in a headset waits behind moving
+   * stars, and a page draws its own frames there: built in one go, the world holds the stars still for as long. Settled
+   * at once for everybody else, and called often it costs little.
+   */
+  pause(): Promise<void>;
+  /**
+   * Fulfilled once everything round your scene stands (the menu, the hands, the room), before its first frame. What your
+   * scene loads by itself waits for it before it touches any of those: `void ctx.stands.then(…)`. Never await it inside
+   * `buildScene`: it comes after `buildScene` has returned, so the world would wait for ever.
+   */
+  readonly stands: Promise<void>;
+  /**
+   * Every door standing now, a hall's and the main place's among them, for hanging something clear of them. `signs` are
+   * those the kit hangs apart from the doors: none here, where every other sign is your scene's own.
+   */
+  standing?(): { doors: readonly { group: THREE.Object3D; main: boolean }[]; signs: readonly THREE.Sprite[] };
   config: WorldConfig;
   /** home.json, checked and ready to draw. */
   layout: Layout;

@@ -231,6 +231,11 @@ import type { SceneContext, SceneHandle } from "../plumbing/types.js";
 export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   // ctx.scene, ctx.camera, ctx.renderer: plain Three.js objects.
   // ctx.rig: move this to move the visitor. Never move the camera itself.
+  // ctx.pause(): `await` it between the heavy pieces of this function. Someone arriving in a headset then sees the stars
+  //   go on moving while the world is built. Settled at once for everybody else.
+  // ctx.stands: a promise, kept once the menu, the hands and the room stand. Hang on it what your scene loads by itself
+  //   (`void ctx.stands.then(…)`); never await it in here, or the world waits for ever.
+  // ctx.standing(): every door standing now, for hanging something clear of them.
   // ctx.layout: home.json, parsed. ctx.config: world.json. ctx.arrival: how they arrived, or null.
   // ctx.panel(content, place?): hang a note, a picture or a video of the world's own, for every visitor.
   // ctx.readable(board): name a sign, a lectern or a wall of text of your own that is read close by, so that nothing
@@ -294,8 +299,10 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   they are asked. **Don't add anything to that
   moment:** no splash screen, no "click to start", no intro to dismiss, no
   confirmation before a portal. Each one is another action in a crossing that
-  already costs three. A scene that takes long to build should build after
-  `buildScene` returns, behind the chamber's doors.
+  already costs three. A scene that takes long to build says
+  `await ctx.pause()` between its pieces, or builds after `buildScene`
+  returns: in one long piece it holds the stars still in front of someone
+  arriving in a headset.
 - **Hands in a headset.** The plumbing already reads any controller and
   tracked hands: a stick turns and steps, a hand turned palm up shows the
   menu's arch on that forearm (every face button, B and Y too, is the
