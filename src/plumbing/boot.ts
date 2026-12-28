@@ -19,7 +19,7 @@ import { VISITOR_DEFAULTS, pressOf, doorLit, floorFar, PRESS, type PressHit, typ
 import { arrival, configure, createLeadHand, doorCard, portal, somethingBrought, stayedLine, takeBrought, watchBrought, whyStayed, type StayedWhy } from "nswp-sdk";
 import { addBench, createAlloy, createGlowWalls, type GlowWalls, createPortalGate, createSeats, createSolids, MeshBuilder, metalTone, type Alloy, DOOR_GLOW_FADE_S, freePlace, frontOf, placesOf, PORTAL_HEIGHT, PORTAL_WIDTH, routeTo, throughDoorway, SEAT_NEAR_M, SEAT_TAKEN_M, seatWords, type Footprint, type PortalGate, type Seat, type SeatPlace, leadsToMainPlace, mainDoorTries, centrepieceSetting, mainDoorSetting, halfViewOf, itemInReach } from "nswp-sdk/home";
 import { wristSlider } from "./wrist.js";
-import { createPortalWalk, type Contact, takingMouse, textSprite, createPerformanceMonitor, addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, CROUCH_PACE, createCrouch, createTouchPad, padMeanings, type TouchPad, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createEarlyGrabs, createMenuAim, createPanels, createPresence, MENU_AIM, type MenuSeen, createStay, createXrInput, lastHit, noteHit, pointsTo, type RayHit, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms, checkHallDoor } from "nswp-sdk/three";
+import { createPortalWalk, type Contact, takingMouse, textSprite, createPerformanceMonitor, addTalk, type Talk, type TalkView, worldSaves, arriveImmersive, pauseForStars, starsHeld, stepAlong, warmedInPieces, worldPublish, floorIsClear as floorClearOf, hereAs, createSelling, createPaidShown, createCancelled, showsBought, onBoughtChange, type Selling, addBagControls, createDoorHall, followHall, type DoorHall, type HallPage, offerItemFor, worldBagAdd, createFrameGuard, WORLD_PART_STOPPED, worldPlay, type WorldPlay, type Landed, type Play, createScores, createAchievements, addScoreControls, addAchievementControls, worldPersonLines, type Scores, type Achievements, MEAN_REACH, type MeantThing, addItemControls, type ItemControls, createDragLook, createBag, createItems, createDoorRatings, signerNamed, worldPeople, worldSigner, addCameraControls, addPanelControls, addRoomControls, lookScale, createFps, type Fps, addSoundControls, addWavlakeControls, createSounds, addJump, createFloorMarks, currentForm, createStepPace, createStroll, reachOf, RUN, KEY_TURN, WALK_SPEED, TAP_REACH, addViewControls, capturePanorama, decodePanorama, pictureAverage, CROUCH_DROP, CROUCH_EASE_S, CROUCH_PACE, createCrouch, createTouchPad, padMeanings, type TouchPad, ripplePortal, DOOR_STAYED, fromDoorway, stepOutOfDoor, createConsole, createCrossing, createEarlyGrabs, createMenuAim, createPanels, createPresence, MENU_AIM, type MenuSeen, createStay, createXrInput, lastHit, noteHit, pointsTo, type RayHit, type Camera, type GrabOptions, type OwnHold, type PanelContent, type PanelPlace, type Panels, type Presence, type XrConsole, type XrInput, warmPrograms, checkHallDoor } from "nswp-sdk/three";
 import { addDoorControls, createControls, type Controls, type ControlsMoving, type DoorControls } from "../../vendor/nswp/sdk/ui.js";
 // Loaded with the page, so that the page says it speaks the menu's words before it says it is here (protocol/02-doors.md,
 // "The client has the menu"): a client that has the menu then draws it, and this page draws none of its own.
@@ -285,6 +285,22 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // drew its own, inside its client's, with no Home.
   // What this world says of the things every place has and only it can run, filled in as each part starts below.
   const facts: { room?: () => MenuState["room"]; named?: () => boolean; guest?: () => boolean; signIn?: () => MenuState["signIn"]; holding?: () => string; items?: ItemsRule; hum?: () => boolean } = {};
+  // While someone waits in a headset the start is made in pieces, with a frame of the stars between (`pauseForStars`).
+  // A press in their client's menu can then come in between: it is kept until all it leads to stands.
+  let allStand = false;
+  let stands = () => {};
+  const allThere = new Promise<void>((resolve) => (stands = () => ((allStand = true), resolve())));
+  /** Every part is made (`ctx.stands`): the world's programs are still to come. */
+  let partsThere = () => {};
+  const partsStand = new Promise<void>((resolve) => (partsThere = resolve));
+  // And no key or press reaches the page while the stars are held: it would find a door before the visitor has seen the
+  // world. Without the stars every press goes through, as before.
+  const presses = ["pointerdown", "pointermove", "pointerup", "click", "dblclick", "contextmenu", "wheel", "touchstart", "touchmove", "touchend", "keydown", "keyup"];
+  const notYet = (e: Event) => {
+    if (starsHeld()) return e.stopImmediatePropagation();
+    if (allStand) for (const type of presses) removeEventListener(type, notYet, { capture: true });
+  };
+  for (const type of presses) addEventListener(type, notYet, { capture: true });
   const above = portAbove(controls, {
     state: () => ({
       headset: { supported: state.vrSupported === true, presenting: renderer.xr.isPresenting },
@@ -302,7 +318,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     },
     // What this world says of itself in Help.
     help: () => config.world.summary ?? "",
-    home: () => void goHome(),
+    home: () => void allThere.then(() => goHome()),
   });
   // One menu, never two: this world's own where nobody above has it, none where its client has.
   const hud = keepMenu(controls, above, async (only) => {
@@ -350,7 +366,12 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // Sound: the kit's cues unless world.json names this world's own, the place's music, and the visitor's own
   // songs. The volumes are the visitor's, kept for this site. No sound file is fetched before the world is ready
   // (`fetchAfter`), so they never hold up its first picture; a cue before then is made in the browser.
-  const sounds = createSounds({ context: THREE.AudioContext.getContext() as unknown as AudioContext, seed: config.world.title, kit: "sounds/kit/", theme: config.sounds ?? null, ...(config.acoustics !== undefined ? { acoustics: config.acoustics } : {}), fetchAfter: opened });
+  // The place's echo is a tenth of a second's work on a slow device: worked out in pieces while the stars are up.
+  const echoAfter = config.acoustics !== undefined && starsHeld();
+  await pauseForStars();
+  const audio = THREE.AudioContext.getContext() as unknown as AudioContext;
+  await pauseForStars();
+  const sounds = createSounds({ context: audio, seed: config.world.title, kit: "sounds/kit/", theme: config.sounds ?? null, ...(config.acoustics !== undefined && !echoAfter ? { acoustics: config.acoustics } : {}), fetchAfter: opened });
   // The menu's own cues are its client's to play where it draws the menu: played here too, they'd be heard twice.
   const MENU_CUES: readonly string[] = ["press", "menuOpen", "menuClose", "notice"];
   addSoundControls(controls, sounds, { quiet: (cue) => above.has && MENU_CUES.includes(cue) });
@@ -360,6 +381,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   addWavlakeControls(controls, sounds, { hidden: () => above.has });
   facts.hum = () => sounds.hasHum;
   hooks.sounds = sounds;
+  if (echoAfter) await sounds.setAcousticsInTurns(config.acoustics, pauseForStars);
 
   // ------------------------------------------------------------- your scene
   const gates: PortalGate[] = [];
@@ -370,6 +392,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const hallOf = new Map<PortalGate, DoorHall>();
   let followLater: ((h: { hall: DoorHall; section?: string }) => unknown) | null = null;
   let built = false;
+  /** The door to the main place, where the kit placed one: among `gates`, listed in no "Doors here". */
+  let mainDoorGate: PortalGate | null = null;
   // Hands in a headset are set up further down, once there is something to point with.
   let input: XrInput | null = null;
   // What a scene hands over to be picked up, or takes back, before the headset's input is there: kept until it is.
@@ -490,10 +514,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   const worldId = `${WORLD_KIND}:${site.publisher ?? ""}:${config.world.d}`;
   const counted = () => (signedInHere() && worldSigner().more.includes("follows") ? (worldPeople().follows() ?? []) : []);
   const scores: Scores | null = config.boards?.length
-    ? createScores({ world: worldId, worldUrl: location.origin, boards: config.boards, relays: config.relays, hand: { pubkey: () => (signedInHere() ? worldSigner().pubkey : null), sign: (world, board, score, said) => worldSigner().score(world, board, score, said) }, counted })
+    ? createScores({ world: worldId, worldUrl: location.origin, boards: config.boards, relays: config.relays, hand: { pubkey: () => (signedInHere() ? worldSigner().pubkey : null), sign: (world, board, score, said) => worldSigner().score(world, board, score, said) }, counted, publish: worldPublish() })
     : null;
   const achievements: Achievements | null = config.achievements?.length
-    ? createAchievements({ world: worldId, worldUrl: location.origin, list: config.achievements, relays: config.relays, hand: { pubkey: () => (signedInHere() ? worldSigner().pubkey : null), sign: (world, id, title) => worldSigner().achieve(world, id, title) }, counted })
+    ? createAchievements({ world: worldId, worldUrl: location.origin, list: config.achievements, relays: config.relays, hand: { pubkey: () => (signedInHere() ? worldSigner().pubkey : null), sign: (world, id, title) => worldSigner().achieve(world, id, title) }, counted, publish: worldPublish() })
     : null;
   // Their tabs: the boards, with the way to post and who else is on each; and what this visitor has earned here.
   if (scores) {
@@ -719,6 +743,11 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     camera,
     rig,
     renderer,
+    drawnWith: { renderer, camera },
+    pause: pauseForStars,
+    stands: partsStand,
+    // The kit's own signs in a world are the doors' and stand with them; every other sign is the scene's to know.
+    standing: () => ({ doors: gates.map((g) => ({ group: g.group, main: g === mainDoorGate })), signs: [] }),
     config,
     layout,
     controls,
@@ -779,8 +808,10 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       followLater?.(h);
     },
   };
+  await pauseForStars();
   const handle = await buildScene(ctx);
   built = true;
+  await pauseForStars();
   showThrough(gates);
   hooks.portals = () => gates.map((g) => ({ label: g.group.userData.label ?? "", destination: g.destination, position: g.group.getWorldPosition(new THREE.Vector3()).toArray() }));
   void namePortals(gates, config.relays, state).then(() => doorList?.refresh());
@@ -854,6 +885,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     if (line) controls.say(line);
   };
   const go = async (gate: PortalGate, how: "chosen" | "walked" = "chosen", contact?: Contact) => {
+    if (!allStand) await allThere;
     if (!shown(gate) || !gate.group.parent || !gates.includes(gate)) return;
     // The door to the main place goes as the Travel tab's first row does.
     if (gate === mainDoorGate) return goMain(contact);
@@ -886,6 +918,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     await portal.go(gate.destination, { xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow(), ...watcher, card }).catch((error) => watcher.stayed(whyStayed(error)));
   };
   const goHome = async () => {
+    if (!allStand) await allThere;
     const back = arrival.returnAirlock();
     if (!back || state.leaving) return;
     state.leaving = true;
@@ -896,6 +929,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     await portal.home({ xrSession: renderer.xr.getSession(), ...travelling(), moving: movingNow(), ...watcher }).then((went) => { if (!went) watcher.stayed("failed"); }, (error) => watcher.stayed(whyStayed(error)));
   };
   const goToDoors = async () => {
+    if (!allStand) await allThere;
     const back = arrival.returnAirlock();
     if (!back || state.leaving) return;
     state.leaving = true;
@@ -909,9 +943,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // (the owner, 2026-12-03: "all travel tab UIs need to have it as the top link"), and a door to it near where they
   // arrive (below). Going shows where it leads as Home's crossing does: its title and its address's host.
   const mainPlace = arrival.mainPlace();
-  /** The door to the main place, where the kit placed one: among `gates`, listed in no "Doors here". */
-  let mainDoorGate: PortalGate | null = null;
   const goMain = async (contact?: Contact) => {
+    if (!allStand) await allThere;
     if (!mainPlace || state.leaving) return;
     state.leaving = true;
     sounds.play("cross");
@@ -933,6 +966,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
    * editor of the scene's own goes the same way (`ctx.visitWorld`), by its address or its Nostr address and entry point.
    */
   const goLink = async (url: string | undefined, title = "a link from the chat", naddr?: string, entryPoint?: string) => {
+    if (!allStand) await allThere;
     if (state.leaving) return;
     state.leaving = true;
     state.left = "chosen";
@@ -1015,6 +1049,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   keptInSight.push(xrConsole.group);
   scene.add(xrConsole.group);
   hooks.console = xrConsole;
+  await pauseForStars();
 
   // ------------------------------------------------------------- input
   const raycaster = new THREE.Raycaster();
@@ -1178,20 +1213,33 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   }
   state.mainDoor = mainDoorGate ? { x: mainDoorGate.group.position.x, z: mainDoorGate.group.position.z, to: mainPlace?.url ?? null } : null;
   const headAt = new THREE.Vector3();
-  /** Move the visitor's head towards (x, z) in a straight line, stopping at the first place they may not stand. */
-  const moveTowards = (x: number, z: number) => {
-    doorWalk.reset();
+  /** A headset's step still looking for its way along an edge: asked again each frame until it lands. */
+  let landing: (() => void) | null = null;
+  /**
+   * A headset's step towards (x, z): there, or as near as the edge in the way brings them (the kit's `stepAlong`), as in
+   * the kit's own worlds. Faded, for someone whose `fade` is on: it is made while the view is dark. `landed` is called there.
+   */
+  const stepTowards = (x: number, z: number, landed?: () => void) => {
     camera.getWorldPosition(headAt);
-    const dx = x - headAt.x;
-    const dz = z - headAt.z;
-    const steps = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 0.1));
-    let reached = 0;
-    for (let i = 1; i <= steps; i++) {
-      if (!canStand(headAt.x + (dx * i) / steps, headAt.z + (dz * i) / steps)) break;
-      reached = i;
-    }
-    rig.position.x += (dx * reached) / steps;
-    rig.position.z += (dz * reached) / steps;
+    const where = stepAlong(headAt.x, headAt.z, x, z, canStand);
+    const [rigX, rigZ] = [rig.position.x, rig.position.z];
+    const land = ([toX, toZ]: [number, number]) => {
+      doorWalk.reset();
+      camera.getWorldPosition(headAt);
+      rig.position.x += toX - headAt.x;
+      rig.position.z += toZ - headAt.z;
+      landed?.();
+    };
+    landing = () => {
+      // Moved since by something else (a stick, a turn, a door): that counts, and this step is over.
+      if (rig.position.x !== rigX || rig.position.z !== rigZ) return void (landing = null);
+      const at = where();
+      if (!at) return;
+      landing = null;
+      if (input) input.jump(() => land(at));
+      else land(at);
+    };
+    landing();
   };
   // Stepping: point at the floor and select (click, tap, trigger or pinch) to
   // stand there. It is a jump, not a slide, which is what keeps it comfortable
@@ -1261,7 +1309,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     // always a walk, on a phone as at a desk, with motion on or off: the same walk the keys make.
     if (renderer.xr.isPresenting) {
       if (!pace.take(Math.hypot(spot.x - headAt.x, spot.z - headAt.z))) return;
-      moveTowards(spot.x, spot.z);
+      stepTowards(spot.x, spot.z);
     } else stroll.tap(floorHit.x, floorHit.z); // where they pressed: standing, a walk there; walking, the path goes on from its end
     state.steps = ((state.steps as number | undefined) ?? 0) + 1;
   };
@@ -1368,8 +1416,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     const z = meantThingAt.z + (headAt.z - meantThingAt.z) * back;
     if (renderer.xr.isPresenting) {
       if (!pace.take(far - MEAN_REACH * 0.9)) return false;
-      moveTowards(x, z);
-      if (farFromThing(m.thing) <= MEAN_REACH + 0.25) controls.meanOn(m.meaning, m.thing);
+      stepTowards(x, z, () => {
+        if (farFromThing(m.thing) <= MEAN_REACH + 0.25) controls.meanOn(m.meaning, m.thing);
+      });
       state.steps = ((state.steps as number | undefined) ?? 0) + 1;
       return true;
     }
@@ -1913,12 +1962,15 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   hooks.moving = () => controls.moving();
   hooks.seating = () => ({ place: sitting.place && { seat: sitting.place.seat, place: sitting.place.place }, going: !!sitting.going, drop: Math.round(seatDrop * 1000) / 1000 });
   hooks.teleport = (x, z) => {
+    // A step still looking for its way ends: it would carry them off from where they were put.
+    landing = null;
     doorWalk.reset();
     rig.position.x = x - camera.position.x;
     rig.position.z = z - camera.position.z;
   };
 
   // ------------------------------------------------------------- the room
+  await pauseForStars();
   // Other visitors appear only after someone presses Join (spec §9.4).
   let presenceUpdate = (_dt: number) => {};
   let selfLook: (() => ReturnType<Presence["selfLook"]>) | undefined;
@@ -2013,6 +2065,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     hooks.hold = (item: string) => presence.setHolding(item);
     hooks.heldOnView = () => presence.heldOnView();
     roomPresence = presence;
+    await pauseForStars();
     // Their bag, and the one thing in their hand. A world looks through its visitor's bag; changing it is done at
     // their own client. The one exception: a thing this world offers is put in their bag by their own sign-in
     // address (BitLogin's `bagAdd`, the kit's bag-add.ts), where no client above writes the bag: an account is asked
@@ -2027,7 +2080,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       // and then the Bag shows, holds and wears every thing as it always has.
       selling = SELLING_OPEN && itemsRule !== "none" ? createSelling({ note: (thing) => items.note(thing), signer: () => (me() ? worldSigner() : null), me }) : undefined;
       const bagging = addBagControls(controls, {
-        bag: createBag({ me, relays: config.relays, addOne: adding.addOne, mayAdd: adding.mayAdd }),
+        bag: createBag({ me, relays: config.relays, publish: worldPublish(), addOne: adding.addOne, mayAdd: adding.mayAdd }),
         items,
         ...(selling ? { selling } : {}),
         me,
@@ -2185,6 +2238,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // left a headset session to get here, the one thing asked of them is whether to go back into one.
   // The same is offered to someone whose headset session a refresh ended, and to an owner who came from their home
   // in a headset to work here.
+  stands();
   const backToHeadset = !!context?.immersive || !!stood?.headset || !!brought?.immersive;
   let offered = backToHeadset;
   if (context) {
@@ -2273,7 +2327,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // from the release after 0.160.2): where the browser compiles on its own threads the page keeps running meanwhile. On
   // BitPortal's Cyberspace arrival the first frame spent 260 to 420 ms compiling (Performance, 2026-12-15). Read through
   // the kit's namespace, so a kit without it builds and runs as before.
+  partsThere();
   await warmPrograms(renderer, scene, camera);
+  state.warmed = warmedInPieces();
   crossing.warm(renderer);
   renderer.xr.addEventListener("sessionstart", () => doorWalk.reset());
   renderer.xr.addEventListener("sessionend", () => doorWalk.reset());
@@ -2527,6 +2583,9 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
       }
     });
     guard("a meaning walked to", () => {
+      // A step that looks for its way over more than one frame. Out of the headset, seated or leaving since, it isn't made.
+      if (landing && renderer.xr.isPresenting && !sitting.place && !state.leaving) landing();
+      else landing = null;
       // Clicked on out of reach, walked to: meant once they have stopped there, and put aside if they didn't get there.
       if (!meaningAfterWalk || stroll.going) return;
       const m = meaningAfterWalk;
