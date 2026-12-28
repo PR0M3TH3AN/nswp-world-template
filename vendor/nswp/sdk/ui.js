@@ -14,7 +14,7 @@ import {
   mountHud,
   mountMenu,
   portHere
-} from "./shared-AG3IZTDF.js";
+} from "./shared-IXRJ7IYZ.js";
 import {
   markSvg
 } from "./shared-BKC77XL3.js";
@@ -23,7 +23,7 @@ import {
   signInFirst,
   signInHere
 } from "./shared-WG3YBONB.js";
-import "./shared-36B4AUSG.js";
+import "./shared-FHORMVGL.js";
 import {
   SUMMON_HOLD,
   SUMMON_KEY,
