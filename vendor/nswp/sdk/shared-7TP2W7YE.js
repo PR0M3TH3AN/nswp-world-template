@@ -224,6 +224,8 @@ var menuSpoken = 0;
 var saidHereAt = null;
 var menuHearer = null;
 var menuUnheard = [];
+var askHearer = null;
+var answeredAsk = false;
 var met = false;
 var watchers = /* @__PURE__ */ new Set();
 var mouseWord = false;
@@ -267,6 +269,9 @@ function hearClientMenu(fn) {
   menuUnheard = [];
   for (const word of waiting2) fn(word);
 }
+function hearClientAsk(fn) {
+  askHearer = fn;
+}
 function sayToClient(word) {
   if (framed()) say({ ...word, nswp: "menu" });
 }
@@ -301,6 +306,14 @@ var secureOrigin = (address) => {
     return null;
   }
 };
+var sayHere = (again = false) => {
+  let at = "/";
+  try {
+    at = `${location.pathname}${location.search}`.slice(0, 300);
+  } catch {
+  }
+  say({ nswp: "here", at, ...menuSpoken ? { menu: menuSpoken } : {}, ...again ? { again: true } : {} });
+};
 function meetClient() {
   if (met || !framed()) return;
   met = true;
@@ -327,6 +340,14 @@ function meetClient() {
       if (failed) for (const fn of watchers) fn();
       return;
     }
+    if (said.nswp === "here" && said.ask === true) {
+      if (saidHereAt === null || answeredAsk || typeof document !== "undefined" && document.readyState !== "complete") return;
+      answeredAsk = true;
+      sayHere(true);
+      if (lookSaid) say(JSON.parse(lookSaid));
+      askHearer?.();
+      return;
+    }
     if (said.nswp !== "screen" || typeof said.holds !== "boolean") return;
     const was = `${holds}${filled}${signInAt}`;
     screenSpoken = true;
@@ -339,14 +360,9 @@ function meetClient() {
     mouseWord = free;
     for (const fn of mouseWatchers) fn();
   });
-  let at = "/";
-  try {
-    at = `${location.pathname}${location.search}`.slice(0, 300);
-  } catch {
-  }
   const hello = () => {
     saidHereAt = performance.now();
-    say({ nswp: "here", at, ...menuSpoken ? { menu: menuSpoken } : {} });
+    sayHere();
     if (lookWaiting) {
       const waiting2 = lookWaiting;
       lookWaiting = null;
@@ -657,6 +673,7 @@ export {
   speakMenu,
   sinceHere,
   hearClientMenu,
+  hearClientAsk,
   sayToClient,
   sayLeaving,
   clientSignsInAt,

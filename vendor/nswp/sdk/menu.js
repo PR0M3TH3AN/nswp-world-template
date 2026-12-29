@@ -13,14 +13,14 @@ import {
   setDrawnAtOwnSize,
   sizeSwitch,
   soundNoteAbove
-} from "./shared-NW2FJRK3.js";
+} from "./shared-TBG6YWTH.js";
 import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-IXRJ7IYZ.js";
+} from "./shared-HKKIF5WL.js";
 import "./shared-BKC77XL3.js";
-import "./shared-WG3YBONB.js";
+import "./shared-HEYG22XQ.js";
 import {
   VISITOR_SWITCHES,
   addDeskControls,
@@ -32,8 +32,8 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-5TH6ZLHH.js";
-import "./shared-2QNJN44W.js";
+} from "./shared-E3I6XE65.js";
+import "./shared-DLSCMHXD.js";
 import {
   onCoverChange
 } from "./shared-FHORMVGL.js";
@@ -46,12 +46,12 @@ import {
   helpReadsLog,
   helpWords,
   standardTab
-} from "./shared-N2WRVMAT.js";
+} from "./shared-ATLAAFWK.js";
 import {
   coloursFromLook,
   mixHex
 } from "./shared-MHG6CCPB.js";
-import "./shared-2UVJPUYJ.js";
+import "./shared-JBV346X6.js";
 import "./shared-KZVZT63N.js";
 import {
   arriveWith,
@@ -59,7 +59,7 @@ import {
   currentSettings,
   fullscreenAction,
   watchEscape
-} from "./shared-XI2WLOQ5.js";
+} from "./shared-7TP2W7YE.js";
 import "./shared-DY5ZMKJO.js";
 import "./shared-QJXX5VPY.js";
 import "./shared-FS7S2K2X.js";
@@ -674,6 +674,10 @@ function portBelow(frame, opts) {
     }
     awaiting = true;
     drop();
+    try {
+      frame.contentWindow?.postMessage({ nswp: "here", ask: true }, "*");
+    } catch {
+    }
   };
   frame.addEventListener("load", onLoad);
   const onMessage = (e) => {

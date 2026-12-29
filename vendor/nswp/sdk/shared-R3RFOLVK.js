@@ -4,7 +4,7 @@ import {
 } from "./shared-MHG6CCPB.js";
 import {
   holdFullscreen
-} from "./shared-XI2WLOQ5.js";
+} from "./shared-7TP2W7YE.js";
 
 // packages/sdk/src/ui/headset.ts
 var grants = (() => {

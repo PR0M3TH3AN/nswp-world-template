@@ -1,11 +1,11 @@
 import {
   LENT,
   createLentTab
-} from "./shared-6LLYNV7R.js";
+} from "./shared-7IPJD3U7.js";
 import {
   visitorsOwnRow
-} from "./shared-5TH6ZLHH.js";
-import "./shared-2QNJN44W.js";
+} from "./shared-E3I6XE65.js";
+import "./shared-DLSCMHXD.js";
 import {
   barWheel,
   coverMayHaveChanged,
@@ -23,14 +23,15 @@ import {
   loadPicture,
   plainPress,
   viewCovers
-} from "./shared-N2WRVMAT.js";
+} from "./shared-ATLAAFWK.js";
 import "./shared-MHG6CCPB.js";
-import "./shared-2UVJPUYJ.js";
+import "./shared-JBV346X6.js";
 import "./shared-KZVZT63N.js";
 import {
   changeSettings,
   currentSettings,
   framed,
+  hearClientAsk,
   hearClientMenu,
   heardClientHas,
   heardClientLog,
@@ -40,7 +41,7 @@ import {
   sinceHere,
   speakMenu,
   startingForm
-} from "./shared-XI2WLOQ5.js";
+} from "./shared-7TP2W7YE.js";
 import "./shared-QLSLERQ3.js";
 
 // packages/sdk/src/menu-above.ts
@@ -286,7 +287,7 @@ var rowsOf = (world) => new Map(
   [...world.sections.flatMap((s) => s.rows), ...world.hand ?? []].map((r) => [r.id, { kind: r.kind, accept: r.accept ?? [] }])
 );
 function portAbove(controls, opts = {}) {
-  const above = opts.above ?? { framed, sinceHere, say: sayToClient, hear: hearClientMenu };
+  const above = opts.above ?? { framed, sinceHere, say: sayToClient, hear: hearClientMenu, asked: hearClientAsk };
   const keys = opts.keys ?? (typeof window === "undefined" ? null : window);
   const watchers = /* @__PURE__ */ new Set();
   let has = false;
@@ -536,6 +537,13 @@ function portAbove(controls, opts = {}) {
       leaving = setTimeout(() => leaving = null, LEAVE_MS);
     }
   });
+  above.asked?.(() => {
+    if (!has) return;
+    if (waiting) clearTimeout(waiting);
+    last = "";
+    said.clear();
+    describe();
+  });
   const tell = (key) => above.say({ key });
   const typing = (e) => {
     const at = e.composedPath?.()[0];
@@ -647,6 +655,7 @@ function portAbove(controls, opts = {}) {
       stopAsking();
       stopSay();
       above.hear(null);
+      above.asked?.(null);
       setSaver(null);
       hearPlaying(false);
       keys?.removeEventListener("wheel", wheel);

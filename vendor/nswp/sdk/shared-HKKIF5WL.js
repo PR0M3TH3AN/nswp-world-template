@@ -11,7 +11,7 @@ import {
   tabMovedAway,
   wholeTabShown,
   wholeTabsBand
-} from "./shared-WG3YBONB.js";
+} from "./shared-HEYG22XQ.js";
 import {
   barWheel,
   edgesCovered,
@@ -41,7 +41,7 @@ import {
   sayWhole,
   scrollMore,
   viewCovers
-} from "./shared-N2WRVMAT.js";
+} from "./shared-ATLAAFWK.js";
 import {
   rgb
 } from "./shared-MHG6CCPB.js";
@@ -55,7 +55,7 @@ import {
   onClientSignIn,
   setMenuPlace,
   startingForm
-} from "./shared-XI2WLOQ5.js";
+} from "./shared-7TP2W7YE.js";
 
 // packages/sdk/src/ui/port.ts
 function portHere(controls) {
