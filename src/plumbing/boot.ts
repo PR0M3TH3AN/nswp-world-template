@@ -825,6 +825,8 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   // over it: they are added to this as they are made.
   const keptInSight: THREE.Object3D[] = [rig];
   const doorWalk = createPortalWalk();
+  /** Frames in which the headset itself still puts the visitor somewhere: VR begins or ends, or they recentered it. */
+  let putByHeadset = 0;
   const crossing = createCrossing({
     style: wormhole ? "wormhole" : "chamber",
     showControls: () => offered,
@@ -2277,10 +2279,19 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   });
   if (!state.vrSupported) offered = false;
 
-  addEventListener("resize", () => {
+  const fitWindow = () => {
+    // In a headset three.js leaves the page's canvas alone, and gives it the size of before as they leave.
+    if (renderer.xr.isPresenting) return;
     camera.aspect = innerWidth / innerHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth, innerHeight);
+  };
+  addEventListener("resize", fitWindow);
+  renderer.xr.addEventListener("sessionend", fitWindow);
+  // A page nobody sees may not be told of its new size until it is seen.
+  document.addEventListener("visibilitychange", () => {
+    const now = renderer.getSize(new THREE.Vector2());
+    if (!document.hidden && (now.x !== innerWidth || now.y !== innerHeight)) fitWindow();
   });
 
   // ------------------------------------------------------------- each frame
@@ -2331,8 +2342,12 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
   await warmPrograms(renderer, scene, camera);
   state.warmed = warmedInPieces();
   crossing.warm(renderer);
-  renderer.xr.addEventListener("sessionstart", () => doorWalk.reset());
-  renderer.xr.addEventListener("sessionend", () => doorWalk.reset());
+  // The headset itself puts them somewhere else in one go: VR begins or ends, or its wearer recenters it. That is no step
+  // through a door. three.js puts the camera there only as that frame is drawn, so the doors see it one frame after the event.
+  const recentered = () => renderer.xr.getReferenceSpace()?.addEventListener("reset", () => { putByHeadset = 2; });
+  if (renderer.xr.isPresenting) recentered();
+  renderer.xr.addEventListener("sessionstart", () => { putByHeadset = 2; recentered(); });
+  renderer.xr.addEventListener("sessionend", () => { putByHeadset = 2; });
   window.addEventListener("pageshow", (event) => {
     if (!event.persisted) return;
     letGo(null);
@@ -2619,6 +2634,7 @@ export async function startWorld(buildScene: BuildScene): Promise<void> {
     });
     if (wormhole) guard("door plane", () => {
       const allowed = !!state.ready && !state.leaving && !sitting.going && !sitting.place && crossing.state === "none";
+      if (putByHeadset) { putByHeadset--; doorWalk.reset(); }
       const { decision, index, active, surfaces } = doorWalk.update(gates, camera, renderer, rig, dt, allowed);
       if (active >= 0) gates[active]!.aimed = Math.max(gates[active]!.aimed, decision.mix);
       crossing.preview(allowed ? decision : { cover: false }, surfaces[active]);
