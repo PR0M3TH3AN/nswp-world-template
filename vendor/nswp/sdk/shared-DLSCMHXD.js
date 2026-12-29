@@ -1,10 +1,10 @@
 import {
   clientBelieved
-} from "./shared-2UVJPUYJ.js";
+} from "./shared-JBV346X6.js";
 import {
   clientMouse,
   onClientMouseWord
-} from "./shared-XI2WLOQ5.js";
+} from "./shared-7TP2W7YE.js";
 
 // packages/sdk/src/mouse-free.ts
 var toolFreesMouse = false;

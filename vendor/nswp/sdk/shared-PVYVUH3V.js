@@ -16,32 +16,32 @@ import {
   onKitFront,
   runningBuild,
   runsFor
-} from "./shared-563YFFKA.js";
+} from "./shared-37QJ6DPL.js";
 import {
   outOfVr,
   refusedForNow,
   refusedWords,
   windowsShownInVr,
   worldSigner
-} from "./shared-WG3YBONB.js";
+} from "./shared-HEYG22XQ.js";
 import {
   freeMouseForTool
-} from "./shared-2QNJN44W.js";
+} from "./shared-DLSCMHXD.js";
 import {
   ICONS,
   SHEET_LOOK,
   addViewCover
-} from "./shared-N2WRVMAT.js";
+} from "./shared-ATLAAFWK.js";
 import {
   askOwn,
   clientBelieved,
   learnFrom
-} from "./shared-2UVJPUYJ.js";
+} from "./shared-JBV346X6.js";
 import {
   CLIENT_WORD_MS,
   clientMouse,
   framed
-} from "./shared-XI2WLOQ5.js";
+} from "./shared-7TP2W7YE.js";
 
 // packages/sdk/src/comment-tool.ts
 import * as THREE4 from "three";

@@ -1,6 +1,6 @@
 import {
   controlsOf
-} from "./shared-N2WRVMAT.js";
+} from "./shared-ATLAAFWK.js";
 
 // packages/sdk/src/ui/lent-tab.ts
 var LENT = "lent:";
