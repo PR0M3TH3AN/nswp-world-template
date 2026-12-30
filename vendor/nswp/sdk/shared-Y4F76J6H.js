@@ -1,20 +1,24 @@
 import {
   clientFreesMouse,
   onClientFreesMouse
-} from "./shared-DLSCMHXD.js";
+} from "./shared-AJAM56H7.js";
 import {
   headsetBrowser
 } from "./shared-RA7TDLG4.js";
+import {
+  setShowsPictures,
+  showsPictures
+} from "./shared-6X2OTLUN.js";
 import {
   crouchOnCtrl,
   heldMeaning,
   plainPress,
   setShowsChat,
-  setShowsPictures,
   showsChat,
-  showsPictures,
+  useOnE,
+  usesThings,
   walkOnAlt
-} from "./shared-I6PURV2A.js";
+} from "./shared-253URF6G.js";
 import {
   arrivedSettings,
   clientPanelOpen,
@@ -501,6 +505,7 @@ function createBrisk(o) {
   const setOn = (now) => {
     if (now === on) return;
     on = now;
+    useOnE(pace, on);
     pace.stop();
     letGo();
     stoop = 0;
@@ -598,6 +603,7 @@ function tellReplies(talk, byClick) {
   if (byClick) talksWithReplies.set(talk, byClick);
   else talksWithReplies.delete(talk);
 }
+var repliesShown = () => talksWithReplies.size > 0;
 var repliesUp = () => {
   for (const byClick of talksWithReplies.values()) if (byClick()) return true;
   return false;
@@ -1292,7 +1298,7 @@ function createFps(o) {
       return;
     }
     const brisk = !!o.brisk?.();
-    if ((e.code === "KeyF" || brisk && e.code === "KeyE") && !e.repeat && (brisk ? briskPress(e) : plainPress(e))) o.onUse("key");
+    if (usesThings(e.code) && !e.repeat && (brisk ? briskPress(e) : plainPress(e))) o.onUse("key");
   };
   const onKeyUp = (e) => {
     const which = heldKey(e.code);
@@ -1423,8 +1429,8 @@ function createFps(o) {
       const aiming = !o.hud?.open && (looking() || !repliesUp());
       if (aiming !== shown) {
         shown = aiming;
-        dot.style.display = aiming ? "block" : "none";
       }
+      dot.style.display = aiming && (o.middleDot?.() ?? true) ? "block" : "none";
       o.dom.style.cursor = aiming ? "none" : "";
       if (o.hud?.open) return true;
       const brisk = o.brisk?.();
@@ -1722,6 +1728,7 @@ export {
   tellOfCtrlW,
   createBrisk,
   tellReplies,
+  repliesShown,
   repliesUp,
   CROUCH_DROP,
   CROUCH_PACE,

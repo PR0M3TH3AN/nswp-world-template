@@ -2987,7 +2987,7 @@ function readValueWord(word) {
 }
 
 // packages/sdk/src/room.ts
-var PLAY_WORD = /^(shot|hit|did|st|tint):/;
+var PLAY_WORD = /^(shot|hit|did|st|tint|lit):/;
 var PLAY_SAID = { burst: 40, perSecond: 30 };
 var JUKE_WORD = /^juke:(here|now|ping|pong):/;
 var JUKE_SAID = { burst: 8, perSecond: 1, longest: 200 };
@@ -3157,6 +3157,8 @@ var RoomSession = class {
   handsAgain;
   /** The colours this visitor chose for what they hold, as they are said ("tint:…"), or "". */
   tints = "";
+  /** What is on of the thing they hold, its lamp and its laser, as it is said ("lit:…"), or "". */
+  heldLit = "";
   passUntil = 0;
   recordingTimer;
   /** This visitor's shared screen, while they share one. */
@@ -3807,6 +3809,7 @@ var RoomSession = class {
         if (this.held) ch.send(`hold:${this.held}`);
         if (this.heldSide === "left") ch.send("hand:left");
         if (this.held && this.tints) ch.send(this.tints);
+        if (this.held && this.heldLit && this.heldLit !== "lit:") ch.send(this.heldLit);
         if (this.face) ch.send(`face:${this.face}`);
         if (this.worn && this.worn !== "wear:") ch.send(this.worn);
         for (const proof of this.proofs) ch.send(`proof:${proof}`);
@@ -4040,6 +4043,7 @@ var RoomSession = class {
     const next = isTryingItem(named) ? "" : named;
     if (next === this.held) return;
     this.held = next;
+    this.heldLit = "";
     if (next) this.self.holding = next;
     else delete this.self.holding;
     let left = 3;
@@ -4209,6 +4213,7 @@ var RoomSession = class {
   tellPlay(said) {
     if (this.closed || typeof said !== "string" || said.length > 200 || !PLAY_WORD.test(said)) return;
     if (said.startsWith("tint:")) this.tints = said;
+    if (said.startsWith("lit:")) this.heldLit = said;
     this.tellAll(said);
     if (!said.startsWith("did:")) setTimeout(() => !this.closed && this.tellAll(said), 90);
   }

@@ -13,14 +13,16 @@ import {
   setDrawnAtOwnSize,
   sizeSwitch,
   soundNoteAbove
-} from "./shared-TBG6YWTH.js";
+} from "./shared-M4RU4OFH.js";
 import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-KPYFUW3S.js";
+} from "./shared-MX5YBIYB.js";
 import "./shared-UZFJASXC.js";
-import "./shared-M7R3OB7S.js";
+import "./shared-X7UVOXUS.js";
+import "./shared-RL7ID3PL.js";
+import "./shared-PE52CEBR.js";
 import {
   VISITOR_SWITCHES,
   addDeskControls,
@@ -32,26 +34,28 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-JXUEX6FZ.js";
-import "./shared-DLSCMHXD.js";
+} from "./shared-Y4F76J6H.js";
+import "./shared-AJAM56H7.js";
 import {
   onCoverChange
 } from "./shared-IHOWWQ64.js";
 import "./shared-RA7TDLG4.js";
 import {
+  addViewCover
+} from "./shared-6X2OTLUN.js";
+import {
   BAR_FIRST,
   ICONS,
   STANDARD_TABS,
-  addViewCover,
   helpReadsLog,
   helpWords,
   standardTab
-} from "./shared-I6PURV2A.js";
+} from "./shared-253URF6G.js";
 import {
   coloursFromLook,
   mixHex
 } from "./shared-MHG6CCPB.js";
-import "./shared-JBV346X6.js";
+import "./shared-7X3EVHIT.js";
 import "./shared-KZVZT63N.js";
 import {
   arriveWith,
@@ -63,7 +67,7 @@ import {
 import "./shared-DY5ZMKJO.js";
 import "./shared-QJXX5VPY.js";
 import "./shared-FS7S2K2X.js";
-import "./shared-QLSLERQ3.js";
+import "./shared-DBI43LGH.js";
 
 // packages/sdk/src/ui/port-below.ts
 import { cleanMenuSettings, cleanUi, UI_SKIN, LEAVE_MS, MENU_CARD_PICTURE, menuFileKind, menuFileName, MENU_LIMITS as MENU_LIMITS2, MENU_MAKING_MS, MENU_SAVE_MS, menuVersionOf, readMenuWordUp } from "@nswp/core";

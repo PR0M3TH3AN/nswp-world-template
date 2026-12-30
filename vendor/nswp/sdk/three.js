@@ -24,17 +24,14 @@ import {
   HALL_WALLS_PAST_END,
   HALL_WALL_X,
   HALL_WORDS,
-  HELD_HOLD,
-  HELD_HOLD_TOUCH,
-  HELD_NUDGE_MOST,
+  HELD_LIGHT,
   HELD_OVER,
-  HELD_SMALLEST,
   HELD_TAG,
   INTENSE_COMFORT,
-  ITEM_BUDGET,
   JUMP_GRAVITY,
   JUMP_HEIGHT,
   JUMP_SPEED,
+  LAMP_PARTS,
   LIBRARY_LIMITS,
   LOOK_BESIDE_GAP,
   MAIN_DOOR_ROOM,
@@ -74,13 +71,12 @@ import {
   addViewControls,
   addVrWayControls,
   agentsAction,
-  allowScript,
   arrivalWaits,
   canRecord,
   capturePanorama,
+  castingBodies,
   centrepieceSetting,
   checkHallDoor,
-  clearParts,
   costWords,
   createAchievements,
   createBag,
@@ -98,17 +94,20 @@ import {
   createFrameGuard,
   createGameHud,
   createGrabMark,
+  createHeldLamps,
+  createHeldLight,
   createHeldTag,
+  createItemLayer,
   createItemPreviews,
   createItems,
   createJump,
   createLibrary,
+  createLitReady,
   createLookPreview,
   createMessages,
   createPaidShown,
   createPanels,
   createPerformanceMonitor,
-  createPlay,
   createPortalProbe,
   createPortalThreshold,
   createPortalWalk,
@@ -150,11 +149,15 @@ import {
   hyperspaceMaterial,
   isDrawnOver,
   isIntense,
+  isPhoto,
   isPortalWindow,
+  isSolid,
   itemIn,
   keepHandsOff,
   keepStill,
   labelAtlas,
+  lampsOn,
+  latePlay,
   layDetails,
   laySign,
   leadsToMainPlace,
@@ -166,16 +169,14 @@ import {
   mainDoorSpot,
   mainDoorTries,
   markdownToText,
-  mayHold,
+  middleDotWanted,
+  nextLit,
   offerItemFor,
   onArrivalTimed,
   onBoughtChange,
-  onItemsChange,
   ordinal,
   overHatLimits,
-  paintHealth,
   panoramaTexture,
-  partOnView,
   pictureAverage,
   portalPictureShown,
   portalWindowNow,
@@ -186,15 +187,11 @@ import {
   readingPlace,
   recordClip,
   ripplePortal,
-  runInBox,
   salePrice,
-  scriptAllowed,
   setLabelText,
   setPortalPicture,
   setShowsBought,
-  setShowsItems,
   showsBought,
-  showsItems,
   skipWhileHidden,
   someOf,
   speechSprite,
@@ -219,35 +216,40 @@ import {
   worldLog,
   worldPersonLines,
   worldPlay
-} from "./shared-3HSISIDD.js";
+} from "./shared-RHZ4GTCH.js";
 import "./shared-DJYMCBLA.js";
 import {
+  carefulRow
+} from "./shared-QZ5APMFV.js";
+import {
   MENU_AIM,
-  PASTE_SAID,
-  PRESS_POINTER,
   SAID_MORE,
   besideButton,
   boardPoint,
+  createMenuAim,
+  floorIsClear,
+  offEdge,
+  runningBuild,
+  watchFresh
+} from "./shared-A5DXH23I.js";
+import {
+  PASTE_SAID,
+  PRESS_POINTER,
   browserVoice,
-  carefulRow,
   computerVoice,
   createKeyboard,
-  createMenuAim,
   createPressPointer,
   createVoice,
-  floorIsClear,
   lastHit,
   noteHit,
-  offEdge,
   pointsTo,
   recordVoice,
-  runningBuild,
-  toPcm16,
-  watchFresh
-} from "./shared-XBRRQSMO.js";
+  toPcm16
+} from "./shared-5DU27VYN.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
+  HOME_ROW,
   STARS_TURN,
   arrivalTimes,
   arriveImmersive,
@@ -257,13 +259,35 @@ import {
   sessionInit,
   starsHeld,
   takeArrival,
+  unableToOpen,
   whenSessionGranted
-} from "./shared-I33RY63T.js";
+} from "./shared-LQIXCFVI.js";
+import {
+  HELD_HOLD,
+  HELD_HOLD_SHOULDER,
+  HELD_HOLD_TOUCH,
+  HELD_NUDGE_MOST,
+  HELD_SMALLEST,
+  ITEM_BUDGET,
+  allowScript,
+  clearParts,
+  itemLight,
+  mayHold,
+  onItemsChange,
+  onSceneFrameEnd,
+  paintHealth,
+  partOnView,
+  runInBox,
+  scriptAllowed,
+  setShowsItems,
+  showsItems,
+  takesItemLight
+} from "./shared-JTH5GH5S.js";
 import {
   addDoorControls,
   vouchedWords
 } from "./shared-G6IFWLSL.js";
-import "./shared-H3TEKOEG.js";
+import "./shared-U5XGPQCP.js";
 import {
   CUES,
   DebugLog,
@@ -285,8 +309,11 @@ import {
   searchWavlake,
   wavlakeMatch,
   wavlakeSong
-} from "./shared-TBG6YWTH.js";
+} from "./shared-M4RU4OFH.js";
 import "./shared-UZFJASXC.js";
+import {
+  pressMeans
+} from "./shared-X7UVOXUS.js";
 import {
   BAG_ADD_WAIT_MS,
   FROM_YOUR_PHONE,
@@ -321,7 +348,6 @@ import {
   outOfVr,
   passWait,
   passWaitWords,
-  pressMeans,
   publishWithRoom,
   readProfile,
   refusedForNow,
@@ -339,7 +365,8 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-M7R3OB7S.js";
+} from "./shared-RL7ID3PL.js";
+import "./shared-PE52CEBR.js";
 import {
   BRISK,
   CROUCH_DROP,
@@ -394,29 +421,31 @@ import {
   tellOfCtrlW,
   visitorFov,
   watchFov
-} from "./shared-JXUEX6FZ.js";
+} from "./shared-Y4F76J6H.js";
 import {
   clientFreesMouse,
   onClientFreesMouse
-} from "./shared-DLSCMHXD.js";
+} from "./shared-AJAM56H7.js";
 import "./shared-RA7TDLG4.js";
+import {
+  PICTURE_LIMITS,
+  addViewCover,
+  loadPicture,
+  loadPictureDots,
+  onPicturesChange,
+  setShowsPictures,
+  showsPictures,
+  viewCovers
+} from "./shared-6X2OTLUN.js";
 import {
   CLICKED_MEANINGS,
   MEANT_THINGS_MOST,
   MEAN_REACH,
   OFFER_WORDS,
   PAY_UNHEARD,
-  PICTURE_LIMITS,
-  addViewCover,
   createControls,
-  loadPicture,
-  loadPictureDots,
-  onPicturesChange,
-  padMeanings,
-  setShowsPictures,
-  showsPictures,
-  viewCovers
-} from "./shared-I6PURV2A.js";
+  padMeanings
+} from "./shared-253URF6G.js";
 import "./shared-MHG6CCPB.js";
 import {
   LEAD_HAND,
@@ -432,7 +461,7 @@ import {
   relayBackup,
   relaysWell,
   sendWell
-} from "./shared-JBV346X6.js";
+} from "./shared-7X3EVHIT.js";
 import "./shared-KZVZT63N.js";
 import {
   arriveWith,
@@ -456,7 +485,7 @@ import {
 import "./shared-P5MKWILZ.js";
 import {
   clipListener
-} from "./shared-XNRPLI37.js";
+} from "./shared-YTQ6TOAX.js";
 import {
   STAY_BACK_SEC,
   createStay,
@@ -494,7 +523,7 @@ import {
   shareSkeletons
 } from "./shared-ZXANAJ5I.js";
 import "./shared-FS7S2K2X.js";
-import "./shared-QLSLERQ3.js";
+import "./shared-DBI43LGH.js";
 export {
   ADD_REFUSED,
   AGENTS_ROW,
@@ -546,18 +575,22 @@ export {
   HALL_WORDS,
   HELD_CLOSED,
   HELD_HOLD,
+  HELD_HOLD_SHOULDER,
   HELD_HOLD_TOUCH,
+  HELD_LIGHT,
   HELD_NUDGE_MOST,
   HELD_ONE_HAND,
   HELD_OVER,
   HELD_SMALLEST,
   HELD_TAG,
+  HOME_ROW,
   INTENSE_COMFORT,
   ITEM_BUDGET,
   JUMP_GRAVITY,
   JUMP_HEIGHT,
   JUMP_SPEED,
   KEY_TURN,
+  LAMP_PARTS,
   LEAD_HAND,
   LEVEL_RATE,
   LIBRARY_LIMITS,
@@ -665,6 +698,7 @@ export {
   canRecord,
   capturePanorama,
   carefulRow,
+  castingBodies,
   centrepieceSetting,
   checkHallDoor,
   checkReport,
@@ -704,13 +738,17 @@ export {
   createFrameGuard,
   createGameHud,
   createGrabMark,
+  createHeldLamps,
+  createHeldLight,
   createHeldTag,
+  createItemLayer,
   createItemPreviews,
   createItems,
   createJump,
   createKeyboard,
   createLeadHand,
   createLibrary,
+  createLitReady,
   createLookPreview,
   createMenuAim,
   createMessages,
@@ -719,7 +757,7 @@ export {
   createPanels,
   createPeople,
   createPerformanceMonitor,
-  createPlay,
+  latePlay as createPlay,
   createPortalProbe,
   createPortalThreshold,
   createPortalWalk,
@@ -798,12 +836,16 @@ export {
   identityWords,
   isDrawnOver,
   isIntense,
+  isPhoto,
   isPortalWindow,
+  isSolid,
   itemIn,
+  itemLight,
   keepHandsOff,
   keepStill,
   keyIn,
   labelAtlas,
+  lampsOn,
   lastHit,
   layDetails,
   laySign,
@@ -825,8 +867,10 @@ export {
   markReloaded,
   markdownToText,
   mayHold,
+  middleDotWanted,
   mirroredGrip,
   moveInParts,
+  nextLit,
   noteHit,
   noteWorld,
   offEdge,
@@ -839,6 +883,7 @@ export {
   onHereAs,
   onItemsChange,
   onPicturesChange,
+  onSceneFrameEnd,
   ordinal,
   outOfVr,
   overHatLimits,
@@ -916,6 +961,7 @@ export {
   takeArrival,
   takePicture,
   takeSelfie,
+  takesItemLight,
   takingMouse,
   talkHeardFrom,
   talkLines,
@@ -924,6 +970,7 @@ export {
   toPcm16,
   turnAbout,
   turnVisitor,
+  unableToOpen,
   useWorldSigner,
   usedForm,
   viewCovers,
