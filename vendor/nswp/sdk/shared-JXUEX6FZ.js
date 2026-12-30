@@ -14,7 +14,7 @@ import {
   showsChat,
   showsPictures,
   walkOnAlt
-} from "./shared-ATLAAFWK.js";
+} from "./shared-I6PURV2A.js";
 import {
   arrivedSettings,
   clientPanelOpen,

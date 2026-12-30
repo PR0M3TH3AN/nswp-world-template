@@ -18,9 +18,9 @@ import {
   mountMenu,
   portHere,
   sheetOf
-} from "./shared-HKKIF5WL.js";
-import "./shared-BKC77XL3.js";
-import "./shared-HEYG22XQ.js";
+} from "./shared-KPYFUW3S.js";
+import "./shared-UZFJASXC.js";
+import "./shared-M7R3OB7S.js";
 import {
   VISITOR_SWITCHES,
   addDeskControls,
@@ -32,11 +32,11 @@ import {
   picturesSwitch,
   setArrivesUnseen,
   unseenSwitch
-} from "./shared-E3I6XE65.js";
+} from "./shared-JXUEX6FZ.js";
 import "./shared-DLSCMHXD.js";
 import {
   onCoverChange
-} from "./shared-FHORMVGL.js";
+} from "./shared-IHOWWQ64.js";
 import "./shared-RA7TDLG4.js";
 import {
   BAR_FIRST,
@@ -46,7 +46,7 @@ import {
   helpReadsLog,
   helpWords,
   standardTab
-} from "./shared-ATLAAFWK.js";
+} from "./shared-I6PURV2A.js";
 import {
   coloursFromLook,
   mixHex
@@ -399,6 +399,7 @@ function mergeView(base, world, from) {
     presence: world.level === "hidden" ? "hidden" : world.playing ? "quiet" : "full",
     level: world.level,
     playing: world.playing === true,
+    mouse: world.mouse === true,
     // Held in the world's left, drawn low on the left of its view: this page's lines stand on the right (ui/hud.ts).
     heldSide: world.state.heldSide === "left" ? "left" : base.heldSide,
     corner: world.corner ?? base.corner,
@@ -482,6 +483,7 @@ function portBelow(frame, opts) {
   const watchers = /* @__PURE__ */ new Set();
   const viewers = /* @__PURE__ */ new Set();
   const sayers = /* @__PURE__ */ new Set();
+  const unsayers = /* @__PURE__ */ new Set();
   let origin = "";
   let speaks = false;
   let world = null;
@@ -764,9 +766,15 @@ function portBelow(frame, opts) {
       });
       return;
     }
+    const under = (words) => `${world?.title || new URL(origin).host}: ${words}`;
     if (word.what === "say") {
-      const text = `${world?.title || new URL(origin).host}: ${word.say}`;
+      const text = under(word.say);
       for (const fn of [...sayers]) fn(text, word.more);
+      return;
+    }
+    if (word.what === "unsay") {
+      const text = under(word.unsay);
+      for (const fn of [...unsayers]) fn(text);
       return;
     }
     if (word.what === "settings") {
@@ -912,6 +920,14 @@ function portBelow(frame, opts) {
         stop();
       };
     },
+    onUnsay(fn) {
+      unsayers.add(fn);
+      const stop = controls.onUnsay(fn);
+      return () => {
+        unsayers.delete(fn);
+        stop();
+      };
+    },
     signal(name) {
       controls.signal(name);
       if (name === "menuTab") return void (open && say({ open: true, ...tabNow() }));
@@ -1013,6 +1029,7 @@ function portBelow(frame, opts) {
       watchers.clear();
       viewers.clear();
       sayers.clear();
+      unsayers.clear();
       menu = null;
     }
   };

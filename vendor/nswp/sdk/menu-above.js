@@ -1,17 +1,18 @@
 import {
   LENT,
   createLentTab
-} from "./shared-7IPJD3U7.js";
+} from "./shared-H3TEKOEG.js";
 import {
   visitorsOwnRow
-} from "./shared-E3I6XE65.js";
+} from "./shared-JXUEX6FZ.js";
 import "./shared-DLSCMHXD.js";
 import {
   barWheel,
   coverMayHaveChanged,
   onCoverChange,
-  overWorld
-} from "./shared-FHORMVGL.js";
+  overWorld,
+  pageHoldsMouse
+} from "./shared-IHOWWQ64.js";
 import {
   isSummons
 } from "./shared-RA7TDLG4.js";
@@ -23,7 +24,7 @@ import {
   loadPicture,
   plainPress,
   viewCovers
-} from "./shared-ATLAAFWK.js";
+} from "./shared-I6PURV2A.js";
 import "./shared-MHG6CCPB.js";
 import "./shared-JBV346X6.js";
 import "./shared-KZVZT63N.js";
@@ -355,7 +356,7 @@ function portAbove(controls, opts = {}) {
     waiting = null;
     if (!has) return;
     const view = controls.view();
-    const world = { ...describeWorld(view, stateNow(), opts.help?.() ?? "", opts.own === true), ...buttonsOnView() };
+    const world = { ...describeWorld(view, stateNow(), opts.help?.() ?? "", opts.own === true), ...buttonsOnView(), ...pageHoldsMouse() ? { mouse: true } : {} };
     const text = JSON.stringify(world);
     if (text !== last) {
       last = text;
@@ -400,12 +401,16 @@ function portAbove(controls, opts = {}) {
     reported = comfortNow();
   };
   const stopView = controls.subscribe(changed);
+  if (typeof document !== "undefined") document.addEventListener?.("pointerlockchange", changed);
   const stopAsking = controls.onSignal((name) => {
     if (has && name.startsWith("show:")) above.say({ show: name.slice(5) });
   });
   const tick = setInterval(changed, 400);
   const stopSay = controls.onSay((text, more) => {
     if (has && text) above.say({ say: text.slice(0, MENU_LIMITS.say), ...more ? { more: more.slice(0, MENU_LIMITS.sayMore) } : {} });
+  });
+  const stopUnsay = controls.onUnsay?.((text) => {
+    if (has) above.say({ unsay: text.slice(0, MENU_LIMITS.say) });
   });
   const setHas = (next) => {
     if (next === has) return know();
@@ -652,8 +657,10 @@ function portAbove(controls, opts = {}) {
       turnStop();
       if (leaving) clearTimeout(leaving);
       stopView();
+      if (typeof document !== "undefined") document.removeEventListener?.("pointerlockchange", changed);
       stopAsking();
       stopSay();
+      stopUnsay?.();
       above.hear(null);
       above.asked?.(null);
       setSaver(null);
