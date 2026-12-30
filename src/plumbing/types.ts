@@ -2,7 +2,7 @@
 import type * as THREE from "three";
 import type { Achievement, Arrival, Board, Layout, PortalDestination } from "@nswp/core";
 import type { Footprint, GlowWalls, GlowWallsOptions, MeshBuilder, PortalGate, Seat, V3 } from "nswp-sdk/home";
-import type { PerformanceMonitor, Talk, Achievements, Comfort, DoorHall, FigureStyle, GrabOptions, HowHeld, OwnHeldDoes, OwnHold, PanelContent, PanelPlace, RoomHead, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
+import type { PerformanceMonitor, Talk, Achievements, BriskBody, BriskGround, Comfort, DoorHall, Feel, FigureStyle, HallDoor, GrabOptions, HowHeld, OwnHeldDoes, OwnHold, PanelContent, PanelPlace, RoomHead, Scores, Sounds, SoundTheme, WorldPlay } from "nswp-sdk/three";
 import type { Controls, Corner, Presence, UiKeys } from "../../vendor/nswp/sdk/ui.js";
 import type { Captions, JukeboxChannel, Performer } from "../../vendor/nswp/sdk/music.js";
 import type { Asked } from "./ask.js";
@@ -165,6 +165,17 @@ export interface SceneContext {
   crossingActive?(): boolean;
   /** Where the visitor stands: the rig's position, their feet on the floor (the camera is the head). */
   gamePosition?(): Readonly<THREE.Vector3>;
+  /**
+   * How the visitor's body is held while your scene's `feel` has it: `feet` over the floor they left, `tall` the eye
+   * over the feet, `down`, `airborne`, and `speed`, how fast they rise. Null while the usual movement is on.
+   */
+  briskBody?(): Pick<BriskBody, "feet" | "tall" | "down" | "airborne" | "speed"> | null;
+  /** Crouch is held by somebody who swims (your scene's `swims`): they want to go down. */
+  crouchDives?(): boolean;
+  /** Before your scene puts them somewhere else: a jump is over, and they stand where it had taken them (`ground.land`). */
+  plantBody?(): void;
+  /** How many times closer the view is just now (`feel`'s closer look), 1 as usual. */
+  closerLook?(): number;
   /**
    * Take the visitor to another world, chosen in an editor of your own (a list of worlds, a map): through the room's
    * walls and their Airlock, which shows the whole card, as a link in the chat does. Give its `url`, or its Nostr
@@ -345,11 +356,17 @@ export interface SceneContext {
   /**
    * A hall of doors this world stands (`createDoorHall` from `nswp-sdk/three`): its doorways are walked into,
    * pointed at and taken through the visitor's Airlock as this world's own are, and listed in a menu section of
-   * their own ("Doors here", or `section`). The visitor may walk its corridor past where the scene ends. What is
+   * their own ("Doors here", or `section`; `false` where your scene lists its doors itself, and the menu then gets
+   * none from here). The visitor may walk its corridor past where the scene ends. What is
    * said of each place is only what the kit checked itself (`followHall`). Place it (`hall.group`) and add it to the
    * scene yourself; the plumbing steps it each frame.
    */
-  useHall(hall: DoorHall, opts?: { section?: string }): void;
+  useHall(hall: DoorHall, opts?: { section?: string | false }): void;
+  /**
+   * Go through a hall's door from a list of your scene's own (`useHall` with `section: false`), whether its doorway
+   * stands just now or not: through the visitor's Airlock, as any door.
+   */
+  takeDoor?(door: HallDoor): void;
   /**
    * Make something a visitor in a headset can pick up, with a controller's
    * grip or a pinch of tracked fingers: `ctx.grabbable(mesh, { release:
@@ -420,6 +437,30 @@ export interface SceneHandle {
   update?(t: number, dt: number): void;
   /** Leave the cursor with a desktop editor for now (true), without changing the visitor's own settings. Asked by the kit's desk controls. */
   freeCursor?(): boolean;
+  /**
+   * A livelier way of moving at a desk, asked for by name: `feel: () => "brisk"`. Quicker on foot, a higher jump, a
+   * lower crouch, a slow walk on Alt and a closer look on the right mouse button or Z. Asked every frame, so you may
+   * want it here and not there. Never in a headset or on a phone, whatever is said. Left out, everyone moves the usual way.
+   */
+  feel?(): Feel | undefined;
+  /**
+   * With `feel`: your scene's own floors and ceilings under and over the visitor, in heights from the floor they last
+   * stood on. `land(feet)` says they stand that much higher (or lower) now: lower your scene by it, and count from there.
+   * Left out, the floor is flat.
+   */
+  ground?: BriskGround;
+  /** With `feel`: deep water has the visitor now, and your scene moves them up and down in it. */
+  swims?(): boolean;
+  /** With `feel`: your scene has Ctrl shortcuts of its own just now, so Ctrl alone waits a moment before it crouches. */
+  shortcuts?(): boolean;
+  /** With `feel`: false where the left button's press meant something of yours, so that holding it doesn't look closer. */
+  leftFree?(): boolean;
+  /**
+   * A hall's door somebody goes through, for a scene whose halls lead to pages of its own site too. Say where the door
+   * leads, and that goes through the visitor's Airlock as any door does; or open your own page there and then, and
+   * return null. Left out, the door's own destination.
+   */
+  openDoor?(door: HallDoor, immersive: boolean): PortalDestination | null;
   /**
    * May a visitor stand with their head above this spot on the floor? Return
    * false inside walls and past edges. Walking with the keyboard and stepping
