@@ -254,6 +254,8 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   //   height, density, motes }) stands glowing walls behind its doors, following its end arch.
   //   A hall fed from a search, a feed, a ranking, a starter set, a shop or another key's list passes `through` to
   //   createDoorHall (`through: "feed"`, say): it then stands no door to a world found only through doors.
+  //   `section: false` lists none of its doors in the menu, for a scene with a list of its own: ctx.takeDoor(door) then
+  //   goes through one, whether its doorway stands just now or not.
   // ctx.glowWalls({ segments, runs, color, height, density, motes }): glowing walls where the place ends, light only.
   // A world with an editor of its own (building in it): ctx.editingBlocked() and ctx.editorRayBlocked(slot) say the
   //   kit has the input (its menu, the keyboard, a panel, a crossing), ctx.editorCovered() that the view is covered,
@@ -265,6 +267,9 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   //   arm is raised and the menu shut), ctx.gameHealth() is { value, full } in play or undefined, ctx.gameItems() says
   //   items may be used here, ctx.crossingActive() that a crossing's walls are up (stop the HUD), ctx.gamePosition()
   //   where the visitor stands (the rig; ctx.camera is the head).
+  // In a brisk world ("A brisk world", below): ctx.briskBody() is how the visitor is held (feet, tall, down, airborne,
+  //   speed) or null, ctx.closerLook() how many times closer they look, ctx.crouchDives() that a swimmer wants to go
+  //   down, and ctx.plantBody() ends a jump before you put them somewhere else.
   // ctx.comfort: how the visitor moves in a headset, theirs to choose and yours only to read: `move` and `turn` are
   //   "smooth" or "steps", `moveHand` the hand whose stick walks. Read it each time, as in "which stick walks" on a
   //   sign of yours (`ctx.comfort?.moveHand ?? "left"`); it can change at any moment, and is undefined at first.
@@ -272,6 +277,8 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
     update(t, dt) { /* every frame; t and dt are in seconds */ },
     canStand(x, z) { return true; }, // false inside walls and past edges
     freeCursor: undefined, // () => true while a desktop editor of yours wants the cursor left free (the mouse not held)
+    feel: undefined, // () => "brisk" for a livelier way of moving at a desk ("A brisk world", below)
+    openDoor: undefined, // (door, immersive) => where a hall's door leads, or null where you opened a page of your own site
     hideFromPreview: [], // objects about one visitor, left out of the world's preview picture
     figureStyle: undefined, // other people's colours fitted to yours: { palette: ["#4b5320", "#c2b280"] }; left out, as they chose to look
   };
@@ -428,6 +435,20 @@ export async function buildScene(ctx: SceneContext): Promise<SceneHandle> {
   is hidden and has no position: if your scene reacts to clicks, aim from the
   middle of the view, not from where the mouse is. The first time the view takes
   the mouse, the kit says so, and that M or Esc opens the menu: don't say it again.
+- **A brisk world.** A scene that returns `feel: () => "brisk"` has a livelier
+  way of moving at a desk, casual and intense alike. It is asked every frame,
+  so it may hold in one part of a world and not in another. They walk at 3.6 m
+  a second and sprint at 6.5 (Shift), walk slowly with Alt, jump 0.75 m, crouch
+  low with Ctrl or C whether or not you mean `crouch`, pull their feet up onto
+  things by crouching in the air, and look 3.5 times closer while the right
+  mouse button or Z is held. The intense way,
+  E uses things as F does. Nothing changes in a
+  headset, on a phone, or in a world that doesn't ask. Help in the menu names
+  the keys by itself: don't write them on a sign. For floors and ceilings of
+  your own, return `ground: { floor(feet), fits(feet, tall), land(feet) }` too,
+  in heights from the floor they last stood on; left out, the floor is flat.
+  Also there: `swims`, `shortcuts` and `leftFree` (`src/plumbing/types.ts` says
+  what each means).
 - **Something of the headset's own in front.** A scene that reads the headset's
   controllers itself asks the kit's `handsOff(session)` first (`nswp-sdk/three`).
   While it is true, the headset's keyboard or menu, or the browser's own panel,
