@@ -331,13 +331,14 @@ var CROSSING_SIGN = {
   most: 1100,
   title: [64, 56, 50],
   address: [56, 50, 44],
-  note: 44,
   ground: "#101e34",
   edge: "#6784a5",
   soft: "#b2c7df",
   corner: 66,
   line: 4
 };
+var HOME_ROW = { label: "Go home", short: "Home" };
+var unableToOpen = (homeRow) => ["Unable to open this place", "", homeRow ? `Press ${homeRow} on your menu` : "Use Back to return"];
 var fontOf = (px, bold) => `${bold ? "600 " : ""}${px}px ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif`;
 function layCrossingSign(measure, lines, foot = 0) {
   const S = CROSSING_SIGN;
@@ -350,7 +351,7 @@ function layCrossingSign(measure, lines, foot = 0) {
   const room = S.most - S.pad - S.under - foot;
   const high = (rs) => rs.reduce((h, r) => h + r.px, 0);
   const own = [...rowsOf(title, S.title, true), ...rowsOf(address, S.address, false)];
-  const all = [...own, ...rowsOf(note, [S.note], false)];
+  const all = [...own, ...rowsOf(note, S.address, false)];
   const rows = high(all) * 1.25 <= room ? all : own;
   const step = Math.min(1.25, room / Math.max(1, high(rows)));
   let y = S.pad;
@@ -774,6 +775,8 @@ export {
   hyperspaceField,
   wrapWhole,
   CROSSING_SIGN,
+  HOME_ROW,
+  unableToOpen,
   crossingGround,
   drawCrossingSign,
   prefersReducedMotion,

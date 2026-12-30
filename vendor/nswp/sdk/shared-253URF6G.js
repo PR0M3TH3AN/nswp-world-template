@@ -5,48 +5,89 @@ import {
   saveVisitorTheme
 } from "./shared-MHG6CCPB.js";
 import {
-  mayFetchUnasked
-} from "./shared-JBV346X6.js";
-import {
   arrivedSettings,
   reportSettings,
   sayWorldLook
 } from "./shared-7TP2W7YE.js";
 
-// packages/sdk/src/view-covers.ts
-var sources = /* @__PURE__ */ new Map();
-function addViewCover(source, kind = "page") {
-  sources.set(source, kind);
-  return () => void sources.delete(source);
-}
-function barsAtFoot() {
-  if (typeof innerHeight !== "number") return 0;
-  return Math.max(0, ...viewCovers(["bar"]).filter((c) => c.y + c.h >= innerHeight - 24 && c.y > innerHeight / 2).map((c) => Math.ceil(innerHeight - c.y)));
-}
-function keepAboveBars(apply) {
-  let last = -1;
-  const look = () => {
-    const foot = barsAtFoot();
-    if (foot !== last) apply(last = foot);
-  };
-  look();
-  const every = typeof setInterval === "function" ? setInterval(look, 250) : null;
-  return () => void (every && clearInterval(every));
-}
-function viewCovers(kinds) {
-  const out = [];
-  for (const [source, kind] of sources) {
-    if (kinds ? !kinds.includes(kind) : kind === "card") continue;
-    let boxes = [];
-    try {
-      boxes = source();
-    } catch {
-      boxes = [];
-    }
-    for (const b of boxes) if ([b.x, b.y, b.width, b.height].every(Number.isFinite) && b.width > 0 && b.height > 0) out.push({ x: b.x, y: b.y, w: b.width, h: b.height });
-  }
-  return out;
-}
+// packages/sdk/src/ui/sheet-look.ts
+var SHEET_LOOK = {
+  /** The menu's words: 13 px, 1.35 lines apart. An icon is 1.55 times the words, drawn with lines 1.6 wide (of 24). */
+  text: { size: 13, line: 1.35, icon: 1.55, iconLine: 1.6, family: 'ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif', mono: 'ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace' },
+  /** Glass: its fill and its edge. */
+  glass: { fill: 0.7, edge: 0.34 },
+  /**
+   * The sheet. At a desk (`desk`, at least that wide and high) it is `wide` across, in two columns; else `narrow`,
+   * in one. It is at most `tall` high, or that share of the screen. Its top edge is lit by a line, glowing.
+   */
+  sheet: { wide: 780, narrow: 480, desk: { width: 900, height: 560 }, side: 20, deskSide: 40, tall: { desk: 780, deskShare: 74, narrow: 640, narrowShare: 70 }, corners: [22, 22, 12, 12], top: { line: 2, glow: 16 } },
+  /** The strip of tabs: its room, and each tab. A tab brought into sight is kept `clear` of the arrows at the ends. */
+  tabs: { pad: [12, 12, 0], gap: 4, clear: 46, more: { width: 40, inset: 9, fade: 45 }, tab: { pad: [9, 13, 8], gap: 7, corners: 14, under: 2, ink: 0.72, on: 0.1 } },
+  /** The list of rows under the strip: its gap, its room, and the line over it. */
+  /** The list of rows; where more of it is above or below what shows, that edge fades into the glass over `fade`. */
+  rows: { gap: 6, pad: 12, line: 0.22, fade: 28 },
+  /**
+   * What a hand points at in a headset, whatever it is (a tab, a row, a key): a light in the colour of the words, round
+   * it and over it, as the pointer's own dot is. Never in the accent, which says what is open or on.
+   */
+  aimed: { fill: 0.2, edge: 0.95, line: 2 },
+  /** A row to press. */
+  row: { height: 46, pad: [8, 12], corners: 10, gap: 12, edge: 0.12, fill: 0.03, hoverFill: 0.13, hoverEdge: 0.7, onEdge: 0.8, primaryFill: 0.26, primaryEdge: 0.85, primaryWeight: 650, state: 0.86, stateInk: 0.6, detail: 0.82, detailAt: 2, detailInk: 0.68 },
+  /**
+   * A row that waits, or says what came of it (row-now.ts): its words closer to its edges, so that two lines and two
+   * buttons fit the height the row had. The buttons go under the words where less than `words` is left for those.
+   */
+  now: { pad: 5, words: 140, weight: 650, line: 0.45, done: "#4fd18b", unknown: "#ffb454", off: 0.4, button: { height: 32, padX: 10, gap: 6, under: 6, corners: 9 } },
+  /** A line to read. */
+  line: { pad: [4, 12], gap: 12, dim: 0.55, iconDim: 0.55, iconAt: 1 },
+  /** The bar under a line that says how far something is: `gap` under its words, `bar` high, its unlit part in `track` of the ink. */
+  far: { gap: 6, bar: 4, track: 0.2, dash: [8, 8], still: 0.7 },
+  /** A row typed into: a box and its button, and a line under them. */
+  field: { pad: [8, 12], gap: [6, 8], box: 40, boxPad: [6, 10], boxCorners: 8, boxEdge: 0.25, boxGlass: 0.6, buttonPad: [6, 14], to: 0.86, toInk: 0.6 },
+  /**
+   * A field while it is written in, in a headset: what it is for and two small buttons over it (`head`), then its box
+   * across the whole row, its words `text` large, `most` lines of them.
+   */
+  writing: { head: 30, gap: 6, says: 0.8, text: 1.4, pad: [9, 12], most: 4, button: { height: 28, padX: 11, corners: 8, text: 0.93 } },
+  /** The keys under it, on the same sheet: eleven across, each a row to press; `letter` for a single letter or sign. */
+  keys: { pad: [10, 10, 12], gap: 5, across: 11, height: 40, corners: 9, letter: 1.5, word: 1, second: 0.86 },
+  /** A song's bar: its words, the bar, and where it is. */
+  slide: { pad: [8, 12], gap: [4, 12], bar: 28, time: 0.86, timeInk: 0.7, onEdge: 0.5 },
+  /** A row that takes a file, and the line under it. */
+  takes: { gap: 4, to: 0.86, toInk: 0.6 },
+  /** Choices of colour: small doorways in a row. */
+  swatches: { gap: [6, 4], pad: [4, 2, 8] },
+  swatch: { width: 66, gap: 6, text: 0.86, ink: 0.8, arch: [38, 44], corners: [19, 5], sill: [46, 2], sillAt: -3, sillInk: 0.25 },
+  /** Things with pictures, side by side: each at least `min` wide at a desk, `narrowMin` on a phone. */
+  tiles: { min: 112, narrowMin: 104, gap: 8, pad: [2, 0, 4] },
+  tile: { pad: [8, 6, 9], gap: 4, corners: [14, 8], text: 0.9, line: 1.2, ink: 0.85, glow: 0.13, letter: 1.9, mark: { size: 24, inset: 6, corners: 8, icon: 15, glass: 0.85, edge: 0.55 } },
+  /** A card at the head of a tab: who, or what, it is about. */
+  card: { pad: 12, corners: [16, 8], face: 56, gap: [3, 12], edge: 0.45, fill: 0.07, title: 1.15, tag: 0.76, keyline: 0.9, quote: 7, thing: 200 },
+  /** A world's own part of a tab, under its name. */
+  from: { top: 6, padX: 12, text: 0.82, ink: 0.55 },
+  /** A tab's note. */
+  note: { pad: [4, 12, 0, 12], inset: 12, text: 0.95, edge: 0.6, ink: 0.78 },
+  /** The strip a said line has in the sheet, above its foot: `before`, one line high and `pad` more, then `after`. */
+  says: { before: 6, pad: 18, after: 8 },
+  /** The foot: keep this tab on the bar, and Close. */
+  foot: { pad: [0, 12, 12], gap: 10, pin: { pad: [7, 12], corners: 10, text: 0.93, icon: 16, gap: 7, edge: 0.22, ink: 0.82 }, close: { height: 38, padX: 14, corners: 10, edge: 0.22 } },
+  /**
+   * The clock (ui/clock.ts): a plate `gap` over the sheet, its right edge the sheet's, with the date and the time
+   * `between` apart. A flat sheet gives it that room while `keeps` is left to it; with less, the clock stands in the
+   * foot beside Close, its time at `inside`.
+   */
+  clock: { gap: 8, pad: [6, 14], corners: 14, between: 10, day: 1.08, dayInk: 0.72, time: 1.7, weight: 700, line: 1.25, keeps: 330, inside: 1.38 },
+  /** The bar of things at hand: its keys, each a small doorway on a sill. */
+  bar: { corners: [20, 10], pad: [12, 14, 8], gap: 10, more: 30, theirs: 0.2 },
+  key: { width: 62, gap: 7, arch: [52, 54], corners: [26, 7], sill: [60, 2], sillAt: -4, name: 0.84, line: 1.2, ink: 0.82, fill: 0.08, edge: 0.42, sillInk: 0.28, hoverFill: 0.2, onFill: 0.26 }
+};
+var alpha = (a) => String(a).replace(/^0\./, ".");
+var lengths = (p) => p.map((n) => n ? `${n}px` : "0").join(" ");
+var FAINT_KEY = 0.45;
+var scrollMore = (scroll, room, content) => {
+  const most = Math.max(0, content - room);
+  return { above: most > 0.5 && scroll > 0.5, below: most > 0.5 && scroll < most - 0.5 };
+};
 
 // packages/sdk/src/pay-answer.ts
 var PAY_UNHEARD = "We didn't hear whether this was paid. Check your wallet before you send it again.";
@@ -140,7 +181,10 @@ var ICONS = {
   folder: "M3 7a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V7Z",
   receipt: "M6 3h12v18l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5L6 21V3ZM9 8h6M9 12h6M9 16h3",
   keep: "M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3ZM9 12l2 2 4-4",
-  switch: "M4 8h13l-3-3M20 16H7l3 3"
+  switch: "M4 8h13l-3-3M20 16H7l3 3",
+  /** On a held thing: its flashlight, shining to the right, and its laser, a line to a dot. */
+  lamp: "M3 9.500h8l3-2.500v10l-3-2.500H3ZM17 12h4M16.500 8l3-2M16.500 16l3 2",
+  laser: "M3 10h5v4H3ZM8 12h8M18.500 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"
 };
 
 // packages/sdk/src/ui/chat.ts
@@ -311,6 +355,10 @@ var MEANT_THINGS_MOST = 200;
 var ctrlCrouching = /* @__PURE__ */ new Set();
 var altWalking = /* @__PURE__ */ new Set();
 var walkOnAlt = (who, on2) => void (on2 ? altWalking.add(who) : altWalking.delete(who));
+var plainAtAnyPace = (e) => plainPress(altWalking.size ? { ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: false } : e);
+var usingOnE = /* @__PURE__ */ new Set();
+var useOnE = (who, on2) => void (on2 ? usingOnE.add(who) : usingOnE.delete(who));
+var usesThings = (code) => code === "KeyF" || code === "KeyE" && usingOnE.size > 0;
 var isCtrl = (code) => code === "ControlLeft" || code === "ControlRight";
 var crouchOnCtrl = () => ctrlCrouching.size > 0;
 var plainPress = (e) => !e.metaKey && !e.altKey && (!e.ctrlKey || crouchOnCtrl());
@@ -345,7 +393,7 @@ function createMeansHub(o) {
     if (e.repeat || e.ctrlKey && !isCtrl(e.code) && !crouchOnCtrl() || e.metaKey || e.altKey && !altWalking.size || e.code === "Escape" || o.quiet(e)) return;
     const way = keyWay();
     if (!way) return;
-    const gives = meaningsOfKey(e.code, way, meant());
+    const gives = meaningsOfKey(usesThings(e.code) ? "KeyF" : e.code, way, meant());
     if (!gives.length) return;
     down.set(e.code, gives);
     if (isCtrl(e.code) && gives.includes("crouch")) ctrlCrouching.add(down);
@@ -725,85 +773,6 @@ function ago(at, nowSec) {
   if (days < 30) return days === 1 ? "1 day ago" : `${days} days ago`;
   return new Date(at * 1e3).toISOString().slice(0, 10);
 }
-
-// packages/sdk/src/ui/sheet-look.ts
-var SHEET_LOOK = {
-  /** The menu's words: 13 px, 1.35 lines apart. An icon is 1.55 times the words, drawn with lines 1.6 wide (of 24). */
-  text: { size: 13, line: 1.35, icon: 1.55, iconLine: 1.6, family: 'ui-sans-serif, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif', mono: 'ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, monospace' },
-  /** Glass: its fill and its edge. */
-  glass: { fill: 0.7, edge: 0.34 },
-  /**
-   * The sheet. At a desk (`desk`, at least that wide and high) it is `wide` across, in two columns; else `narrow`,
-   * in one. It is at most `tall` high, or that share of the screen. Its top edge is lit by a line, glowing.
-   */
-  sheet: { wide: 780, narrow: 480, desk: { width: 900, height: 560 }, side: 20, deskSide: 40, tall: { desk: 780, deskShare: 74, narrow: 640, narrowShare: 70 }, corners: [22, 22, 12, 12], top: { line: 2, glow: 16 } },
-  /** The strip of tabs: its room, and each tab. A tab brought into sight is kept `clear` of the arrows at the ends. */
-  tabs: { pad: [12, 12, 0], gap: 4, clear: 46, more: { width: 40, inset: 9, fade: 45 }, tab: { pad: [9, 13, 8], gap: 7, corners: 14, under: 2, ink: 0.72, on: 0.1 } },
-  /** The list of rows under the strip: its gap, its room, and the line over it. */
-  /** The list of rows; where more of it is above or below what shows, that edge fades into the glass over `fade`. */
-  rows: { gap: 6, pad: 12, line: 0.22, fade: 28 },
-  /**
-   * What a hand points at in a headset, whatever it is (a tab, a row, a key): a light in the colour of the words, round
-   * it and over it, as the pointer's own dot is. Never in the accent, which says what is open or on.
-   */
-  aimed: { fill: 0.2, edge: 0.95, line: 2 },
-  /** A row to press. */
-  row: { height: 46, pad: [8, 12], corners: 10, gap: 12, edge: 0.12, fill: 0.03, hoverFill: 0.13, hoverEdge: 0.7, onEdge: 0.8, primaryFill: 0.26, primaryEdge: 0.85, primaryWeight: 650, state: 0.86, stateInk: 0.6, detail: 0.82, detailAt: 2, detailInk: 0.68 },
-  /**
-   * A row that waits, or says what came of it (row-now.ts): its words closer to its edges, so that two lines and two
-   * buttons fit the height the row had. The buttons go under the words where less than `words` is left for those.
-   */
-  now: { pad: 5, words: 140, weight: 650, line: 0.45, done: "#4fd18b", unknown: "#ffb454", off: 0.4, button: { height: 32, padX: 10, gap: 6, under: 6, corners: 9 } },
-  /** A line to read. */
-  line: { pad: [4, 12], gap: 12, dim: 0.55, iconDim: 0.55, iconAt: 1 },
-  /** The bar under a line that says how far something is: `gap` under its words, `bar` high, its unlit part in `track` of the ink. */
-  far: { gap: 6, bar: 4, track: 0.2, dash: [8, 8], still: 0.7 },
-  /** A row typed into: a box and its button, and a line under them. */
-  field: { pad: [8, 12], gap: [6, 8], box: 40, boxPad: [6, 10], boxCorners: 8, boxEdge: 0.25, boxGlass: 0.6, buttonPad: [6, 14], to: 0.86, toInk: 0.6 },
-  /**
-   * A field while it is written in, in a headset: what it is for and two small buttons over it (`head`), then its box
-   * across the whole row, its words `text` large, `most` lines of them.
-   */
-  writing: { head: 30, gap: 6, says: 0.8, text: 1.4, pad: [9, 12], most: 4, button: { height: 28, padX: 11, corners: 8, text: 0.93 } },
-  /** The keys under it, on the same sheet: eleven across, each a row to press; `letter` for a single letter or sign. */
-  keys: { pad: [10, 10, 12], gap: 5, across: 11, height: 40, corners: 9, letter: 1.5, word: 1, second: 0.86 },
-  /** A song's bar: its words, the bar, and where it is. */
-  slide: { pad: [8, 12], gap: [4, 12], bar: 28, time: 0.86, timeInk: 0.7, onEdge: 0.5 },
-  /** A row that takes a file, and the line under it. */
-  takes: { gap: 4, to: 0.86, toInk: 0.6 },
-  /** Choices of colour: small doorways in a row. */
-  swatches: { gap: [6, 4], pad: [4, 2, 8] },
-  swatch: { width: 66, gap: 6, text: 0.86, ink: 0.8, arch: [38, 44], corners: [19, 5], sill: [46, 2], sillAt: -3, sillInk: 0.25 },
-  /** Things with pictures, side by side: each at least `min` wide at a desk, `narrowMin` on a phone. */
-  tiles: { min: 112, narrowMin: 104, gap: 8, pad: [2, 0, 4] },
-  tile: { pad: [8, 6, 9], gap: 4, corners: [14, 8], text: 0.9, line: 1.2, ink: 0.85, glow: 0.13, letter: 1.9, mark: { size: 24, inset: 6, corners: 8, icon: 15, glass: 0.85, edge: 0.55 } },
-  /** A card at the head of a tab: who, or what, it is about. */
-  card: { pad: 12, corners: [16, 8], face: 56, gap: [3, 12], edge: 0.45, fill: 0.07, title: 1.15, tag: 0.76, keyline: 0.9, quote: 7, thing: 200 },
-  /** A world's own part of a tab, under its name. */
-  from: { top: 6, padX: 12, text: 0.82, ink: 0.55 },
-  /** A tab's note. */
-  note: { pad: [4, 12, 0, 12], inset: 12, text: 0.95, edge: 0.6, ink: 0.78 },
-  /** The strip a said line has in the sheet, above its foot: `before`, one line high and `pad` more, then `after`. */
-  says: { before: 6, pad: 18, after: 8 },
-  /** The foot: keep this tab on the bar, and Close. */
-  foot: { pad: [0, 12, 12], gap: 10, pin: { pad: [7, 12], corners: 10, text: 0.93, icon: 16, gap: 7, edge: 0.22, ink: 0.82 }, close: { height: 38, padX: 14, corners: 10, edge: 0.22 } },
-  /**
-   * The clock (ui/clock.ts): a plate `gap` over the sheet, its right edge the sheet's, with the date and the time
-   * `between` apart. A flat sheet gives it that room while `keeps` is left to it; with less, the clock stands in the
-   * foot beside Close, its time at `inside`.
-   */
-  clock: { gap: 8, pad: [6, 14], corners: 14, between: 10, day: 1.08, dayInk: 0.72, time: 1.7, weight: 700, line: 1.25, keeps: 330, inside: 1.38 },
-  /** The bar of things at hand: its keys, each a small doorway on a sill. */
-  bar: { corners: [20, 10], pad: [12, 14, 8], gap: 10, more: 30, theirs: 0.2 },
-  key: { width: 62, gap: 7, arch: [52, 54], corners: [26, 7], sill: [60, 2], sillAt: -4, name: 0.84, line: 1.2, ink: 0.82, fill: 0.08, edge: 0.42, sillInk: 0.28, hoverFill: 0.2, onFill: 0.26 }
-};
-var alpha = (a) => String(a).replace(/^0\./, ".");
-var lengths = (p) => p.map((n) => n ? `${n}px` : "0").join(" ");
-var FAINT_KEY = 0.45;
-var scrollMore = (scroll, room, content) => {
-  const most = Math.max(0, content - room);
-  return { above: most > 0.5 && scroll > 0.5, below: most > 0.5 && scroll < most - 0.5 };
-};
 
 // packages/sdk/src/ui/how-far.ts
 var FAR_STEP_MS = 600;
@@ -1562,12 +1531,12 @@ function createControls(opts) {
       }).finally(changed);
       return true;
     },
-    setTheme(patch, keep5 = false) {
-      if (keep5) {
+    setTheme(patch, keep4 = false) {
+      if (keep4) {
         visitor = { ...visitor, ...patch };
         saveVisitorTheme(visitor);
       }
-      worldPatch = keep5 ? {} : patch;
+      worldPatch = keep4 ? {} : patch;
       theme = resolveTheme(drawnAsk(), visitor);
       sayWorldLook(worldColours(), skinSaid());
       changed();
@@ -1596,18 +1565,18 @@ function createControls(opts) {
       };
       const known = new Set(sections.map((s) => s.id));
       const extra = [...new Set(showing.filter((a) => !a.kept).map((a) => a.section ?? "travel").filter((id) => !known.has(id)))].map((id) => ({ id, label: id }));
-      const shown3 = [...sections, ...extra].map((s) => ({ id: s.id, label: s.label, icon: s.icon ?? null, note: read(s.note), ...s.toolRail ? { toolRail: true } : {}, ...s.workspace && worldTabs().includes(s.id) ? { workspace: s.workspace } : {}, card: s.card?.() ?? null, items: showing.filter((a) => !a.kept && (a.section ?? "travel") === s.id).map(item), pinned: (pins ?? []).includes(s.id), ...worldTabs().includes(s.id) ? { world: true } : {} })).filter((s) => s.items.length > 0 || s.note || s.card).map((s) => s.id === "help" && helpReadsLog(s.items) ? { ...s, note: "" } : s);
+      const shown2 = [...sections, ...extra].map((s) => ({ id: s.id, label: s.label, icon: s.icon ?? null, note: read(s.note), ...s.toolRail ? { toolRail: true } : {}, ...s.workspace && worldTabs().includes(s.id) ? { workspace: s.workspace } : {}, card: s.card?.() ?? null, items: showing.filter((a) => !a.kept && (a.section ?? "travel") === s.id).map(item), pinned: (pins ?? []).includes(s.id), ...worldTabs().includes(s.id) ? { world: true } : {} })).filter((s) => s.items.length > 0 || s.note || s.card).map((s) => s.id === "help" && helpReadsLog(s.items) ? { ...s, note: "" } : s);
       return {
         title: opts.title,
         address: opts.address ?? "",
         target,
         detail,
         loading,
-        sections: shown3,
+        sections: shown2,
         hotbar: bar.map(item),
         // Only tabs this place has: a tab pinned in another world that isn't here is kept, and not shown.
         pins: (pins ?? []).flatMap((id, i) => {
-          const tab = shown3.find((x) => x.id === id);
+          const tab = shown2.find((x) => x.id === id);
           const n = bar.length + i + 1;
           return tab ? [{ id, label: tab.label, icon: tab.icon, key: n <= 9 ? String(n) : "" }] : [];
         }),
@@ -1626,7 +1595,7 @@ function createControls(opts) {
         corner: hudNow() === "own" ? skin.mark.corner : corner,
         // Claimed, or a quiet world's: the keyboard is the world's (the summons is the visitor's still).
         keys: claimed || presence === "quiet" ? { menu: null, hotbar: false, chat: null } : keys,
-        world: worldTile ? { name: worldTile.name, ...worldTile.deskArch ? { deskArch: true } : {}, icon: worldTile.icon ?? null, ...worldTile.picture ? { picture: worldTile.picture } : {}, accent: worldColours().accent, tabs: worldTabs().filter((id) => shown3.some((x) => x.id === id)), press: !!worldTile.press, toggle: !!worldTile.press && worldTile.toggle === true } : null,
+        world: worldTile ? { name: worldTile.name, ...worldTile.deskArch ? { deskArch: true } : {}, icon: worldTile.icon ?? null, ...worldTile.picture ? { picture: worldTile.picture } : {}, accent: worldColours().accent, tabs: worldTabs().filter((id) => shown2.some((x) => x.id === id)), press: !!worldTile.press, toggle: !!worldTile.press && worldTile.toggle === true } : null,
         chat: chat.view(),
         feed: feed.view(),
         letters: letters.view(),
@@ -1741,13 +1710,13 @@ function createControls(opts) {
     theme = resolveTheme(drawnAsk(), visitor);
     changed();
   });
-  const keep4 = (patch) => controls.setTheme(patch, true);
+  const keep3 = (patch) => controls.setTheme(patch, true);
   controls.add(
     ...UI_PRESETS.map(
-      (p) => ({ id: `look-${p.id}`, careful: false, section: "look", kind: "swatch", color: p.accent, label: p.label, on: () => theme.accent === p.accent, act: () => keep4({ accent: p.accent }) })
+      (p) => ({ id: `look-${p.id}`, careful: false, section: "look", kind: "swatch", color: p.accent, label: p.label, on: () => theme.accent === p.accent, act: () => keep3({ accent: p.accent }) })
     ),
-    { id: "look-size", section: "look", icon: "size", label: () => theme.scale > 1 ? "Text: larger" : "Text: normal", on: () => theme.scale > 1, act: () => keep4({ scale: theme.scale > 1 ? 1 : 1.25 }) },
-    { id: "look-motion", section: "look", icon: "motion", label: () => theme.motion ? "Motion: on" : "Motion: off", on: () => theme.motion, act: () => keep4({ motion: !theme.motion }) },
+    { id: "look-size", section: "look", icon: "size", label: () => theme.scale > 1 ? "Text: larger" : "Text: normal", on: () => theme.scale > 1, act: () => keep3({ scale: theme.scale > 1 ? 1 : 1.25 }) },
+    { id: "look-motion", section: "look", icon: "motion", label: () => theme.motion ? "Motion: on" : "Motion: off", on: () => theme.motion, act: () => keep3({ motion: !theme.motion }) },
     // Every world's console in the client's own look (D2): theirs, and on goes with them.
     { id: "look-own", section: "look", icon: "look", short: "Own look", label: () => ownLookOn() ? "Use BitPortal's look in every world: on" : "Use BitPortal's look in every world: off", on: () => ownLookOn(), act: () => setOwnLook(!ownLookOn()) },
     {
@@ -1758,7 +1727,7 @@ function createControls(opts) {
       // "right" are both on, as they are kept in every world's settings (settings.ts).
       label: () => theme.wrist === "off" ? "Menu on your arm: off" : "Menu on your arm: on",
       on: () => theme.wrist !== "off",
-      act: () => keep4({ wrist: theme.wrist === "off" ? "left" : "off" })
+      act: () => keep3({ wrist: theme.wrist === "off" ? "left" : "off" })
     },
     { id: "look-reset", section: "look", icon: "turn", label: "Back to this world's look", hidden: () => Object.keys(visitor).length === 0, act: () => {
       visitor = {};
@@ -1772,133 +1741,12 @@ function createControls(opts) {
 }
 var archSwaps = (v) => !!v.world && (v.world.toggle || v.presence === "quiet" && v.level === "quiet" && v.world.tabs.length > 0);
 
-// packages/sdk/src/picture.ts
-import { cleanPicture } from "@nswp/core";
-var PICTURES_KEY = "nswp:pictures";
-var PICTURE_LIMITS = { bytes: 3e6, size: 128, waitMs: 9e3 };
-var shown2 = null;
-var watchers3 = /* @__PURE__ */ new Set();
-function showsPictures() {
-  if (shown2 !== null) return shown2;
-  const came = arrivedSettings().pictures;
-  let kept = null;
-  try {
-    kept = localStorage.getItem(PICTURES_KEY);
-  } catch {
-  }
-  shown2 = came ?? kept !== "0";
-  if (came !== void 0) keep3(shown2);
-  reportSettings("pictures", () => ({ pictures: showsPictures() }), (now) => void (now.pictures !== void 0 && now.pictures !== shown2 && setShowsPictures(now.pictures)));
-  return shown2;
-}
-var keep3 = (on2) => {
-  try {
-    if (on2) localStorage.removeItem(PICTURES_KEY);
-    else localStorage.setItem(PICTURES_KEY, "0");
-  } catch {
-  }
-};
-function setShowsPictures(on2) {
-  showsPictures();
-  shown2 = on2;
-  keep3(on2);
-  for (const w of watchers3) w();
-}
-function onPicturesChange(cb) {
-  watchers3.add(cb);
-  return () => void watchers3.delete(cb);
-}
-function badge(image, width, height) {
-  const size = PICTURE_LIMITS.size;
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = size;
-  const g = canvas.getContext("2d");
-  g.beginPath();
-  g.arc(size / 2, size / 2, size / 2 - 1, 0, Math.PI * 2);
-  g.closePath();
-  g.clip();
-  const side = Math.min(width, height);
-  g.drawImage(image, (width - side) / 2, (height - side) / 2, side, side, 0, 0, size, size);
-  return canvas;
-}
-function cropToDots(width, height) {
-  return (image, w, h) => {
-    const canvas = document.createElement("canvas");
-    canvas.width = width;
-    canvas.height = height;
-    const g = canvas.getContext("2d");
-    const scale = Math.min(w / width, h / height);
-    const [sw, sh] = [width * scale, height * scale];
-    g.imageSmoothingQuality = "high";
-    g.drawImage(image, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, width, height);
-    return canvas;
-  };
-}
-async function byFetch(url, shape = badge) {
-  const res = await fetch(url, { mode: "cors", credentials: "omit", referrerPolicy: "no-referrer", redirect: "follow", signal: AbortSignal.timeout(PICTURE_LIMITS.waitMs) });
-  if (!res.ok) return null;
-  const type = res.headers.get("content-type") ?? "";
-  if (!/^image\/(png|jpeg|webp|gif|avif)\b/i.test(type)) return null;
-  if (Number(res.headers.get("content-length") ?? 0) > PICTURE_LIMITS.bytes) return null;
-  const blob = await res.blob();
-  if (blob.size > PICTURE_LIMITS.bytes) return null;
-  const bitmap = await createImageBitmap(blob);
-  try {
-    return shape(bitmap, bitmap.width, bitmap.height);
-  } finally {
-    bitmap.close();
-  }
-}
-function byImage(url, shape = badge) {
-  return new Promise((done) => {
-    const img = new Image();
-    const timer = setTimeout(() => done(null), PICTURE_LIMITS.waitMs);
-    img.crossOrigin = "anonymous";
-    img.referrerPolicy = "no-referrer";
-    img.decoding = "async";
-    img.onload = () => {
-      clearTimeout(timer);
-      try {
-        done(img.naturalWidth > 0 && img.naturalWidth <= 8192 && img.naturalHeight <= 8192 ? shape(img, img.naturalWidth, img.naturalHeight) : null);
-      } catch {
-        done(null);
-      }
-    };
-    img.onerror = () => {
-      clearTimeout(timer);
-      done(null);
-    };
-    img.src = url;
-  });
-}
-var loaded = /* @__PURE__ */ new Map();
-function loadPicture(address) {
-  const url = cleanPicture(address);
-  if (!url || !showsPictures() || typeof document === "undefined" || !mayFetchUnasked(url)) return Promise.resolve(null);
-  let asked = loaded.get(url);
-  if (!asked) {
-    asked = byFetch(url).catch(() => null).then((got) => got ?? byImage(url)).catch(() => null);
-    loaded.set(url, asked);
-  }
-  return asked;
-}
-function loadPictureDots(address, width, height) {
-  const url = cleanPicture(address);
-  const [w, h] = [Math.max(1, Math.min(64, Math.round(width))), Math.max(1, Math.min(64, Math.round(height)))];
-  if (!url || !showsPictures() || typeof document === "undefined" || !mayFetchUnasked(url)) return Promise.resolve(null);
-  const key = `${w}x${h} ${url}`;
-  let asked = loaded.get(key);
-  if (!asked) {
-    asked = byFetch(url, cropToDots(w, h)).catch(() => null).then((got) => got ?? byImage(url, cropToDots(w, h))).catch(() => null);
-    loaded.set(key, asked);
-  }
-  return asked;
-}
-
 export {
-  addViewCover,
-  keepAboveBars,
-  viewCovers,
+  SHEET_LOOK,
+  alpha,
+  lengths,
+  FAINT_KEY,
+  scrollMore,
   PAY_UNHEARD,
   NO_RECEIPT_YET,
   CHECKING_PAID,
@@ -1922,16 +1770,14 @@ export {
   onChatChange,
   chatParts,
   wrapWords,
-  SHEET_LOOK,
-  alpha,
-  lengths,
-  FAINT_KEY,
-  scrollMore,
   litProgress,
   CLICKED_MEANINGS,
   MEAN_REACH,
   MEANT_THINGS_MOST,
   walkOnAlt,
+  plainAtAnyPace,
+  useOnE,
+  usesThings,
   crouchOnCtrl,
   plainPress,
   OFFER_WORDS,
@@ -1950,12 +1796,5 @@ export {
   heldMeaning,
   BAR_FIRST,
   createControls,
-  archSwaps,
-  PICTURES_KEY,
-  PICTURE_LIMITS,
-  showsPictures,
-  setShowsPictures,
-  onPicturesChange,
-  loadPicture,
-  loadPictureDots
+  archSwaps
 };

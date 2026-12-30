@@ -7,36 +7,42 @@ import {
   commentPlace,
   commentRows,
   commentShelf,
-  createKeyboard,
   createMenuAim,
-  createVoice,
   holdHands,
-  kitBoard,
-  noteHit,
-  onKitFront,
   runningBuild,
   runsFor
-} from "./shared-XBRRQSMO.js";
+} from "./shared-A5DXH23I.js";
+import {
+  createKeyboard,
+  createVoice,
+  kitBoard,
+  noteHit,
+  onKitFront
+} from "./shared-5DU27VYN.js";
 import {
   outOfVr,
   refusedForNow,
   refusedWords,
-  windowsShownInVr,
   worldSigner
-} from "./shared-M7R3OB7S.js";
+} from "./shared-RL7ID3PL.js";
+import {
+  windowsShownInVr
+} from "./shared-PE52CEBR.js";
 import {
   freeMouseForTool
-} from "./shared-DLSCMHXD.js";
+} from "./shared-AJAM56H7.js";
+import {
+  addViewCover
+} from "./shared-6X2OTLUN.js";
 import {
   ICONS,
-  SHEET_LOOK,
-  addViewCover
-} from "./shared-I6PURV2A.js";
+  SHEET_LOOK
+} from "./shared-253URF6G.js";
 import {
   askOwn,
   clientBelieved,
   learnFrom
-} from "./shared-JBV346X6.js";
+} from "./shared-7X3EVHIT.js";
 import {
   CLIENT_WORD_MS,
   clientMouse,

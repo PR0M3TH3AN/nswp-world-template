@@ -8,13 +8,15 @@ import {
 import {
   PIECE_SELECTORS,
   keepPresses,
-  signerKeyNow,
   skinCss,
   skinnable,
   tabMovedAway,
   wholeTabShown,
   wholeTabsBand
-} from "./shared-M7R3OB7S.js";
+} from "./shared-X7UVOXUS.js";
+import {
+  signerKeyNow
+} from "./shared-RL7ID3PL.js";
 import {
   barWheel,
   edgesCovered,
@@ -29,24 +31,26 @@ import {
   isSummons
 } from "./shared-RA7TDLG4.js";
 import {
+  addViewCover,
+  loadPicture,
+  viewCovers
+} from "./shared-6X2OTLUN.js";
+import {
   FAINT_KEY,
   ICONS,
   SHEET_LOOK,
   VR_ASKS_TAB,
-  addViewCover,
   ago,
   alpha,
   archSwaps,
   chatParts,
   createListHold,
   lengths,
-  loadPicture,
   plainPress,
   sayStays,
   sayWhole,
-  scrollMore,
-  viewCovers
-} from "./shared-I6PURV2A.js";
+  scrollMore
+} from "./shared-253URF6G.js";
 import {
   rgb
 } from "./shared-MHG6CCPB.js";
@@ -2846,6 +2850,7 @@ function mountMenu(port, opts = {}) {
   };
   addEventListener("focus", onPageFocus);
   const stopAsking = controls.onSignal((name) => {
+    if (name.startsWith("hush:")) return saysUp.get(JSON.stringify([name.slice(5), ""]))?.away();
     if (name === `show:${VR_ASKS_TAB}` && !(open && section === VR_ASKS_TAB)) cameBy = { open, section, chose, at: rows.scrollTop };
     if (name === `away:${VR_ASKS_TAB}` && cameBy) {
       const by = cameBy;

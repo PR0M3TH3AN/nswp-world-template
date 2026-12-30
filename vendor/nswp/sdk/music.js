@@ -17,7 +17,7 @@ import {
   setSoundNudge,
   soundNudge
 } from "./shared-FS7S2K2X.js";
-import "./shared-QLSLERQ3.js";
+import "./shared-DBI43LGH.js";
 
 // packages/sdk/src/music-performance.ts
 function lastAtOrBefore(items, start, t) {
