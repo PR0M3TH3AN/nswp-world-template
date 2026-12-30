@@ -16,14 +16,14 @@ import {
   onKitFront,
   runningBuild,
   runsFor
-} from "./shared-37QJ6DPL.js";
+} from "./shared-XBRRQSMO.js";
 import {
   outOfVr,
   refusedForNow,
   refusedWords,
   windowsShownInVr,
   worldSigner
-} from "./shared-HEYG22XQ.js";
+} from "./shared-M7R3OB7S.js";
 import {
   freeMouseForTool
 } from "./shared-DLSCMHXD.js";
@@ -31,7 +31,7 @@ import {
   ICONS,
   SHEET_LOOK,
   addViewCover
-} from "./shared-ATLAAFWK.js";
+} from "./shared-I6PURV2A.js";
 import {
   askOwn,
   clientBelieved,
@@ -911,6 +911,8 @@ var COMMENT_CHOICE_SAYS = {
   /** In a headset where no page of BitLogin's can be shown. */
   onPhone: (site) => `Allow ${site} on your phone, under Sites you allowed. Then press again.`,
   notYes: "Not allowed yet, so nothing went. Press again to be asked.",
+  /** The question wasn't put to them: their sign-in puts only so many in a minute, and pressing again at once brings none up. */
+  tooSoon: "You were asked a moment ago, so nothing went. Try again in a minute.",
   off: "Your computer is off. It gets there when it's back on.",
   quiet: "Sent. Your computer hasn't answered yet.",
   unsure: "Not confirmed. Look at the chat before you send it again.",
@@ -961,6 +963,7 @@ var COMMENT_CHOICE_SAYS = {
   /** The button beside `notProven` (`CommentChoice.look` with `check`). */
   tryAgain: "Try again"
 };
+var commentNotYes = () => refusedForNow() ? COMMENT_CHOICE_SAYS.tooSoon : refusedWords(COMMENT_CHOICE_SAYS.notYes);
 var SPENT_MOST_S = 8 * 86400;
 var spentAhead = (until, now) => !!until && until > now && until - now <= SPENT_MOST_S;
 function spentHour(until, now = Date.now() / 1e3) {
@@ -1829,7 +1832,7 @@ function addCommentTool(controls, o) {
         asked = choice().allow();
         void asked.then((yes) => {
           if (yes) return goOn(id);
-          if (stage === "words") note = COMMENT_CHOICE_SAYS.notYes;
+          if (stage === "words") note = commentNotYes();
           refresh();
         });
         return { shown: true, gone: asked.then(() => {
@@ -2392,6 +2395,7 @@ function addCommentTool(controls, o) {
 
 export {
   COMMENT_CHOICE_SAYS,
+  commentNotYes,
   commentSpent,
   commentStandingSaid,
   commentWent,

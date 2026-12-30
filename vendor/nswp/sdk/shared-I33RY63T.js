@@ -487,6 +487,7 @@ function arriveImmersive(o = {}) {
   });
   if (!asked && (came.immersive || o.immersive === true)) ask("arrival");
 }
+var headsetComing = () => !!asked;
 function takeArrival() {
   if (!asked || taken) return null;
   taken = true;
@@ -781,6 +782,7 @@ export {
   sessionInit,
   ARRIVE_CARD,
   arriveImmersive,
+  headsetComing,
   takeArrival,
   sayInputSources,
   STARS_TURN,

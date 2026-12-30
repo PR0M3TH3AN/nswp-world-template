@@ -150,6 +150,7 @@ import {
   hyperspaceMaterial,
   isDrawnOver,
   isIntense,
+  isPortalWindow,
   itemIn,
   keepHandsOff,
   keepStill,
@@ -218,7 +219,7 @@ import {
   worldLog,
   worldPersonLines,
   worldPlay
-} from "./shared-DZJFKM2U.js";
+} from "./shared-3HSISIDD.js";
 import "./shared-DJYMCBLA.js";
 import {
   MENU_AIM,
@@ -243,7 +244,7 @@ import {
   runningBuild,
   toPcm16,
   watchFresh
-} from "./shared-37QJ6DPL.js";
+} from "./shared-XBRRQSMO.js";
 import {
   ARRIVE_CARD,
   ARRIVE_SESSION_INIT,
@@ -257,12 +258,12 @@ import {
   starsHeld,
   takeArrival,
   whenSessionGranted
-} from "./shared-R3RFOLVK.js";
+} from "./shared-I33RY63T.js";
 import {
   addDoorControls,
   vouchedWords
 } from "./shared-G6IFWLSL.js";
-import "./shared-7IPJD3U7.js";
+import "./shared-H3TEKOEG.js";
 import {
   CUES,
   DebugLog,
@@ -285,7 +286,7 @@ import {
   wavlakeMatch,
   wavlakeSong
 } from "./shared-TBG6YWTH.js";
-import "./shared-BKC77XL3.js";
+import "./shared-UZFJASXC.js";
 import {
   BAG_ADD_WAIT_MS,
   FROM_YOUR_PHONE,
@@ -308,6 +309,7 @@ import {
   createSaves,
   createWorldSigner,
   figureAction,
+  forgetReceipts,
   handOverSaves,
   hereAs,
   identityAction,
@@ -319,6 +321,7 @@ import {
   outOfVr,
   passWait,
   passWaitWords,
+  pressMeans,
   publishWithRoom,
   readProfile,
   refusedForNow,
@@ -327,6 +330,7 @@ import {
   seekPass,
   signerAction,
   signerNamed,
+  signerWho,
   useWorldSigner,
   whenWindowGone,
   worldGate,
@@ -335,7 +339,7 @@ import {
   worldSaves,
   worldSigner,
   youCard
-} from "./shared-HEYG22XQ.js";
+} from "./shared-M7R3OB7S.js";
 import {
   BRISK,
   CROUCH_DROP,
@@ -390,7 +394,7 @@ import {
   tellOfCtrlW,
   visitorFov,
   watchFov
-} from "./shared-E3I6XE65.js";
+} from "./shared-JXUEX6FZ.js";
 import {
   clientFreesMouse,
   onClientFreesMouse
@@ -412,7 +416,7 @@ import {
   setShowsPictures,
   showsPictures,
   viewCovers
-} from "./shared-ATLAAFWK.js";
+} from "./shared-I6PURV2A.js";
 import "./shared-MHG6CCPB.js";
 import {
   LEAD_HAND,
@@ -488,7 +492,7 @@ import {
   mirroredGrip,
   palmOnGrip,
   shareSkeletons
-} from "./shared-D2I4EASO.js";
+} from "./shared-ZXANAJ5I.js";
 import "./shared-FS7S2K2X.js";
 import "./shared-QLSLERQ3.js";
 export {
@@ -762,6 +766,7 @@ export {
   floorIsClear,
   followHall,
   forgetKept,
+  forgetReceipts,
   formFor,
   foundRelays,
   freshAction,
@@ -793,6 +798,7 @@ export {
   identityWords,
   isDrawnOver,
   isIntense,
+  isPortalWindow,
   itemIn,
   keepHandsOff,
   keepStill,
@@ -849,6 +855,7 @@ export {
   portalPictureShown,
   portalWindowNow,
   prefersFullscreen,
+  pressMeans,
   priceWords,
   publishBacked,
   publishItem,
@@ -896,6 +903,7 @@ export {
   showsPictures,
   signerAction,
   signerNamed,
+  signerWho,
   skipWhileHidden,
   someOf,
   speechSprite,

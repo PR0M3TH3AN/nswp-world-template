@@ -4,6 +4,7 @@ import {
   STARS_TURN,
   arrivalTimes,
   arriveImmersive,
+  headsetComing,
   heldFront,
   pauseForStars,
   sayInputSources,
@@ -11,7 +12,7 @@ import {
   sessionInit,
   starsHeld,
   takeArrival
-} from "./shared-R3RFOLVK.js";
+} from "./shared-I33RY63T.js";
 import "./shared-MHG6CCPB.js";
 import "./shared-7TP2W7YE.js";
 import "./shared-QLSLERQ3.js";
@@ -21,6 +22,7 @@ export {
   STARS_TURN,
   arrivalTimes,
   arriveImmersive,
+  headsetComing,
   heldFront,
   pauseForStars,
   sayInputSources,
